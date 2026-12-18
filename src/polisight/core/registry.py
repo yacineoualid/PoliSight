@@ -14,7 +14,8 @@ from typing import Any
 
 from polisight import __version__
 
-LIBRARIES = ("pandas", "numpy", "openpyxl", "pyyaml", "pydantic", "cryptography")
+LIBRARIES = ("pandas", "numpy", "scikit-learn", "scipy", "openpyxl", "pyyaml", "pydantic",
+             "cryptography", "umap-learn")
 
 
 def sha256_file(path: Path) -> str:

@@ -14,9 +14,10 @@ administrative categories.
 
 ## Status
 
-Under construction. Milestone 1 of 7 (`docs/SPEC.md`, section 11): the data
-preparation engine, a first study pack, and a synthetic data generator.
-Analysis, reports, the local LLM layer and the web application come next.
+Under construction. Milestone 2 of 7 (`docs/SPEC.md`, section 11): the data
+preparation engine, a first study pack, a synthetic data generator, and the
+analysis (segmentation, atypical cases, cohorts, topics) with its findings
+store. Reports, the local LLM layer and the web application come next.
 `docs/PROGRESS.md` says where the work stands.
 
 ## Try it on synthetic data
@@ -33,9 +34,15 @@ polisight synth --pack dz_startup_label --out /tmp/polisight-demo/data
 polisight prepare --pack packs/dz_startup_label --data /tmp/polisight-demo/data --out /tmp/polisight-demo/run --vault /tmp/polisight-demo/vault --audit
 ```
 
+```bash
+polisight analyse --pack packs/dz_startup_label --run /tmp/polisight-demo/run
+```
+
 The run directory holds the journal of every transformation, the quality
 audit, the variable dictionary, the pseudonymised study table and the analysis
-matrices. The vault holds the encrypted correspondence table and its key; keep
+matrices, then the aggregate results of the analysis (`results/`) and the
+findings with their four filters (`findings.json`). Every finding is a
+candidate until a reviewer decides. The vault holds the encrypted correspondence table and its key; keep
 it apart from the run directory.
 
 ## Real data

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from polisight import __version__
+from polisight.analysis.pipeline import AnalysisError, analyse
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
 from polisight.prep.ingest import SourceError
@@ -55,9 +56,33 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_analyse(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    summary = analyse(Path(args.run), pack, with_umap=args.umap).summary
+    min_cell = pack.privacy.min_cell
+    print(f"run {summary['run_id']}  mode {summary['mode']}  space `{summary['space']}`  "
+          f"units {summary['units']}")
+    print(f"retained k: {summary['k']}   mean silhouette: {summary['silhouette']}")
+    for k, (mean, sd) in summary["stability"].items():
+        print(f"  stability k={k}: ARI {mean:.3f} ± {sd:.3f}")
+    print("segment sizes: " + ", ".join(mask(v, min_cell) for v in summary["segment_sizes"]))
+    band = ", ".join(f"{rate}: {mask(v, min_cell)}" for rate, v in summary["sensitivity"].items())
+    print(f"atypical cases (two of three detectors): {mask(summary['atypical_cases'], min_cell)}"
+          f"   sensitivity {band}")
+    for name, value in summary["extra_spaces"].items():
+        print(f"atypical cases in space `{name}`: {mask(value, min_cell)}")
+    if summary["topics"]:
+        t = summary["topics"]
+        print(f"topic model: {t['in_shares']} documents, {t['vocabulary']} terms")
+    print("findings: " + ", ".join(f"{status} {count}" for status, count in
+                                  sorted(summary["findings"].items()))
+          + f"   limits: {summary['limits']}")
+    return 0
+
+
 def _cmd_replicate(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
-    rows = replication_rows(pack, Path(args.data))
+    rows = replication_rows(pack, Path(args.data), analysis=not args.preparation_only)
     print(format_table(rows, pack.privacy.min_cell))
     print(_versions())
     return 0 if all(r.status != "FAIL" for r in rows) else 1
@@ -73,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     synth.add_argument("--out", required=True, help="directory to write the synthetic files to")
     synth.add_argument("--units", type=int, default=1138)
     synth.add_argument("--seed", type=int, default=42)
-    synth.set_defaults(run=_cmd_synth)
+    synth.set_defaults(run_command=_cmd_synth)
 
     prep = commands.add_parser("prepare", help="prepare the data of a study (chapter 5)")
     prep.add_argument("--pack", required=True, help="study pack directory")
@@ -85,22 +110,31 @@ def build_parser() -> argparse.ArgumentParser:
     prep.add_argument("--seed", type=int, default=None)
     prep.add_argument("--overwrite", action="store_true")
     prep.add_argument("--audit", action="store_true", help="also print the audit checkpoints")
-    prep.set_defaults(run=_cmd_prepare)
+    prep.set_defaults(run_command=_cmd_prepare)
+
+    ana = commands.add_parser("analyse", help="analyse a prepared run (chapter 6)")
+    ana.add_argument("--pack", required=True)
+    ana.add_argument("--run", required=True, help="run directory written by `prepare`")
+    ana.add_argument("--umap", action="store_true",
+                     help="also compute a UMAP projection (needs umap-learn)")
+    ana.set_defaults(run_command=_cmd_analyse)
 
     rep = commands.add_parser(
         "replicate", help="compare published values with those obtained on the data (aggregates only)"
     )
     rep.add_argument("--pack", required=True)
     rep.add_argument("--data", required=True)
-    rep.set_defaults(run=_cmd_replicate)
+    rep.add_argument("--preparation-only", action="store_true",
+                     help="compare the preparation targets only (faster)")
+    rep.set_defaults(run_command=_cmd_replicate)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return int(args.run(args))
-    except (PackError, PipelineError, SourceError, LinkageError, VaultError) as exc:
+        return int(args.run_command(args))
+    except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)
         return 2

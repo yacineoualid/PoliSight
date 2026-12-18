@@ -37,10 +37,33 @@ def test_prepare_prints_aggregates_only(synthetic: SyntheticStudy, tmp_path: Pat
     assert "exemple-synthetique" not in out and "SU0" not in out
 
 
+def test_analyse_prints_aggregates_only(synthetic: SyntheticStudy, tmp_path: Path,
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    run = tmp_path / "run"
+    assert main(["prepare", "--pack", str(PACK_DIR), "--data", str(synthetic.out_dir),
+                 "--out", str(run), "--vault", str(tmp_path / "vault")]) == 0
+    capsys.readouterr()
+    code = main(["analyse", "--pack", str(PACK_DIR), "--run", str(run)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert re.search(r"retained k: \d+", out) and "stability k=" in out and "findings:" in out
+    assert "validated" not in out  # nothing is validated before a reviewer decides
+    for name in _names(synthetic):
+        assert name not in out
+    assert "exemple-synthetique" not in out and not re.search(r"SU\d{4}", out)
+    assert main(["analyse", "--pack", str(PACK_DIR), "--run", str(tmp_path / "absent")]) == 2
+
+
 def test_replicate_prints_pass_fail_table(synthetic: SyntheticStudy,
                                           capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(["replicate", "--pack", str(PACK_DIR), "--data", str(synthetic.out_dir),
+                 "--preparation-only"])
+    short = capsys.readouterr().out
+    assert code == 1 and "k-selection" not in short and "segment" not in short
     code = main(["replicate", "--pack", str(PACK_DIR), "--data", str(synthetic.out_dir)])
     out = capsys.readouterr().out
+    assert len(out.splitlines()) > len(short.splitlines()) + 100
+    assert not re.search(r"SU\d{4}", out)
     assert code == 1  # synthetic data are not the real data: some targets fail
     assert re.search(r"space `full`: columns\s+33\s+33\s+PASS", out)
     assert re.search(r"audit: B2 / dossiers\s+1142\s+\d+\s+FAIL", out)
@@ -90,7 +113,7 @@ def test_pack_rejects_unknown_fields_and_undocumented_variables(tmp_path: Path) 
 
 def test_engine_has_no_case_specific_strings() -> None:
     """Case vocabulary belongs to study packs (and to synthetic generators), not to the engine."""
-    words = re.compile(r"wilaya|\basf\b|startup|start-up|alger|dz_|labellis", re.IGNORECASE)
+    words = re.compile(r"wilaya|\basf\b|startup|start-up|\balger|dz_|labellis", re.IGNORECASE)
     for path in LIBRARY.rglob("*.py"):
         if "synth" in path.parts:
             continue

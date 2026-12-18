@@ -93,23 +93,23 @@ Each requirement has an identifier, the thesis section or brief section it comes
 | Id | Source | Requirement | Module | Test | M |
 |---|---|---|---|---|---|
 | AN-1 | §6.1.1 | k selection table for a range of k: inertia, silhouette, Davies-Bouldin, Calinski-Harabasz | `analysis.segmentation` | `test_k_selection_table` | 2 |
-| AN-2 | §6.1.1 | Stability by resampling is the deciding criterion; mean and standard deviation of ARI for each candidate k | `analysis.stability` | `test_bootstrap_stability_recovers_planted_k` | 2 |
+| AN-2 | §6.1.1 | Stability by resampling is the deciding criterion; mean and standard deviation of ARI for each candidate k | `analysis.segmentation` | `test_bootstrap_stability_recovers_planted_k` | 2 |
 | AN-3 | §6.1.2 | Triangulation of k-means, Ward and Gaussian mixtures by ARI and matched diagonal; a divergent method is reported | `analysis.segmentation` | `test_triangulation_reports_all_pairs` | 2 |
 | AN-4 | §6.1.2 | Robustness on principal components | `analysis.segmentation` | `test_pca_robustness` | 2 |
-| AN-5 | §6.1.3 | Profiles on original variables, under disclosure control | `analysis.profiles` | `test_profiles_on_original_variables` | 2 |
+| AN-5 | §6.1.3 | Profiles on original variables, under disclosure control | `analysis.describe` | `test_profiles_on_original_variables` | 2 |
 | AN-6 | §4.2.3 | Membership probabilities and cross-method disagreement flag borderline units | `analysis.segmentation` | `test_borderline_units_flagged` | 2 |
 | AN-7 | §6.2.1 | Anomaly detection inside each segment by three detectors; per-segment radius from the k-distance curve | `analysis.anomalies` | `test_per_segment_eps`, `test_planted_anomalies_recovered` | 2 |
 | AN-8 | §6.2.1 | Two-of-three concordance; contamination sensitivity band | `analysis.anomalies` | `test_concordance_rule`, `test_sensitivity_band` | 2 |
 | AN-9 | §6.2.1 | A detector that flags an implausible share of a segment is reported as an artefact | `analysis.anomalies` | `test_detector_artefact_reported` | 2 |
 | AN-10 | §6.2.2 | Anomalies reported as an aggregate profile against the rest | `analysis.anomalies` | `test_anomaly_profile_aggregate_only` | 2 |
-| AN-11 | §6.2.5 | Composition of entry cohorts by segment; partial cohort marked; stock against flow | `analysis.dynamics` | `test_cohort_composition`, `test_partial_cohort_marked` | 2 |
-| AN-12 | §5.4.4 | Renewal (or any declared survival signal) by cohort, for cohorts that reached their term | `analysis.dynamics` | `test_survival_signal_by_cohort` | 2 |
-| AN-13 | §6.2.6 | Topic model on free text, topic shares by cohort, comparison with the official nomenclature | `analysis.text` | `test_topics_by_cohort`, `test_nomenclature_comparison` | 2 |
-| AN-14 | brief | Language detection before topic modelling | `analysis.text` | `test_language_detected_first` | 2 |
+| AN-11 | §6.2.5 | Composition of entry cohorts by segment; partial cohort marked; stock against flow | `analysis.describe` | `test_cohort_composition`, `test_partial_cohort_marked` | 2 |
+| AN-12 | §5.4.4 | Renewal (or any declared survival signal) by cohort, for cohorts that reached their term | `analysis.describe` | `test_survival_signal_by_cohort` | 2 |
+| AN-13 | §6.2.6 | Topic model on free text, topic shares by cohort, comparison with the official nomenclature | `analysis.topics` | `test_topics_by_cohort`, `test_nomenclature_comparison` | 2 |
+| AN-14 | brief | Language detection before topic modelling | `analysis.topics` | `test_language_detected_first` | 2 |
 | AN-15 | §4.2.5 | PCA and UMAP projections for inspection; no finding is attached to a projection | `analysis.projection` | `test_projection_has_no_finding` | 2 |
-| AN-16 | §4.3.5 | Four filters with recorded status; a result is a finding only after all four | `validation.filters`, `findings.store` | `test_four_filters_gate` | 2 |
+| AN-16 | §4.3.5 | Four filters with recorded status; a result is a finding only after all four | `validation.filters`, `findings.model` | `test_four_filters_gate` | 2 |
 | AN-17 | §1.1.2, §6.3.3 | Each finding is tagged with evaluation functions | `findings.model` | `test_finding_has_function` | 2 |
-| AN-18 | brief | Quadratic methods subsample in a documented way above a size threshold, and journal it | `analysis.scale` | `test_subsampling_journaled` | 2 |
+| AN-18 | brief | Quadratic methods subsample in a documented way above a size threshold, and journal it | `analysis.segmentation` | `test_subsampling_journaled` | 2 |
 | AN-19 | brief | Re-run on an updated registry and compare with the previous run | `analysis.compare` | `test_run_comparison` | 5 |
 
 ### 3.4 Data protection, LLM, product
@@ -811,3 +811,27 @@ Where the implementation differs from the sketch above, this section is the refe
 Result of the oracle test (replication mode against the unchanged thesis script, on synthetic data, pandas 3.1.2, numpy 2.5.5 and 2.4.6): both analysis matrices, the study table, the corpus, the 24 audit checkpoints and the dictionary coverage are identical. The thesis script runs unmodified on these versions.
 
 One finding from the oracle work, relevant to Q13: the script's B1-B2 join multiplies population rows when a label number appears twice among the start-up rows of B2 (P13). The published 1,138 rows show that the real B2 has no such repetition; the synthetic generator therefore writes each label number once.
+
+---
+
+## 15. Decisions taken during milestone 2
+
+Where the implementation differs from the sketch above, this section is the reference.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M2-1 | Choice of k | Product mode retains the candidate k with the highest mean stability under resampling; ties go to the lowest dispersion, then to the highest silhouette, then to the smallest k. A pack may fix k (`analysis.segmentation.k`). Replication mode uses `replication.k` (5 for the Algerian pack) | The thesis makes stability the deciding criterion (AN-2). The published k is a fact of the thesis, so it sits in the pack, not in the engine |
+| M2-2 | Segment names | Segments are named S1, S2, ... by decreasing size (ties by centroid). The label numbers of the algorithm stay in `store/segments.csv` | Label numbers change with the library version; a name by size does not. `replicate` matches our segments to the thesis segments by size |
+| M2-3 | Stability | As the script: 30 subsamples of 80 % without replacement, nearest-centroid assignment, ARI on all units. Added: ARI on the held-out 20 % only, reported next to it | The ARI on all units includes the units used to fit. The held-out figure is the stricter reading; both are in `results/stability.csv` |
+| M2-4 | Triangulation | All three pairs (k-means, Ward, diagonal Gaussian mixture) with ARI and two matched diagonals: best one-to-one matching, and sum of row maxima as in the script (quirk A4). The full-covariance mixture is attempted and its outcome reported | The row-maxima figure can match two segments to the same partner and so overstates agreement |
+| M2-5 | Anomalies | Inside each segment: DBSCAN with the radius at the knee of the k-distance curve, Isolation Forest, LOF; a unit is atypical when at least two agree. A detector that flags more than `artefact_share` of a segment gives a `method_artefact` finding, tagged vigilance only. Extra spaces (the documented sub-population) are declared in the pack with their own LOF neighbourhood | Thesis section 6.2.1. The artefact is information about the method, never about the units |
+| M2-6 | Topics | Product mode detects the language of each document first, models only the language declared in the pack, leaves out documents with no term of the vocabulary, and numbers topics by decreasing share. Replication mode does as the script: all documents, empty documents fall into the first topic, algorithm numbering (T1, T2, T4) | Mixed languages give topics that are languages. The counts by language are a finding of their own (`language_mix`) |
+| M2-7 | Findings | `findings.json` holds every finding with statistics, the four filters, evaluation functions, limits, provenance and a two-language statement built from a template. Status: `candidate` until the expert filter is decided, `validated` only after a reviewer accepts, `rejected` (kept, with the reason) when a filter fails, `artefact` for method artefacts. The candidate k that were not retained are stored as rejected structures | AN-16, AN-17, and the thesis rule that rejected structures are kept. No finding can be validated in this milestone: the review workspace is milestone 5 |
+| M2-8 | Minimum cell in findings | Each statistic carries its numerator and denominator. A statistic on fewer than `min_cell` units, or whose complement is below it, is stored with no value and listed under `disclosure.suppressed`. `replicate` prints `<5` and `withheld` the same way | Applies the rule of section 8.2 at the point where numbers are created. The export-level gate (secondary suppression across tables) is milestone 3 |
+| M2-9 | Unit-level results | Segment membership, detector flags, projection coordinates and document topics are written to `store/` (zone B, pseudonymous). `results/` and `findings.json` hold aggregates only; a test checks that no study identifier appears there | Keeps the line between what a reviewer may open and what may be exported |
+| M2-10 | Projection | PCA coordinates always; UMAP only with `--umap` and the optional `umap-learn` extra. No finding refers to a projection | UMAP pulls numba and is not needed by any result. Determinism of UMAP across machines is not guaranteed |
+| M2-11 | Written precision | `results/k_selection.csv` is written with ten significant digits | The inertia differed by 1e-12 between two runs (order of summation across threads), which broke the byte-for-byte determinism check |
+| M2-12 | Module names | `analysis.segmentation` (k table, stability, triangulation, borderline units, subsampling), `analysis.describe` (profiles, cohorts, survival signal, selection contrast), `analysis.topics`, `analysis.anomalies`, `analysis.projection`, `findings.model`, `validation.filters` | Fewer, larger modules than the sketch; the traceability table of section 3.3 is updated |
+
+Result of the oracle test for the analysis (replication mode against the unchanged thesis scripts `ch6_segmentation.py`, `ch6_anomalies.py`, `ch6_tendances.py` and the cohort composition, on synthetic data): the k-selection table, the stability figures, the labels of the three methods, their ARIs, the PCA robustness, the segment profiles, the detector flags, radii, sensitivity band and second-space count, the topic terms, the document topics and the cohort composition are identical.
+

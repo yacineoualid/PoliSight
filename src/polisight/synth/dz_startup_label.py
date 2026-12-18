@@ -124,6 +124,12 @@ TOPIC_WORDS = {
     "ar": ["منصة", "خدمات", "رقمية", "حلول", "تطبيق", "الزبائن", "تسيير", "ذكية", "مؤسسات",
            "توصيل"],
 }
+# Function words between content words, so that texts read as sentences of their language.
+CONNECTORS: dict[str, list[str]] = {
+    "fr": ["de", "pour les", "et", "avec une", "dans le", "sur la", "des", "qui", "est une"],
+    "en": ["for the", "and", "with a", "of", "to", "in the", "that", "is a"],
+    "ar": [],
+}
 PROFILE_TOPICS = [
     ["platform_fr", "platform_fr", "en"],
     ["platform_fr", "health_edu_fr", "ar"],
@@ -193,7 +199,12 @@ def _description(rng: np.random.Generator, profile: int, cohort: int) -> str:
     if rng.random() < 0.04 + 0.05 * (cohort - 2021):
         topics = ["ai_fr"]
     topic = str(_choice(rng, topics))
-    words = [str(_choice(rng, TOPIC_WORDS[topic])) for _ in range(int(rng.integers(8, 18)))]
+    language = topic if topic in ("en", "ar") else "fr"
+    words = []
+    for _ in range(int(rng.integers(8, 18))):
+        words.append(str(_choice(rng, TOPIC_WORDS[topic])))
+        if CONNECTORS[language] and rng.random() < 0.6:
+            words.append(str(_choice(rng, CONNECTORS[language])))
     text = " ".join(words).capitalize() + "."
     roll = rng.random()
     if roll < 0.03:
@@ -313,7 +324,8 @@ def generate(
         for j, header in enumerate(FILLER_HEADERS):
             row[header] = f"v{j}-{int(rng.integers(0, 9))}" if rng.random() < 0.6 else None
         rows.append(row)
-        truth_rows.append({"unit": i, "profile": p, "cohort": year, "shifted_row": i in shifted})
+        truth_rows.append({"unit": i, "name": names[i], "profile": p, "cohort": year,
+                           "shifted_row": i in shifted})
 
     truth = pd.DataFrame(truth_rows)
     truth["accumulator"] = False

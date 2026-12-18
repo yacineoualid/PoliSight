@@ -170,14 +170,91 @@ class AuditTarget(_Model):
     checkpoint: str
 
 
+class VariableRef(_Model):
+    variable: str
+    category: str = ""
+
+
 class ReplicationSpec(_Model):
     """Switches that reproduce the behaviour of the original scripts. Replication mode only."""
 
     # Columns kept in a space although the space excludes them (SPEC quirk P1).
     keep_in_space: dict[str, list[str]] = {}
+    k: int | None = None
     audit_file: str | None = None
     audit_map: list[AuditTarget] = []
     targets: str | None = None
+    package: str | None = None
+    profile_map: dict[str, VariableRef] = {}
+    anomaly_profile_map: dict[str, VariableRef] = {}
+
+
+class SegmentationSpec(_Model):
+    """Defaults are those of the thesis (§6.1); docs/METHOD.md section 15."""
+
+    space: str | None = None  # default: the first space of the pack
+    k_range: tuple[int, int] = (2, 10)
+    candidates: list[int] = [3, 4, 5, 6]
+    k: int | None = None  # None: the candidate with the best stability
+    n_init: int = 50
+    stability_resamples: int = 30
+    stability_fraction: float = 0.8
+    stability_n_init: int = 20
+    min_stability: float = 0.8
+    gmm_n_init: int = 10
+    pca_variance: float = 0.8
+    borderline_probability: float = 0.6
+    # Above this number of units, quadratic methods work on a documented subsample.
+    max_units_quadratic: int = 20000
+
+
+class ExtraAnomalySpace(_Model):
+    lof_neighbors: int = 20
+
+
+class AnomalySpec(_Model):
+    """Defaults are those of the thesis (§6.2.1)."""
+
+    min_samples: int = 8
+    contamination: float = 0.05
+    sensitivity: list[float] = [0.03, 0.05, 0.08]
+    n_estimators: int = 300
+    lof_neighbors: int = 20
+    concordance: int = 2
+    # A detector that flags more than this share of a segment is reported as an artefact.
+    artefact_share: float = 0.25
+    # Spaces searched as a whole, without a split by segment.
+    extra_spaces: dict[str, ExtraAnomalySpace] = {}
+    profile: list[str] = []
+
+
+class TopicSpec(_Model):
+    """Defaults are those of the thesis (§6.2.6)."""
+
+    n_topics: int = 7
+    min_df: int = 8
+    max_df: float = 0.4
+    ngram_max: int = 2
+    max_iter: int = 60
+    top_terms: int = 10
+    language: str = "fr"
+    stopwords: str | None = None
+    official_nomenclature: str | None = None
+
+
+class ProjectionSpec(_Model):
+    umap_neighbors: int = 30
+    umap_min_dist: float = 0.15
+
+
+class AnalysisSpec(_Model):
+    segmentation: SegmentationSpec = SegmentationSpec()
+    anomalies: AnomalySpec = AnomalySpec()
+    topics: TopicSpec = TopicSpec()
+    projection: ProjectionSpec = ProjectionSpec()
+    # Binary variables whose rate by segment is reported as exposure to an instrument.
+    instruments: list[str] = []
+    survival_signal: str | None = None
 
 
 class CohortSpec(_Model):
@@ -208,6 +285,7 @@ class Pack(_Model):
     corpus: CorpusSpec | None = None
     dictionary: list[DictionaryEntry] = []
     seed: int = 42
+    analysis: AnalysisSpec = AnalysisSpec()
     replication: ReplicationSpec | None = None
 
     # Set by `load_pack`.

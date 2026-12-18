@@ -16,10 +16,14 @@ dependencies = [
     "pyyaml>=6.0",
     "pydantic>=2.6",
     "cryptography>=42",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10"]
+umap = ["umap-learn>=0.5.6"]
+# matplotlib and umap-learn are imported by the thesis scripts that the oracle tests run.
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "matplotlib>=3.8", "umap-learn>=0.5.6"]
 
 [project.scripts]
 polisight = "polisight.cli:main"
