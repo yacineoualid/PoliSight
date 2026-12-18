@@ -33,9 +33,25 @@ Recovery of the planted structure on synthetic data (700 units, product mode, `t
 
 To decide: whether the synthetic generator should plant profiles that separate more clearly, so that the demonstration study shows five segments. The engine is unchanged either way.
 
+Milestone 3 (disclosure gate and reports)
+
+- `src/polisight/disclosure`: the gate (`protect`: merging of small categories, primary, complement and secondary suppression, quantile rule, dependent statistics), the export step (20 tables, findings, manifest with hashes) and an independent scan of the finished exports.
+- `src/polisight/reports`: a report built once per language (English, French) from the exports and rendered to HTML (one self-contained file), Word and PDF, with a methods annex. No language model is involved.
+- CLI: `polisight report --pack <pack> --run <run> [--lang en fr] [--format html docx pdf]`.
+- Changes to milestone 2 code: a finding's sentence is withheld when a figure it states is withheld; the structure sentence follows the robustness filter; limits have French wording.
+- Tests: 152. `pytest -m disclosure` (43 tests) scans every export, on the demonstration study and on a population of 120 units where most cells are small.
+- Dependencies added: python-docx (runtime); weasyprint (optional extra `pdf`).
+- Decisions: `docs/SPEC.md` section 16.
+
+Known limits, stated in section 16: the gate protects each table and its named totals but does not search for combinations across different tables (M3-9); PDF output is not byte-identical across runs (M3-12); Word reports have no figures (M3-10); numbers use a decimal point in French too (M3-11).
+
 ## Waiting for the author
 
-One command on the real data. It prints a pass/fail table of aggregates and the library versions; counts under five print as `<5` and statistics on such counts as `withheld`; nothing at unit level:
+Two commands on the real data. Neither prints anything at unit level.
+
+1. Replication table (milestone 2, still to be pasted back):
+
+It prints a pass/fail table of aggregates and the library versions; counts under five print as `<5` and statistics on such counts as `withheld`; nothing at unit level:
 
 ```bash
 polisight replicate --pack packs/dz_startup_label --data <directory of the four source files, outside the repository>
@@ -45,9 +61,25 @@ Expected: the preparation targets of milestone 1, then the k-selection table, st
 
 Differences are reported, not tuned away. Likely sources if some rows fail: library versions (Q13), and the mixture figures (quirk A2).
 
+2. Report and disclosure scan. It prints counts of tables, cells withheld, file hashes and PASS or FAIL. The reports stay on your machine, under `exports/` of the run; do not commit them.
+
+```bash
+polisight prepare --pack packs/dz_startup_label --data <data directory> --out <run directory> --vault <vault directory>
+```
+
+```bash
+polisight analyse --pack packs/dz_startup_label --run <run directory>
+```
+
+```bash
+polisight report --pack packs/dz_startup_label --run <run directory>
+```
+
+Paste back the output of the last command, and say whether the report reads correctly.
+
 ## Next
 
-Milestone 3: disclosure gate on every export (secondary suppression across tables) and deterministic reports (HTML, Word, PDF) with the methods annex, without any LLM.
+Milestone 4: local LLM layer (egress guard, client, evidence packs built from `exports/findings.json`, prompts, guardrails, stub server, evaluation harness, `polisight llm doctor`).
 
 ## Open questions
 

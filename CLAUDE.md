@@ -11,11 +11,11 @@ mypy
 pytest
 ```
 
-`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact. Both are part of plain `pytest`.
+`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export for cells under the minimum cell size. All three are part of plain `pytest`.
 
 Install: `pip install --require-hashes -r requirements.lock && pip install --no-deps -e .` (regenerate the lock with the command in `docs/DEPENDENCIES.md`).
 
-Add each new check here when its milestone introduces it (disclosure, guardrails, no egress: `docs/SPEC.md` section 10.1).
+Add each new check here when its milestone introduces it (guardrails, no egress: `docs/SPEC.md` section 10.1).
 
 ## Rules that hold in every session
 
