@@ -1,0 +1,12 @@
+# Closed list of project stages and its ordinal code. Thesis §5.4.2.
+# Misspelt variants found in the source are declared aliases of the same code.
+version: '1.0'
+map:
+  Concept/Idée: 1
+  Concept/idée: 1
+  Prototype en développement: 2
+  Prototype prêt: 3
+  Prototype prét: 3
+  Produit prêt: 4
+  Produit prét: 4
+  Produit sur le marché: 5

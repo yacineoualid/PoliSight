@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use PoliSight, please cite the software and the thesis whose method it implements."
+title: "PoliSight"
+type: software
+authors:
+  - family-names: Oualid
+    given-names: Yacine El Mahdi
+license: MIT
+repository-code: "https://github.com/yacineoualid/PoliSight"
+# The DOI of the Zenodo record of the thesis is to be added by the author
+# (docs/SPEC.md, open question Q4).
+references:
+  - type: thesis
+    title: "Utilisation de l'apprentissage non supervisé pour l'évaluation des politiques publiques : cas des mesures de soutien aux start-ups en Algérie"
+    authors:
+      - family-names: Oualid
+        given-names: Yacine El Mahdi
+    thesis-type: "Doctoral thesis"
+    institution:
+      name: "Institut Supérieur de Gestion et de Planification (ISGP)"
+      city: Algiers
+      country: DZ
+    year: 2026

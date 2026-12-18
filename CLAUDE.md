@@ -6,9 +6,16 @@ Read `docs/PROGRESS.md` first, then `docs/SPEC.md`. Scope is in `docs/PROJECT_BR
 
 ```bash
 python tools/check_data_files.py
+ruff check .
+mypy
+pytest
 ```
 
-Add each new check here when its milestone introduces it (lint, types, tests, layering, determinism, disclosure, no egress: `docs/SPEC.md` section 10.1).
+`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact. Both are part of plain `pytest`.
+
+Install: `pip install --require-hashes -r requirements.lock && pip install --no-deps -e .` (regenerate the lock with the command in `docs/DEPENDENCIES.md`).
+
+Add each new check here when its milestone introduces it (disclosure, guardrails, no egress: `docs/SPEC.md` section 10.1).
 
 ## Rules that hold in every session
 

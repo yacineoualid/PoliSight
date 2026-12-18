@@ -1,0 +1,43 @@
+# Province (wilaya) to region: aggregation of a quasi-identifier. Thesis §5.5.3.
+# A province that is not listed goes to the default of the pack (`Sud`) and is counted.
+version: '1.0'
+map:
+  ALGER: Alger
+  BLIDA: Nord-Centre
+  BOUMERDES: Nord-Centre
+  TIPAZA: Nord-Centre
+  TIZI OUZOU: Nord-Centre
+  BEJAIA: Nord-Centre
+  BOUIRA: Nord-Centre
+  MEDEA: Nord-Centre
+  ORAN: Nord-Ouest
+  TLEMCEN: Nord-Ouest
+  SIDI BEL ABBES: Nord-Ouest
+  MOSTAGANEM: Nord-Ouest
+  MASCARA: Nord-Ouest
+  AIN TEMOUCHENT: Nord-Ouest
+  RELIZANE: Nord-Ouest
+  CHLEF: Nord-Ouest
+  AIN DEFLA: Nord-Ouest
+  CONSTANTINE: Nord-Est
+  ANNABA: Nord-Est
+  SETIF: Nord-Est
+  BATNA: Nord-Est
+  SKIKDA: Nord-Est
+  JIJEL: Nord-Est
+  GUELMA: Nord-Est
+  EL TARF: Nord-Est
+  MILA: Nord-Est
+  SOUK AHRAS: Nord-Est
+  OUM EL BOUAGHI: Nord-Est
+  KHENCHELA: Nord-Est
+  TEBESSA: Nord-Est
+  BORDJ BOU ARRERIDJ: Nord-Est
+  MSILA: Hauts-Plateaux
+  M'SILA: Hauts-Plateaux
+  DJELFA: Hauts-Plateaux
+  TIARET: Hauts-Plateaux
+  SAIDA: Hauts-Plateaux
+  EL BAYADH: Hauts-Plateaux
+  NAAMA: Hauts-Plateaux
+  LAGHOUAT: Hauts-Plateaux
