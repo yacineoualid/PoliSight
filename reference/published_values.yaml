@@ -1,0 +1,144 @@
+# Published aggregate values of the Algerian start-up study.
+#
+# Used by:
+#   - `polisight replicate` (milestone 2): targets of the pass/fail table on real data;
+#   - the LLM evaluation harness (milestone 4): figures that complete the evidence pack
+#     built from reference/replication_package/aggregate_outputs/.
+#
+# Transcribed in session 1. `source` says where each value comes from:
+#   brief    docs/PROJECT_BRIEF.md, section "Verification"
+#   package  reference/replication_package/ (file named in `file`)
+#   thesis   thesis manuscript (section in `ref`), not in the repository
+#   article  English article, not in the repository
+#
+# No value here describes a single unit. Values that the thesis gives for one firm
+# (the highest individual growth rate, for example) are deliberately left out.
+# `below_min_cell: true` marks counts under five that appear in the public package;
+# see docs/SPEC.md, open question Q7, before any of them is displayed.
+
+schema_version: 1
+study_pack: dz_startup_label
+seed: 42
+
+matrices:
+  space1: {rows: 1138, cols: 33, source: brief, ref: "§5.4.7"}
+  space2: {rows: 226, cols: 35, source: brief, ref: "§5.4.7"}
+  neutralised_cells: {value: 3843, source: package, file: docs/journal_pretraitement.txt}
+  whitelist_columns: {before: 85, after: 37, source: package, file: docs/journal_pretraitement.txt}
+
+audit:
+  source: package
+  file: docs/audit_qualite.csv
+  note: "24 checkpoints; the file is the target, compared row by row."
+
+linkage:
+  b1_b2_label_number: {matched: 525, source: package, file: docs/audit_qualite.csv}
+  b1_b3_normalised_name: {matched: 86, distinct_names: 103, source: thesis, ref: "§5.2.3"}
+  b1_b4_normalised_name: {matched: 226, deduplicated_firms: 230, source: thesis, ref: "§5.2.3"}
+  renewals: {matched: 63, files: 79, source: package, file: docs/audit_qualite.csv}
+  exemptions: {matched: 13, firms: 23, requests: 116, source: package, file: docs/audit_qualite.csv}
+
+population:
+  n: 1138
+  cohorts: {2021: 300, 2022: 205, 2023: 181, 2024: 174, 2025: 187, 2026: 90}
+  # These six published counts sum to 1,137, one short of the population (docs/SPEC.md, D7).
+  partial_cohorts: [2026]
+  share_algiers_pct: 52
+  share_women_founders_pct: 11.5
+  mixed_teams: 30
+  median_age_at_label_years: 1
+  labelled_in_year_of_creation_pct: 38
+  median_headcount: 3
+  product_ready_or_on_market_pct: 74
+  source: thesis
+  ref: "§5.2.2, §5.2.4"
+
+k_selection:
+  source: brief
+  file: aggregate_outputs/ch6_selection_k.csv
+  note: "Target is the whole table: inertia, silhouette, Davies-Bouldin, Calinski-Harabasz for k = 2..10."
+  silhouette_k2: 0.188
+  silhouette_k5: 0.124
+
+bootstrap_stability:
+  resamples: 30
+  fraction: 0.8
+  source: brief
+  ref: "§6.1.1"
+  by_k:
+    3: {mean: 0.970, sd: 0.110}
+    4: {mean: 0.965, sd: 0.090}
+    5: {mean: 0.991, sd: 0.004}
+    6: {mean: 0.923, sd: 0.076}
+  sd_source: thesis   # the brief gives the means and the sd at k = 5 only
+
+segments:
+  k: 5
+  source: brief
+  file: aggregate_outputs/ch6_profils_segments.csv
+  # Published names S1..S5 and the k-means label each had in the thesis run.
+  # The label numbers are an accident of that run; see docs/SPEC.md quirk A3.
+  sizes: {S1: 317, S2: 257, S3: 188, S4: 236, S5: 140}
+  thesis_kmeans_label: {S1: 1, S2: 4, S3: 0, S4: 3, S5: 2}
+  fund_take_up_pct: {S1: 7.9, S2: 4.7, S3: 11.7, S4: 7.2, S5: 7.1}
+  silhouette_range: {min: 0.088, max: 0.184, source: thesis, ref: "§6.1.3"}
+
+triangulation:
+  ari_kmeans_ward: {value: 0.544, source: brief}
+  matched_diagonal: {value: 899, of: 1138, source: brief}
+  ari_kmeans_gmm_diag: {value: 0.244, source: thesis, ref: "§6.1.2"}
+  ari_ward_gmm_diag: {value: 0.277, source: thesis, ref: "§6.1.2"}
+  ari_full_vs_pca: {value: 0.998, components: 10, variance: 0.80, source: brief}
+  pca_components_70pct: {value: 7, source: thesis, ref: "§6.1.2"}
+  pca_first_plane_variance_pct: {value: 35, source: thesis, ref: "§6.1.3"}
+
+anomalies_space1:
+  source: brief
+  file: aggregate_outputs/ch6_anomalies_par_segment.csv
+  concordant_total: 49
+  concordant_pct: 4.3
+  sensitivity_band: {contamination: [0.03, 0.05, 0.08], totals: [33, 49, 80]}
+  by_segment:
+    S1: {n: 317, eps: 2.10, dbscan: 3, iforest: 16, lof: 16, concordant: 9, below_min_cell: [dbscan]}
+    S2: {n: 257, eps: 2.29, dbscan: 6, iforest: 13, lof: 13, concordant: 11}
+    S3: {n: 188, eps: 2.28, dbscan: 4, iforest: 10, lof: 10, concordant: 6, below_min_cell: [dbscan]}
+    S4: {n: 236, eps: 1.44, dbscan: 204, iforest: 12, lof: 12, concordant: 19, artefact: dbscan}
+    S5: {n: 140, eps: 2.78, dbscan: 2, iforest: 7, lof: 7, concordant: 4, below_min_cell: [dbscan, concordant]}
+  aggregate_profile:
+    file: aggregate_outputs/anomaly_aggregate_profile.csv
+    n_anomalies: 49
+    n_rest: 1089
+    # 8.2 % of 49 is four firms: below the minimum cell (Q7).
+    below_min_cell: [documented_exemption]
+
+anomalies_space2:
+  concordant_total: {value: 7, source: brief}
+  concordant_pct: {value: 3.1, source: thesis, ref: "§6.2.3"}
+  median_growth_anomalies_pct: {value: 190, source: thesis, ref: "§6.2.3"}
+  median_growth_rest_pct: {value: 4, source: thesis, ref: "§6.2.3"}
+  segments_represented: {value: 4, source: thesis, ref: "§6.2.3"}
+
+cohorts:
+  source: brief
+  file: aggregate_outputs/cohort_composition_by_segment_pct.csv
+  note: "Target is the whole table."
+
+text:
+  documents: {value: 1136, source: brief}
+  vocabulary_terms: {value: 783, source: brief}
+  topics: {value: 7, source: brief}
+  top_terms_file: aggregate_outputs/ch6_lda_termes.csv
+  median_length_words: {value: 53, source: thesis, ref: "§5.4.6"}
+  # Dominant-topic shares, first cohort against the two latest, from thesis Table 6.3.
+  dominant_topic_share_pct:
+    source: thesis
+    ref: "Table 6.3"
+    T1_digital_services: {c2021: 30, c2025_26: 28}
+    T2_english_descriptions: {c2021: 5, c2025_26: 10}
+    T3_training_edtech: {c2021: 16, c2025_26: 11}
+    T4_ai_real_time: {c2021: 11, c2025_26: 25}
+    T5_logistics_commerce: {c2021: 10, c2025_26: 5}
+    T6_T7_residual: {c2021: 27, c2025_26: 22}
+
+projection:
+  umap: {n_neighbors: 30, min_dist: 0.15, source: package, file: code/ch6_tendances.py}
