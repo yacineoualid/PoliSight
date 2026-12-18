@@ -1,0 +1,91 @@
+# --- Data: nothing is committed by default --------------------------------
+# Real data never enter the repository. Data files are ignored everywhere and
+# re-allowed only in the reserved directories below. tools/check_data_files.py
+# enforces the same rule in CI.
+*.csv
+*.tsv
+*.xlsx
+*.xlsm
+*.xls
+*.xlsb
+*.ods
+*.parquet
+*.feather
+*.arrow
+*.orc
+*.avro
+*.jsonl
+*.ndjson
+*.sqlite
+*.sqlite3
+*.db
+*.duckdb
+*.pkl
+*.pickle
+*.joblib
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.sav
+*.dta
+*.sas7bdat
+*.rds
+*.RData
+
+# Reserved directories (public aggregates, header-only templates, synthetic data)
+!reference/replication_package/**
+!reference/schemas/*.xlsx
+!synthetic/**
+!tests/fixtures/synthetic/**
+
+# Never, wherever they are
+*CONFIDENTIEL*
+*confidentiel*
+*correspondance*
+*correspondence_table*
+
+# Local working directories for real data and run outputs
+/data/
+/outputs/
+/runs/
+/var/
+*.enc
+*.key
+*.pem
+.env
+.env.*
+
+# Unpublished reference documents (thesis manuscript, article, figure files)
+*.docx
+*.pdf
+reference/unpublished/
+
+# Model weights are never bundled
+*.gguf
+*.safetensors
+*.bin
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node -----------------------------------------------------------------
+node_modules/
+web/dist/
+
+# --- Editors and OS -------------------------------------------------------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,25 @@
+base,point_de_controle,valeur
+B1,colonnes brutes,14889
+B1,colonnes fantomes purgees,14840
+B1,lignes,1138
+B1,renouvellements,79
+B1,scale-ups,7
+B1,lignes exoneration,116
+B2,dossiers,1142
+B3,participations,108
+B4,lignes brutes,286
+B4,doublons dedoublonnes,56
+B1,avancement hors referentiel (decalages),7
+B1,forme juridique hors referentiel,7
+B1,employes non numeriques,13
+B1,"employes > 50 (verifies, conserves)",5
+B1,"ages hors [0,8] (critere reglementaire)",4
+B1,doublons de numero de label,9
+B3,engagements non decaisses,19
+B1-exo,entreprises uniques derriere les demandes,23
+chainage,appariements B1-B2 (numero de label),525
+chainage,appariements B1-B3 (denomination),86
+chainage,appariements B1-B4 (denomination),226
+chainage,renouvellements apparies,63
+chainage,exonerations appariees,13
+ingenierie,trajectoires de croissance calculables,32

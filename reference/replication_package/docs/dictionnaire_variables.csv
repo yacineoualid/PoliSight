@@ -1,0 +1,21 @@
+variable,bloc,source,type_transformation,couverture,note
+famille_secteur,A,B1,"catégorielle -> 9 familles, one-hot",100 %,
+region,A,B1,"catégorielle agrégée (anti ré-identification), one-hot",100 %,
+implantation_alger,A,B1,indicatrice,100 %,
+employes,A,B1,"numérique, log1p + robuste",99 %,
+age_au_label,A,B1,dérivée : année label - année création,98 %,aberrants [<0 ou >8] mis à NaN
+cohorte,A,B1,ordinale 2021-2026,100 %,2026 = année partielle (flag)
+avancement_ord,A,B1,"ordinale 1-5, référentiel fermé",98 %,décalages de colonnes purgés
+forme_ord,A,B1,ordinale de formalisation 1-4,99 %,
+genre,A,B1,"catégorielle 3 modalités, one-hot",100 %,
+benef_asf,B,B1xB3,indicatrice d'appariement,100 %,
+asf_engagement,B,B3,"numérique, log1p + robuste",8 %,
+asf_taux_capital,B,B3,"numérique [0-0,45]",7 %,
+asf_ratio_decaissement,B,B3,dérivée : décaissé/engagé,8 %,
+demande_exo,B,B1-exo,indicatrice (24 entreprises réelles),100 %,
+renouvellement,C,B1-renew,indicatrice longitudinale,100 %,
+ca_documente,C,B4,indicatrice CA>0,100 %,
+croissance_ca,C,B4,"dérivée (n vs n-1), couples >0 uniquement",3 %,
+va_par_employe,C,B4,dérivée : VA/effectif,3 %,
+present_base_fin,D,B1xB4,indicatrice d'appariement,100 %,
+completude_dossier,D,B2,score de complétude du dossier,46 %,
