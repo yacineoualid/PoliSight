@@ -20,7 +20,7 @@ Waiting for the author's review of the specification. Milestone 1 (engine core, 
 Full list with proposed defaults: `docs/SPEC.md` section 13. Those that need an answer before or during milestone 1:
 
 - Q1: the header-only templates are empty (sheet names only). Regenerate with header rows.
-- Q2: the remote repository was empty, with no `main` branch, when session 1 ended. A pull request needs a base branch, and the session may push only to its own branch. The session-1 work is on `claude/fervent-dirac-o2lnng`; the pull request is opened once the author creates `main` or allows the session to create it.
+- Q2: the remote repository was empty when session 1 started. With the author's permission the session created an empty `main` and opened the session-1 pull request against it. The repository's default branch is still the session branch (the first one pushed); the author resets it to `main` in the repository settings.
 - Q3: repository visibility against the double-anonymised review of the article.
 - Q4: Zenodo DOI for `CITATION.cff`.
 - Q7: treatment of cells under five that appear in the public package.
