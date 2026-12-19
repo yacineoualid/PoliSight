@@ -9,6 +9,8 @@ tagged. Until then everything is under "Unreleased".
 ### Documentation
 
 - French versions of the administrator and user guides.
+- README rewritten in English and French: objectives, features, guarantees
+  and their tests, documentation index, screenshots of synthetic data.
 
 ### Milestone 7: counterfactual-readiness module
 

@@ -2,30 +2,202 @@
 
 [Français](README.fr.md)
 
+**See who a public programme actually reaches, from the records it already
+keeps, without any data leaving the building.**
+
 PoliSight turns the administrative records of a public support programme into
 a documented picture of its beneficiaries: who they are, how they group, which
-cases are atypical, how entry cohorts change. It implements the method of a
-doctoral thesis on unsupervised learning for public policy evaluation
-(`docs/METHOD.md`).
+cases are atypical, how entry cohorts change. Every result is a finding that
+an expert reviews before a decision-maker sees it. It runs on the
+organisation's own machines.
 
-It runs on the organisation's own machines. No data leaves the network.
+![Overview of a run: units, segments, findings and the limits of the analysis](docs/images/overview.png)
 
-PoliSight describes structure. It does not estimate the causal effect of a
-policy, it does not score or label individual units, and its segments are not
-administrative categories.
+*All screenshots show synthetic data produced by the generators shipped with
+the project.*
 
-## Status
+## Contents
 
-The seven milestones of the specification (`docs/SPEC.md`, section 11) are
-built: the data preparation engine, two study packs, synthetic data
-generators, the analysis (segmentation, atypical cases, cohorts, topics) with
-its findings store, the disclosure gate, the reports in English and French
-(HTML, Word, PDF), an optional local language-model layer, the web application
-with roles, expert review, run comparison and an audit log, the packaging
-(container image, Compose file, offline bundle), and a separate module that
-prepares an impact evaluation. No version is released yet, and the
-replication on the data of the thesis is still to be reported by the author.
-`docs/PROGRESS.md` says where the work stands.
+- [Why PoliSight](#why-polisight)
+- [What it does not do](#what-it-does-not-do)
+- [Features](#features)
+- [How a study flows](#how-a-study-flows)
+- [See it in two minutes](#see-it-in-two-minutes)
+- [Install on a server](#install-on-a-server)
+- [The command line, step by step](#the-command-line-step-by-step)
+- [Guarantees and the tests behind them](#guarantees-and-the-tests-behind-them)
+- [Documentation](#documentation)
+- [Status](#status)
+- [Contributing](#contributing) and [Licence](#licence)
+
+## Why PoliSight
+
+A young support programme is usually followed by counting: files received,
+labels granted, amounts paid. Its effect cannot be measured yet, because
+outcomes are not observed, there is no comparison group, and the programme is
+still changing. But the registers it fills every day already say a great deal
+about who enters, and nobody reads them as a whole.
+
+PoliSight implements the method of a doctoral thesis on unsupervised learning
+for public policy evaluation, first applied to the Algerian start-up label
+scheme (`docs/METHOD.md`). Its objectives:
+
+- **Describe before judging.** Give the administration a structured picture of
+  its beneficiaries (segments, atypical cases, cohorts, themes in free text)
+  while an impact evaluation is not yet possible.
+- **Make every result accountable.** A result is a *finding* that passes four
+  filters: statistical, robustness, interpretability and expert review.
+  Nothing reaches a decision-maker without a named reviewer's decision.
+- **Keep the data at home.** On-premise, no hosted service, no telemetry, and
+  no figure that rests on fewer than five units.
+- **Be reusable.** Everything specific to a policy lives in a declarative
+  study pack. A new programme needs a new pack and no change to the engine.
+- **Prepare the next step.** Say what a later impact evaluation would need,
+  and what the study already has.
+
+## What it does not do
+
+- It does not estimate the causal effect of a policy. The analysis describes
+  structure, and its outputs say so.
+- It does not score, rank or label individual units. No unit is called a
+  fraud or a failure. An atypical case is a case to look at.
+- Its segments are not administrative categories and are not meant to become
+  eligibility rules.
+- It does not need a language model. If one is used, it runs on the
+  organisation's network and only ever drafts.
+
+## Features
+
+### Data preparation you can audit
+
+- Reads the registers as they are (Excel, CSV), with the column headers,
+  cleaning rules and mapping tables declared in the study pack.
+- Links sources to each other and reports the quality of the linkage.
+- Replaces direct identifiers with pseudonyms. The correspondence table is
+  encrypted and kept in a vault apart from the analysis.
+- Writes a journal of every transformation, a quality audit and a variable
+  dictionary, so that every figure can be traced back.
+
+### Analysis
+
+- **Segments**: k-means, Ward hierarchical clustering and Gaussian mixtures,
+  compared on quality indices and on stability under resampling.
+- **Atypical cases**: flagged only when two of three detectors agree.
+- **Cohorts**: how the composition of entrants changes over time.
+- **Text**: topics in free-text descriptions (in the thesis case, French and
+  Arabic).
+
+![Structure tab: segment shares, silhouette and stability](docs/images/structure.png)
+
+![Dynamics tab: composition of entry cohorts over time](docs/images/dynamics.png)
+
+### Findings and expert review
+
+Each result is stored as a finding with its evidence and its four filters. It
+stays a candidate until a reviewer names it, accepts it, accepts it with an
+amendment or rejects it, and then signs off the run.
+
+![Findings and review: a reviewer decides on each finding](docs/images/review.png)
+
+### What a decision-maker receives
+
+Validated findings and accepted texts, and nothing else, in English or in
+French.
+
+![Decision-maker view, in French, after sign-off](docs/images/decision-maker-fr.png)
+
+### Disclosure gate
+
+Everything that leaves the analysis store (tables, charts, exports, reports,
+the input of a language model) passes a gate with a minimum cell size of five
+and complementary withholding. Exports come with a manifest that gives the
+hash of every file.
+
+### Reports
+
+Deterministic reports in English and French, as HTML, Word and PDF: the same
+run gives the same files, byte for byte. After sign-off, a reviewed report
+holds only what the reviewer accepted.
+
+### Web application
+
+- Four roles, each with its own zone:
+
+  | Role | Access |
+  |---|---|
+  | administrator | accounts, audit log, model server; no study content |
+  | analyst | studies, runs, aggregate results, preparation journal, comparison, reports |
+  | reviewer | names, accepts, amends or rejects each finding, signs off, accepts or rejects drafted texts |
+  | decision-maker | validated findings, accepted texts and reports of signed-off runs |
+
+- No screen shows an individual row, and a cell under five units is withheld.
+- Run comparison, to see what changed between two runs of a study.
+- An append-only audit log of every access.
+- Interface in English and French. It loads nothing from another host.
+
+### Optional local language model
+
+If the organisation runs a model on its own network (Ollama, llama.cpp
+server, vLLM), PoliSight can ask it to draft insights, implications,
+recommendations and questions for experts. The model receives validated
+aggregates only. Every figure in its answer is checked against the evidence,
+every claim against a finding, and causal or labelling wording is refused.
+The text stays a draft until a reviewer accepts it. A server outside the
+network is refused. See `docs/LLM.md`.
+
+### Impact-evaluation readiness
+
+A separate module says what a later impact evaluation would need and what the
+study already has: segments to stratify on, a calendar of cohorts, a
+comparison pool, an outcome observed after entry. When a pack declares a
+comparison pool and an outcome, it also computes a matched comparison and a
+difference in differences, each with its assumptions, none of which the data
+can verify. The output sits in its own tab under its own label ("no figure below
+is an established effect of the policy"), for analysts and reviewers only, and never enters
+findings, reports or model input.
+
+![Impact tab on the second study pack: estimates, balance and assumptions](docs/images/impact.png)
+
+The case of the thesis has no comparison pool: for it, the module lists what
+is missing and produces no estimate.
+
+### Study packs
+
+Everything specific to a policy is in a study pack (`packs/`): sources,
+column headers, cleaning rules, mapping tables, linkage, variables. A pack is
+declarative and carries no code. Two are shipped:
+
+| Pack | Units | Sources | Text |
+|---|---|---|---|
+| `dz_startup_label` (the case of the thesis) | firms | four Excel registers | French and Arabic |
+| `training_jobseekers` (a fictional second case) | individuals | CSV files, with a waiting list as comparison pool | English |
+
+The second pack exists to show, and to test, that a new case needs no change
+to the engine.
+
+### Packaging
+
+- A container image and a Compose file: the application and its PostgreSQL
+  database, published on the local machine only.
+- An offline bundle for servers without internet access
+  (`tools/build_offline_bundle.py`).
+- `polisight demo` for a single machine, with SQLite and synthetic data.
+- Dependencies locked with hashes, and a licence check
+  (`tools/check_licences.py`).
+
+## How a study flows
+
+```text
+ registers ──► prepare ──► analyse ──► findings ──► disclosure gate ──► reports and exports
+ (Excel, CSV)  journal     segments    four         minimum cell         HTML, Word, PDF
+               linkage     atypical    filters      size of five         English and French
+               pseudonyms  cohorts        │
+                           topics         ▼
+                                    expert review ──► sign-off ──► decision-maker view
+
+ Zone A: unit level           Zone B: aggregate results      Zone C: what may leave
+ (engine only, no screen)     (analyst, reviewer)            (decision-maker, exports)
+```
 
 ## See it in two minutes
 
@@ -50,6 +222,12 @@ decide on the findings and sign off, then as `decider` to see what a
 decision-maker receives. Everything lives under `~/.polisight-demo`; delete
 that directory to start again.
 
+To see the impact tab, run the demonstration on the second pack:
+
+```bash
+polisight demo --pack training_jobseekers
+```
+
 ## Install on a server
 
 ```bash
@@ -66,10 +244,12 @@ docker compose exec app polisight admin create-user --home /var/lib/polisight --
 
 The stack is the application and its PostgreSQL database, published on this
 machine only. `docs/ADMIN_GUIDE.md` covers TLS, the installation on a server
-without internet access (`tools/build_offline_bundle.py`), backups, upgrades
-and the audit log. `docs/USER_GUIDE.md` follows a study role by role.
+without internet access, backups, upgrades and the audit log.
+`docs/USER_GUIDE.md` follows a study role by role.
 
 ## The command line, step by step
+
+Everything the web application does is also a command.
 
 ```bash
 pip install -e ".[dev]"
@@ -93,53 +273,31 @@ polisight report --pack packs/dz_startup_label --run /tmp/polisight-demo/run
 
 The run directory holds the journal of every transformation, the quality
 audit, the variable dictionary, the pseudonymised study table and the analysis
-matrices, then the aggregate results of the analysis (`results/`) and the
-findings with their four filters (`findings.json`). Every finding is a
-candidate until a reviewer decides. `exports/` holds what may leave the
-analysis store: tables that passed the disclosure gate, the findings, the
-reports and a manifest with the hash of every file. No figure there rests on
-fewer than five units. The vault holds the encrypted correspondence table and its key; keep
-it apart from the run directory.
+matrices, then the aggregate results (`results/`) and the findings with their
+four filters (`findings.json`). `exports/` holds what may leave the analysis
+store: tables that passed the disclosure gate, the findings, the reports and
+a manifest. The vault holds the encrypted correspondence table and its key;
+keep it apart from the run directory.
 
-## Optional: drafts written by a local model
-
-Reports need no language model. If the organisation runs one on its own
-network (Ollama, llama.cpp server, vLLM), PoliSight can ask it to draft
-insights, implications, recommendations and questions for experts from the
-released findings. The model receives aggregates only. Its answers are checked
-(every figure against the evidence, every claim against a finding, causal and
-labelling wording) and stay drafts until a reviewer accepts them. A server
-outside the network, or a model tag that routes to a hosted service, is
-refused. `docs/LLM.md` explains the set-up, including how to install model
-weights without internet access.
-
-To try it without a model, start the stub server in one terminal:
+Drafts from a local model, tried here against the stub server shipped with
+the project (first command in one terminal, second in another):
 
 ```bash
 polisight llm stub --port 11435
 ```
 
-and in another:
-
 ```bash
 polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run --base-url http://127.0.0.1:11435/v1 --model stub --include-candidates
 ```
 
-## The web application
-
-It needs the `web` extra and Node 20 or later to build the interface once.
+Impact-evaluation readiness, on a run of the second pack:
 
 ```bash
-pip install -e ".[web]"
+polisight counterfactual --pack packs/training_jobseekers --run /tmp/polisight-training/run --data /tmp/polisight-training/data
 ```
 
-```bash
-cd web && npm ci && npm run build && cd ..
-```
-
-Create a first account (the password is prompted, 12 characters or more), then
-start the server. The instance directory holds the database, the runs and the
-vaults: keep it outside the repository.
+To serve the application on an instance of your own instead of the
+demonstration:
 
 ```bash
 polisight admin create-user --home /tmp/polisight-home --username admin --role administrator
@@ -149,61 +307,57 @@ polisight admin create-user --home /tmp/polisight-home --username admin --role a
 polisight serve --home /tmp/polisight-home --packs packs --data-root /tmp/polisight-demo
 ```
 
-Open `http://127.0.0.1:8000`. The administrator creates the other accounts.
-An analyst creates a study from a pack and a directory of source files under a
-data root (here `/tmp/polisight-demo/data`), and starts a run. A reviewer
-names, accepts or rejects each finding and signs off. A decision-maker then
-sees the validated findings and the accepted texts, and nothing else.
-Every access is written to an append-only audit log.
-
-The server listens on this machine only unless `--host` says otherwise, and
-the interface loads nothing from another host.
-
-## Preparing an impact evaluation
-
-PoliSight's analysis makes no causal claim. A separate module says what a
-later impact evaluation would need and what the study already has: segments
-to stratify on, a calendar of cohorts, a comparison pool, an outcome observed
-after entry.
-
-```bash
-polisight counterfactual --pack packs/training_jobseekers --run /tmp/polisight-training/run --data /tmp/polisight-training/data
-```
-
-When a study pack declares a comparison pool (applicants who did not enter,
-for example) and an outcome observed after entry for both groups, the module
-also computes a matched comparison and, with the same outcome before entry, a
-difference in differences. Each figure comes with the assumptions it needs,
-and none of them can be verified with the data. The output is written apart
-(`counterfactual/` in the run), under its own label, and never enters the
-findings, the reports or the input of a language model. In the web
-application it is a separate tab for analysts and reviewers.
-
-The case of the thesis has no comparison pool: for it, the module lists what
-is missing and produces no estimate.
-
-## Real data
+### Real data
 
 Real data stay outside this repository, always. Pass their directory with
 `--data`. Commands print aggregate results only: counts, shapes, pass or fail.
 
-## Study packs
+## Guarantees and the tests behind them
 
-Everything specific to a policy is in a study pack (`packs/`): sources, column
-headers, cleaning rules, mapping tables, linkage, variables. The engine holds
-none of it. A pack is declarative and carries no code.
+Each promise is a test that runs on every change.
 
-Two packs are shipped. `dz_startup_label` is the case of the thesis: firms,
-four Excel registers, text in French and Arabic. `training_jobseekers` is a
-fictional second case: individuals, CSV files, text in English. It
-exists to show, and to test, that a new case needs a new pack and no change to
-the engine.
+| Guarantee | Check |
+|---|---|
+| Replication mode gives the same results as the unchanged thesis script | `pytest -m oracle` |
+| Two runs give identical artefacts, reports included | `pytest -m determinism` |
+| No cell under five in any export or model input | `pytest -m disclosure` |
+| Generated text is checked, and no request leaves the network | `pytest -m guardrails` |
+| The whole pipeline works with outbound connections blocked | `pytest -m no_egress` |
+| Roles, zones, review and audit log | `pytest tests/test_web.py` |
+| The interface works end to end, in English and French | `pytest -m e2e` |
+| A second case needs no change to the engine | `pytest -m generality` |
+| The impact module changes nothing else and labels every output | `pytest -m counterfactual` |
+| Demonstration, schema version, Compose file, open-source files | `pytest -m packaging` |
+| No data file outside the directories for synthetic and public aggregate data | `python tools/check_data_files.py` |
+
+## Documentation
+
+| | English | Français |
+|---|---|---|
+| User guide, role by role | [USER_GUIDE.md](docs/USER_GUIDE.md) | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) |
+| Administrator guide | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) |
+| The method | [METHOD.md](docs/METHOD.md) | |
+| Specification | [SPEC.md](docs/SPEC.md) | |
+| Local language model | [LLM.md](docs/LLM.md) | |
+| Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
+| Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
+| Changes | [CHANGELOG.md](CHANGELOG.md) | |
+
+## Status
+
+The seven milestones of the specification (`docs/SPEC.md`, section 11) are
+built. No version is released yet, and the replication on the data of the
+thesis is still to be reported by the author. `docs/PROGRESS.md` says where
+the work stands.
 
 ## Contributing
 
 See `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`. Never attach real data to an
 issue. Security reports are private (`SECURITY.md`). To cite the software:
 `CITATION.cff`.
+
+The screenshots are regenerated with `web/e2e/screenshots.cjs` from two
+demonstration instances; the header of the script gives the commands.
 
 ## Licence
 
