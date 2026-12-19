@@ -1,0 +1,152 @@
+# Guide de l'utilisateur
+
+[English](USER_GUIDE.md)
+
+PoliSight transforme les registres administratifs d'un dispositif de soutien
+en un portrait documenté de ses bénéficiaires. Ce guide suit une étude, des
+fichiers sources jusqu'au rapport, rôle par rôle. La méthode est décrite dans
+`docs/METHOD.md` (en anglais).
+
+## Ce que PoliSight vous apprend, et ce qu'il ne vous apprend pas
+
+Il décrit une structure : quels groupes de bénéficiaires se ressemblent,
+quels cas sont inhabituels, en quoi les cohortes d'entrée diffèrent, quels
+thèmes portent les descriptions de projet.
+
+- Il ne mesure pas l'effet de la politique. Aucun constat n'est une
+  estimation causale, et aucune phrase d'un rapport ne doit être lue ainsi.
+  Un onglet distinct prépare une évaluation d'impact ; il est décrit vers la
+  fin de ce guide.
+- Un segment est un groupe statistique, non une catégorie administrative. Il
+  ne confère ni droit ni statut à ses membres.
+- Un cas atypique est un cas à examiner. Ce n'est ni un soupçon ni un
+  jugement porté sur l'unité.
+- Chaque chiffre repose sur cinq unités au moins. Une cellule plus petite est
+  affichée comme masquée, et une seconde l'est avec elle lorsque la première
+  pourrait être retrouvée par soustraction.
+
+## Se connecter
+
+Votre administrateur vous remet un nom, un mot de passe et un rôle.
+L'interface est disponible en français et en anglais (bascule en haut à
+droite), en thème clair ou sombre. Une session dure huit heures.
+
+## Analyste
+
+1. **Créer une étude.** Études, Nouvelle étude. Choisissez le pack d'étude qui
+   décrit vos sources et le répertoire, sur le serveur, qui contient les
+   fichiers. Les fichiers ne sont jamais téléversés depuis le navigateur :
+   demandez à votre administrateur où les déposer.
+2. **Lancer une exécution.** L'exécution prépare les données (nettoyage,
+   appariement, pseudonymisation), les analyse et écrit les rapports. Elle
+   prend de quelques secondes à quelques minutes. Une exécution n'est jamais
+   modifiée ensuite ; un nouveau jeu de fichiers ou une nouvelle version du
+   pack donne une nouvelle exécution.
+3. **Lire l'exécution.**
+   - *Vue d'ensemble* : unités, nombre de segments retenu, stabilité,
+     constats.
+   - *Structure* : effectifs, profil de chaque segment sur les variables
+     d'origine, tableau ayant servi à choisir le nombre de segments.
+   - *Cas atypiques* : effectifs par segment et variables qui les
+     distinguent. Les unités ne sont jamais listées.
+   - *Dynamiques* : composition par cohorte d'entrée, et signal de survie
+     pour les cohortes dont la fenêtre d'observation est complète.
+   - *Texte* : thèmes des descriptions de projet, avec leur part par cohorte.
+   - *Qualité des données* : journal de chaque transformation et de ce qui a
+     été perdu à chaque étape.
+   - *Constats et revue* : chaque constat avec ses filtres statistique, de
+     robustesse et d'interprétabilité, et ses limites.
+4. **Comparer deux exécutions** d'une étude (Comparer des exécutions) :
+   structure retenue, cohortes, et degré d'accord des deux segmentations sur
+   les unités qu'elles ont en commun.
+5. **Demander des textes**, si votre organisation exploite un modèle local.
+   Attendez d'abord la signature de l'expert : le modèle ne reçoit alors que
+   des constats validés.
+
+Le travail au niveau des unités (par exemple la file de revue des
+appariements) se fait sur le serveur, en ligne de commande, jamais dans le
+navigateur.
+
+## Expert relecteur
+
+Le quatrième filtre de la méthode est le vôtre : aucun constat n'est validé
+sans vous.
+
+1. Ouvrez l'exécution, onglet *Constats et revue*. Pour chaque constat, lisez
+   l'énoncé, les trois filtres, les limites et les questions qui vous sont
+   posées.
+2. Décidez : **accepter**, **accepter avec amendement** (donner un nom au
+   segment, ou ajouter un commentaire qui nuance le constat), **rejeter**, ou
+   signaler un **artefact** des données. Un constat dont les filtres
+   statistiques ont échoué ne peut pas être validé ; vous ne pouvez que
+   confirmer son rejet.
+3. **Signez la revue** lorsqu'aucun constat ne reste candidat. Une décision
+   ultérieure retire la signature, et vous signez de nouveau.
+4. Si des textes ont été rédigés par le modèle local, lisez chaque brouillon
+   en regard de ses éléments de preuve, puis acceptez-le ou rejetez-le. Des
+   contrôles automatiques ont déjà comparé chaque chiffre aux constats et
+   refusé les formulations causales, mais un brouillon reste un brouillon
+   tant que vous ne l'avez pas accepté.
+
+Après la signature, les rapports sont réécrits à partir de vos décisions
+(onglet *Rapports*, « Après l'examen expert ») : ils reprennent les noms
+que vous avez donnés, laissent de côté ce que vous avez rejeté et portent les
+textes que vous avez acceptés, signalés comme tels.
+
+## Décideur
+
+Vous voyez les exécutions dont un expert a signé la revue et, dans
+celles-ci, les constats validés, les textes acceptés et les rapports après
+revue. Rien de ce que vous voyez n'est provisoire, et rien n'est au niveau
+des unités.
+
+Lisez chaque constat avec ses limites. Elles disent ce que les données ne
+peuvent pas montrer : une fenêtre d'observation encore ouverte, une variable
+renseignée pour une partie seulement des bénéficiaires, un groupe trop petit
+pour être décrit.
+
+## Préparer une évaluation d'impact (analyste, expert relecteur)
+
+L'onglet *Évaluation d'impact : préparation* ne fait pas partie de l'analyse.
+Il répond à une question : si l'organisation veut mesurer ce que le programme
+change, que faut-il, et qu'a-t-on déjà ?
+
+- Le premier tableau énumère six conditions et indique lesquelles sont
+  remplies : des segments pour stratifier, un calendrier de cohortes, un
+  vivier de comparaison (des unités candidates qui ne sont pas entrées), un
+  résultat observé après l'entrée pour les deux groupes, le même résultat
+  avant l'entrée, et des participants ayant des unités comparables dans le
+  vivier.
+- Le calendrier montre, cohorte par cohorte, pour combien d'unités le
+  résultat est déjà observé. Une cohorte dont la fenêtre est encore ouverte
+  ne peut pas encore être évaluée.
+- Les estimations n'apparaissent que lorsqu'un vivier de comparaison et un
+  résultat après l'entrée existent. Il y a jusqu'à quatre lignes : la
+  différence brute (une référence, pas une réponse), une comparaison
+  appariée, une différence de différences, et les deux combinées. Chaque
+  ligne nomme les hypothèses dont elle dépend, écrites en toutes lettres
+  au-dessous.
+- Aucune hypothèse ne peut être vérifiée avec les données. Lisez les lignes
+  ensemble. Si elles concordent, le résultat ne tient pas à une seule
+  hypothèse. Si elles diffèrent, une hypothèse au moins est en défaut, et le
+  tableau d'équilibre dit souvent laquelle : un résultat avant l'entrée qui
+  reste déséquilibré après appariement signale, entre les groupes, une
+  différence qu'aucun fichier n'enregistre.
+
+Rien, dans cet onglet, n'est un constat. Il n'est pas soumis à la revue, il
+n'est pas montré aux décideurs, et il n'entre jamais dans un rapport.
+Portez-le à ceux qui concevraient l'évaluation.
+
+## Rapports
+
+Chaque exécution produit un rapport en français et en anglais, sous forme de
+page web autonome, de document Word et, lorsque le serveur dispose de la
+bibliothèque PDF, de PDF. L'annexe méthodologique indique les paramètres, les
+versions des bibliothèques et l'empreinte des entrées, de sorte qu'une
+exécution puisse être reproduite. Chaque téléchargement est journalisé.
+
+## Obtenir de l'aide
+
+Les questions d'accès et d'emplacement des données s'adressent à votre
+administrateur. Pour signaler un problème du logiciel, voir `CONTRIBUTING.md`
+(en anglais) ; ne joignez jamais de données réelles.

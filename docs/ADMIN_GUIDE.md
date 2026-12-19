@@ -1,5 +1,7 @@
 # Administrator guide
 
+[Français](ADMIN_GUIDE.fr.md)
+
 This guide installs PoliSight on one server inside the organisation's network,
 with or without internet access, and says how to operate it. It assumes Linux
 and Docker Engine with the Compose plugin. A section at the end covers an
@@ -178,7 +180,7 @@ no name of a unit.
 
 Reports need no language model. If the organisation runs one (Ollama,
 llama.cpp server, vLLM) on a machine of its network, the administrator enters
-its address and the local model tag under Administration, Model server.
+its address and the local model tag under Administration, Language model.
 PoliSight refuses an address that is not private or local, and a tag that
 routes to a hosted service. `docs/LLM.md` describes the set-up, including the
 installation of model weights without internet access. The model receives

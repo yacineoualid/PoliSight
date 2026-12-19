@@ -1,5 +1,7 @@
 # User guide
 
+[Français](USER_GUIDE.fr.md)
+
 PoliSight turns the administrative records of a support programme into a
 documented picture of its beneficiaries. This guide follows one study from the
 source files to the report, role by role. The method is described in
@@ -40,18 +42,18 @@ dark. A session lasts eight hours.
    of files or a new version of the pack is a new run.
 3. **Read the run.**
    - *Overview*: units, retained number of segments, stability, findings.
-   - *Segments*: sizes, the profile of each segment on the original variables,
+   - *Structure*: sizes, the profile of each segment on the original variables,
      the table used to choose the number of segments.
    - *Atypical cases*: counts by segment and the variables that set them apart.
      Units are never listed.
-   - *Cohorts*: composition by entry cohort, and the survival signal for the
+   - *Dynamics*: composition by entry cohort, and the survival signal for the
      cohorts whose observation window is complete.
-   - *Topics*: themes of the project descriptions, with their share by cohort.
+   - *Text*: themes of the project descriptions, with their share by cohort.
    - *Data quality*: the journal of every transformation and what was lost at
      each step.
-   - *Findings*: each finding with its statistical, robustness and
+   - *Findings and review*: each finding with its statistical, robustness and
      interpretability filters, and its limits.
-4. **Compare two runs** of a study (Compare): retained structure, cohorts, and
+4. **Compare two runs** of a study (Compare runs): retained structure, cohorts, and
    how far the two segmentations agree on the units they share.
 5. **Request drafted texts**, if your organisation runs a local model. Wait for
    the reviewer's sign-off first: the model then receives validated findings
@@ -64,9 +66,9 @@ server with the command line, never in the browser.
 
 The fourth filter of the method is yours: no finding is validated without you.
 
-1. Open the run, tab *Review*. For each finding, read the statement, the three
+1. Open the run, tab *Findings and review*. For each finding, read the statement, the three
    filters, the limits and the questions put to you.
-2. Decide: **accept**, **amend** (give the segment a name, or add a comment
+2. Decide: **accept**, **accept with amendment** (give the segment a name, or add a comment
    that qualifies the finding), **reject**, or mark as an **artefact** of the
    data. A finding whose statistical filters failed cannot be validated; you
    can only confirm its rejection.
