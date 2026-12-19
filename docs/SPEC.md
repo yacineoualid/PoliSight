@@ -787,3 +787,27 @@ Decisions that are the author's to make. Each has my proposed default; milestone
 | Q13 | Which library versions produced the published numbers? The command in section 10.2 prints them | If unknown, lock current releases and report differences |
 | Q14 | The gold file marks as `derived` the fields that the thesis does not state for each recommendation (some actors, most equity incidences). Should the harness require them? | Required fields are scored only on `stated: thesis` content until the author has read the derived ones |
 | Q15 | Replication mode needs `ca_documente` in space 1 (P1), the seeded identifiers (P2) and unstripped text (T3). Is it acceptable that replication mode still never writes identifiers in clear (P3)? | Yes: no published number depends on it |
+
+---
+
+## 14. Decisions taken during milestone 1
+
+Where the implementation differs from the sketch above, this section is the reference.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M1-1 | Pack tables | Mapping tables and reference lists are YAML files with a `version` and a `map`, not CSV | The data-file guard rejects CSV outside the reserved directories, and it should stay that strict. The version is written in the journal entry of each mapping |
+| M1-2 | Pack field names | As in `packs/dz_startup_label/pack.yaml` and `src/polisight/core/pack.py`: per-source `transforms`, `presence_groups`, links with `indicator.requires` and `matched_when`, `study_table.keep`, `replication.keep_in_space`, `replication.audit_map` | Section 5.1 said names could move |
+| M1-3 | Study identifiers (P2) | Product mode: a permutation seeded by a secret derived from the vault key. Replication mode: the seeded permutation of the script | A fresh random draw at each run would break determinism (GN-2). With the vault secret, the same vault gives the same identifiers, and nobody without the key can recompute them |
+| M1-4 | Exact keys (P13) | Missing keys never match, in both modes. Replication mode keeps the text form of each key value as the script does; product mode writes whole numbers without a decimal part | The script's behaviour on missing keys depends on the pandas version, so it cannot be reproduced reliably; no published number is known to depend on it |
+| M1-5 | Presence in the financial base (P16) | The pack defines the indicator as "matched and turnover not missing" in both modes | It is the thesis definition of the documented sub-population (226). Changing it would change space 2 |
+| M1-6 | Application completeness (P17) | Fields are found by header patterns declared in the pack; only whether a cell is filled is read, never its content | The real headers are unknown until Q1 is answered. Reading presence only keeps CVs and business plans out of memory |
+| M1-7 | Overloaded exemption column | Not read | Nothing downstream uses it |
+| M1-8 | Manual review queue | Written, encrypted, to the vault with the unmatched keys of each name link, and counted in the journal. Resolving it needs the review workspace of milestone 5 | A decision file edited by hand would hold names in clear |
+| M1-9 | Whitelist count | The replication table compares the number of columns after the whitelist (37). The "before" count of the script (85) has no equivalent | The engine never loads a column that the pack does not name |
+| M1-10 | Layering check | An AST test (`test_library_layering_and_no_network_client`) instead of import-linter | One dependency fewer; same guarantee at this size |
+| M1-11 | Not done yet | Secret scan in CI; licence check in CI; DOI in `CITATION.cff` (Q4) | Deferred to the packaging milestone, except the DOI, which waits for the author |
+
+Result of the oracle test (replication mode against the unchanged thesis script, on synthetic data, pandas 3.1.2, numpy 2.5.5 and 2.4.6): both analysis matrices, the study table, the corpus, the 24 audit checkpoints and the dictionary coverage are identical. The thesis script runs unmodified on these versions.
+
+One finding from the oracle work, relevant to Q13: the script's B1-B2 join multiplies population rows when a label number appears twice among the start-up rows of B2 (P13). The published 1,138 rows show that the real B2 has no such repetition; the synthetic generator therefore writes each label number once.

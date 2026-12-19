@@ -1,0 +1,340 @@
+# Study pack: start-up label scheme, Algeria.
+# Case of the doctoral thesis that PoliSight implements (chapters 5 to 7).
+# Everything specific to this case is here; the engine holds none of it.
+# Header names of sources that are not used by the thesis scripts are unknown to
+# this repository (docs/SPEC.md, Q1); only the headers below are required.
+
+schema_version: 1
+id: dz_startup_label
+version: 1.0.0
+title:
+  en: Start-up label scheme (Algeria)
+  fr: Dispositif du label start-up (Algérie)
+unit:
+  id: firm
+  label: {en: firm, fr: entreprise}
+seed: 42
+
+policy_context:
+  jurisdiction: DZ
+  objectives:
+    - Support the creation and growth of innovative firms through a label that opens access to support instruments
+  instruments:
+    - {id: label, description: Start-up label granted for four years and renewable once}
+    - {id: fund_equity, variable: benef_asf, description: Equity participation of the public start-up fund}
+    - {id: tax_exemption, variable: demande_exo, description: Tax exemption on equipment}
+  actors:
+    - Ministry in charge of start-ups
+    - National labelling committee
+    - Public start-up fund
+
+population: b1
+
+sources:
+  b1:
+    description: Consolidated registry of labelled entities (B1), main sheet
+    file: {patterns: ["Copie*de*listes*labellis*version*4.xlsx"], sheet: "liste des startups"}
+    drop_unnamed_columns: true
+    columns:
+      annee_label: {source: "année", role: cohort}
+      num_label: {source: "numero de label", role: linkage_key, identifier: direct}
+      denomination: {source: "Dénomination commerciale / الاسم التجاري", role: linkage_key, identifier: direct}
+      description: {source: "Description courte du projet/ شرح مختصر للمشروع", role: free_text}
+      secteur_brut: {source: "Secteur d'activité / مجال العمل", role: quasi_identifier, identifier: quasi}
+      avancement_brut: {source: "Avancement du projet / مدى تقدم المشروع"}
+      employes_brut: {source: "Nombre d'employés / عدد العمال"}
+      date_creation_brut: {source: "Date de création / تاريخ الانشاء", role: quasi_identifier, identifier: quasi}
+      genre_brut: {source: "Genre / الجنس", role: equity_dimension}
+      wilaya_brut: {source: "Wilaya / الولاية", role: quasi_identifier, identifier: quasi}
+      forme_brut: {source: "Forme juridique/ الشكل القانوني"}
+      qualifications_fondateurs:
+        source: "Les qualifications scientifiques et techniques des fondateurs / المؤهلات العلمية والفنية للمؤسسين"
+        role: free_text
+    transforms:
+      - op: recode_rules
+        column: genre_brut
+        to: genre
+        rules:
+          - {value: mixte, any_contains: [mixte, "/"], all_contain: [homme, femme]}
+          - {value: femme, startswith: femme}
+          - {value: homme, startswith: homme}
+      - {op: normalise_label, column: wilaya_brut, to: wilaya, strip_leading_digits: true, aliases: {ALGIERS: ALGER}, count_pattern: "\t"}
+      - {op: map_values, column: wilaya, to: region, table: mappings/regions.yaml, default: Sud}
+      - {op: strip, column: secteur_brut, to: secteur}
+      - {op: map_values, column: secteur, to: famille_secteur, table: mappings/sector_families.yaml}
+      - {op: closed_list, column: avancement_brut, to: avancement_ord, list: reference_lists/stage.yaml, flag: flag_decalage}
+      - {op: closed_list, column: forme_brut, to: forme_ord, list: reference_lists/legal_form.yaml, flag: flag_decalage}
+      - {op: to_number, column: employes_brut, to: employes, checkpoint: true}
+      - {op: count_where, column: employes, comparison: gt, value: 50, checkpoint: employes_over_50}
+      - {op: to_date, column: date_creation_brut, to: date_creation}
+      - {op: to_number, column: annee_label}
+      - {op: year_difference, year: annee_label, date: date_creation, to: age_au_label}
+      # Regulatory criterion: a firm is eligible up to eight years after its creation.
+      - {op: bounds, column: age_au_label, min: 0, max: 8}
+      - {op: flag_duplicates, key: num_label, flag: flag_doublon_label}
+      - {op: normalise_name, column: denomination, to: cle, profile: firm_name_fr}
+      - {op: canonical_key, column: num_label, to: num_label_key}
+
+  b1_renewals:
+    description: Renewal files (sheet of B1)
+    file: {patterns: ["Copie*de*listes*labellis*version*4.xlsx"], sheet: "liste startup renouvellement"}
+    drop_empty_rows: false
+    columns:
+      denomination: {source: "Dénomination commerciale / الاسم التجاري", role: linkage_key, identifier: direct}
+    transforms:
+      - {op: normalise_name, column: denomination, to: cle, profile: firm_name_fr}
+
+  b1_scaleups:
+    description: Scale-up list (sheet of B1); counted in the audit, not used
+    file: {patterns: ["Copie*de*listes*labellis*version*4.xlsx"], sheet: "Liste Scale up"}
+    drop_empty_rows: false
+
+  b1_exemptions:
+    description: Tax exemption requests (sheet of B1)
+    file: {patterns: ["Copie*de*listes*labellis*version*4.xlsx"], sheet: "Exoneration"}
+    drop_empty_rows: false
+    columns:
+      raison_sociale: {source: "Raison sociale", role: linkage_key, identifier: direct}
+    transforms:
+      - {op: normalise_name, column: raison_sociale, to: cle, profile: firm_name_fr}
+      - {op: aggregate_count, key: cle, to: nb_demandes_exo}
+
+  b2:
+    description: Statistical base of the ministry's digital platform (B2)
+    file: {patterns: ["statistique*minist*re.xlsx"], sheet: "DBD Globale "}
+    columns:
+      num_label: {source: "Numero de label", role: linkage_key, identifier: direct}
+      annee_demande: {source: "Année"}
+      type_demandeur: {source: "Type demandeur"}
+    presence_groups:
+      dossier:
+        match:
+          - {contains: "Description"}
+          - {contains: "CV"}
+          - {contains: "Date de création"}
+          - {contains: "business plan", case_sensitive: false}
+        exclude: ["Description courte du projet/ شرح مختصر للمشروع"]
+    transforms:
+      - {op: completeness, group: dossier, to: completude_dossier}
+      - {op: filter_rows, column: type_demandeur, equals: Startup}
+      - {op: canonical_key, column: num_label, to: num_label_key}
+
+  b3:
+    description: Participations of the public start-up fund (B3)
+    file: {patterns: ["Copie*de*point*de*situation*actualis*Clean.xlsx"]}
+    columns:
+      denomination: {source: "Raison sociale", role: linkage_key, identifier: direct}
+      asf_engagement: {source: "Montant Engagement"}
+      asf_taux_capital: {source: "Taux Capital ASF"}
+      asf_decaisse: {source: "Total décaissement CCA"}
+    transforms:
+      - {op: normalise_name, column: denomination, to: cle, profile: firm_name_fr}
+      - {op: to_number, column: asf_engagement}
+      - {op: to_number, column: asf_taux_capital}
+      - {op: to_number, column: asf_decaisse}
+      - {op: ratio, numerator: asf_decaisse, denominator: asf_engagement, to: asf_ratio_decaissement}
+      - {op: count_where, column: asf_ratio_decaissement, comparison: eq, value: 0, checkpoint: undisbursed}
+
+  b4:
+    description: Financial base, tax declarations (B4); two-level header read by position
+    file: {patterns: ["STARTUPS*1.xlsx"]}
+    header: {mode: positional, skip_rows: 3}
+    columns:
+      denomination: {position: 1, role: linkage_key, identifier: direct}
+      employes_b4: {position: 2}
+      annee_exercice: {position: 6}
+      valeur_ajoutee: {position: 9}
+      ca_n: {position: 13}
+      ca_n1: {position: 14}
+    transforms:
+      - {op: to_number, column: employes_b4}
+      - {op: to_number, column: annee_exercice}
+      - {op: to_number, column: valeur_ajoutee}
+      - {op: to_number, column: ca_n}
+      - {op: to_number, column: ca_n1}
+      - {op: normalise_name, column: denomination, to: cle, profile: firm_name_fr}
+      - {op: deduplicate, key: cle, order_by: annee_exercice}
+
+name_profiles:
+  firm_name_fr:
+    remove_tokens: [SARL, EURL, SPA, SPAS, SPASU, SNC, STE, SOCIETE, EI]
+
+linkage:
+  - id: b1_b2
+    right: b2
+    method: exact_key
+    left_key: num_label_key
+    right_key: num_label_key
+    take: [annee_demande, completude_dossier]
+    matched_when: annee_demande
+  - id: b1_b3
+    right: b3
+    method: normalised_name
+    left_key: cle
+    right_key: cle
+    take: [asf_engagement, asf_taux_capital, asf_ratio_decaissement]
+    indicator: {name: benef_asf, requires: asf_engagement}
+    matched_when: asf_engagement
+    residual_review: true
+  - id: b1_b4
+    right: b4
+    method: normalised_name
+    left_key: cle
+    right_key: cle
+    take: [ca_n, ca_n1, valeur_ajoutee, employes_b4, annee_exercice]
+    # "Documented" means matched with a turnover that is not missing.
+    indicator: {name: present_base_fin, requires: ca_n}
+    matched_when: ca_n
+    residual_review: true
+  - id: renewals
+    right: b1_renewals
+    type: membership
+    method: normalised_name
+    left_key: cle
+    right_key: cle
+    indicator: {name: renouvellement}
+    residual_review: true
+  - id: exemptions
+    right: b1_exemptions
+    method: normalised_name
+    left_key: cle
+    right_key: cle
+    take: [nb_demandes_exo]
+    indicator: {name: demande_exo, requires: nb_demandes_exo}
+    residual_review: true
+
+features:
+  - {op: is_positive, column: ca_n, to: ca_documente}
+  - {op: relative_change, new: ca_n, old: ca_n1, to: croissance_ca, checkpoint: true}
+  - {op: ratio, numerator: valeur_ajoutee, denominator: employes_b4, to: va_par_employe, require: both_positive}
+  - {op: copy, column: annee_label, to: cohorte}
+  - {op: equals, column: cohorte, value: 2026, to: flag_annee_partielle}
+  - {op: equals, column: wilaya, value: ALGER, to: implantation_alger}
+
+blocks:
+  A: [famille_secteur, region, implantation_alger, employes, age_au_label, cohorte, avancement_ord, forme_ord, genre]
+  B: [benef_asf, asf_engagement, asf_taux_capital, asf_ratio_decaissement, demande_exo]
+  C: [renouvellement, ca_documente, croissance_ca, va_par_employe]
+  D: [present_base_fin, completude_dossier]
+
+cohort: {variable: cohorte, partial: [2026], term_years: 4}
+equity_dimensions: [genre, region]
+
+study_table:
+  keep:
+    - cohorte
+    - annee_label
+    - flag_annee_partielle
+    - famille_secteur
+    - secteur
+    - region
+    - wilaya
+    - implantation_alger
+    - genre
+    - forme_ord
+    - avancement_ord
+    - employes
+    - date_creation
+    - age_au_label
+    - flag_decalage
+    - flag_doublon_label
+    - annee_demande
+    - completude_dossier
+    - benef_asf
+    - asf_engagement
+    - asf_taux_capital
+    - asf_ratio_decaissement
+    - demande_exo
+    - nb_demandes_exo
+    - renouvellement
+    - present_base_fin
+    - ca_documente
+    - ca_n
+    - ca_n1
+    - croissance_ca
+    - valeur_ajoutee
+    - employes_b4
+    - annee_exercice
+    - va_par_employe
+    - description
+    - qualifications_fondateurs
+
+privacy:
+  profile: dz_law_18_07
+  min_cell: 5
+  pseudonym: {prefix: SU, width: 4}
+  correspondence: [denomination, num_label]
+
+representation:
+  encoder: robust_onehot
+  log1p_then_robust: [employes, asf_engagement]
+  robust: [age_au_label, avancement_ord, forme_ord, cohorte, asf_taux_capital, asf_ratio_decaissement, completude_dossier]
+  binary: [benef_asf, demande_exo, renouvellement, present_base_fin, implantation_alger, ca_documente]
+  one_hot: [famille_secteur, region, genre]
+
+spaces:
+  full:
+    description: Whole population; blocks A, B and D plus the renewal signal
+    exclude: [ca_documente]
+  documented:
+    description: Units present in the financial base; adds the block C financial variables
+    filter: {column: present_base_fin, equals: 1}
+    add_robust: [croissance_ca, va_par_employe]
+
+corpus:
+  text: description
+  keep: [cohorte, famille_secteur]
+  strip: [url, email, phone]
+
+dictionary:
+  - {variable: famille_secteur, block: A, source: B1, transformation: "categorical, 32 sectors to 9 families, one-hot"}
+  - {variable: region, block: A, source: B1, transformation: "categorical, provinces aggregated to regions, one-hot"}
+  - {variable: implantation_alger, block: A, source: B1, transformation: indicator}
+  - {variable: employes, block: A, source: B1, transformation: "numeric, log1p then robust scaling"}
+  - {variable: age_au_label, block: A, source: B1, transformation: "derived: label year minus creation year", note: "values outside [0; 8] set to missing"}
+  - {variable: cohorte, block: A, source: B1, transformation: "ordinal 2021-2026", note: "2026 is a partial year (flag)"}
+  - {variable: avancement_ord, block: A, source: B1, transformation: "ordinal 1-5, closed list", note: "values from shifted rows set to missing"}
+  - {variable: forme_ord, block: A, source: B1, transformation: "ordinal 1-4, degree of formalisation"}
+  - {variable: genre, block: A, source: B1, transformation: "categorical, 3 values, one-hot"}
+  - {variable: benef_asf, block: B, source: B1xB3, transformation: linkage indicator}
+  - {variable: asf_engagement, block: B, source: B3, transformation: "numeric, log1p then robust scaling"}
+  - {variable: asf_taux_capital, block: B, source: B3, transformation: "numeric, robust scaling"}
+  - {variable: asf_ratio_decaissement, block: B, source: B3, transformation: "derived: disbursed over committed"}
+  - {variable: demande_exo, block: B, source: B1 exemptions, transformation: indicator}
+  - {variable: renouvellement, block: C, source: B1 renewals, transformation: longitudinal indicator}
+  - {variable: ca_documente, block: C, source: B4, transformation: "indicator: turnover above zero"}
+  - {variable: croissance_ca, block: C, source: B4, transformation: "derived: change between n-1 and n", note: "strictly positive pairs only"}
+  - {variable: va_par_employe, block: C, source: B4, transformation: "derived: value added over headcount"}
+  - {variable: present_base_fin, block: D, source: B1xB4, transformation: linkage indicator}
+  - {variable: completude_dossier, block: D, source: B2, transformation: "share of filled fields of the application file"}
+
+replication:
+  # Quirk P1: the original script keeps this block C indicator in space 1.
+  keep_in_space: {full: [ca_documente]}
+  targets: ../../reference/published_values.yaml
+  audit_file: ../../reference/replication_package/docs/audit_qualite.csv
+  audit_map:
+    - {base: B1, point: "colonnes brutes", checkpoint: b1.raw_columns}
+    - {base: B1, point: "colonnes fantomes purgees", checkpoint: b1.ghost_columns}
+    - {base: B1, point: "lignes", checkpoint: b1.rows}
+    - {base: B1, point: "renouvellements", checkpoint: b1_renewals.rows}
+    - {base: B1, point: "scale-ups", checkpoint: b1_scaleups.rows}
+    - {base: B1, point: "lignes exoneration", checkpoint: b1_exemptions.rows}
+    - {base: B2, point: "dossiers", checkpoint: b2.rows}
+    - {base: B3, point: "participations", checkpoint: b3.rows}
+    - {base: B4, point: "lignes brutes", checkpoint: b4.rows}
+    - {base: B4, point: "doublons dedoublonnes", checkpoint: b4.deduplicated}
+    - {base: B1, point: "avancement hors referentiel (decalages)", checkpoint: b1.avancement_brut.out_of_list}
+    - {base: B1, point: "forme juridique hors referentiel", checkpoint: b1.forme_brut.out_of_list}
+    - {base: B1, point: "employes non numeriques", checkpoint: b1.employes_brut.non_numeric}
+    - {base: B1, point: "employes > 50 (verifies, conserves)", checkpoint: b1.employes_over_50}
+    - {base: B1, point: "ages hors [0,8] (critere reglementaire)", checkpoint: b1.age_au_label.out_of_bounds}
+    - {base: B1, point: "doublons de numero de label", checkpoint: b1.num_label.duplicates}
+    - {base: B3, point: "engagements non decaisses", checkpoint: b3.undisbursed}
+    - {base: B1-exo, point: "entreprises uniques derriere les demandes", checkpoint: b1_exemptions.unique_keys}
+    - {base: chainage, point: "appariements B1-B2 (numero de label)", checkpoint: link.b1_b2.matched}
+    - {base: chainage, point: "appariements B1-B3 (denomination)", checkpoint: link.b1_b3.matched}
+    - {base: chainage, point: "appariements B1-B4 (denomination)", checkpoint: link.b1_b4.matched}
+    - {base: chainage, point: "renouvellements apparies", checkpoint: link.renewals.matched}
+    - {base: chainage, point: "exonerations appariees", checkpoint: link.exemptions.matched}
+    - {base: ingenierie, point: "trajectoires de croissance calculables", checkpoint: study.croissance_ca.computable}

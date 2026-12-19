@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from polisight.core.journal import Journal
+from polisight.core.pack import Pack, load_pack
+from polisight.prep.ops import Context
+from polisight.prep.pipeline import PrepareResult, prepare
+from polisight.synth.dz_startup_label import SyntheticStudy, generate
+
+REPO = Path(__file__).resolve().parents[1]
+PACK_DIR = REPO / "packs" / "dz_startup_label"
+
+
+@dataclass
+class Run:
+    result: PrepareResult
+    out: Path
+    vault: Path
+
+
+@pytest.fixture(scope="session")
+def pack() -> Pack:
+    return load_pack(PACK_DIR)
+
+
+@pytest.fixture(scope="session")
+def synthetic(tmp_path_factory: pytest.TempPathFactory) -> SyntheticStudy:
+    return generate(tmp_path_factory.mktemp("synthetic"), n_units=700, seed=7)
+
+
+def _run(pack: Pack, synthetic: SyntheticStudy, root: Path, mode: str) -> Run:
+    out, vault = root / "run", root / "vault"
+    return Run(prepare(pack, synthetic.out_dir, out, vault, mode=mode), out, vault)  # type: ignore[arg-type]
+
+
+@pytest.fixture(scope="session")
+def product_run(pack: Pack, synthetic: SyntheticStudy,
+                tmp_path_factory: pytest.TempPathFactory) -> Run:
+    return _run(pack, synthetic, tmp_path_factory.mktemp("product"), "product")
+
+
+@pytest.fixture(scope="session")
+def replication_run(pack: Pack, synthetic: SyntheticStudy,
+                    tmp_path_factory: pytest.TempPathFactory) -> Run:
+    return _run(pack, synthetic, tmp_path_factory.mktemp("replication"), "replication")
+
+
+@pytest.fixture()
+def ctx(pack: Pack) -> Context:
+    return Context(pack=pack, journal=Journal(), mode="product", source="t")

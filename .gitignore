@@ -89,3 +89,9 @@ web/dist/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Run directories and vaults never enter the repository
+/runs/
+/vault/
+*.enc
+vault.key

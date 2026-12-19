@@ -1,0 +1,266 @@
+"""Study pack: the declarative description of one policy and its sources.
+
+Everything that belongs to a case (file names, sheets, column headers, mapping
+tables, reference lists, validity bounds, variable blocks) lives in a pack
+directory. The engine reads the pack and holds no case-specific name.
+
+A pack carries no code. Cleaning and derivation steps are chosen from the
+closed vocabulary of operations in `polisight.prep.ops`.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from polisight.core.registry import sha256_files
+
+SCHEMA_VERSION = 1
+MIN_CELL_FLOOR = 5
+
+
+class PackError(ValueError):
+    """The pack is invalid."""
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class FileSpec(_Model):
+    patterns: list[str] = Field(min_length=1)
+    sheet: str | None = None
+
+
+class HeaderSpec(_Model):
+    mode: Literal["single", "positional"] = "single"
+    skip_rows: int = 0
+
+
+class ColumnSpec(_Model):
+    source: str | None = None
+    position: int | None = None
+    role: Literal[
+        "attribute", "linkage_key", "cohort", "quasi_identifier", "free_text", "equity_dimension"
+    ] = "attribute"
+    identifier: Literal["none", "direct", "quasi"] = "none"
+
+    @model_validator(mode="after")
+    def _one_locator(self) -> ColumnSpec:
+        if (self.source is None) == (self.position is None):
+            raise ValueError("a column is located by exactly one of `source` and `position`")
+        return self
+
+
+class HeaderMatch(_Model):
+    contains: str
+    case_sensitive: bool = True
+
+
+class PresenceGroup(_Model):
+    match: list[HeaderMatch] = Field(min_length=1)
+    exclude: list[str] = []
+
+
+class SourceSpec(_Model):
+    description: str = ""
+    file: FileSpec
+    header: HeaderSpec = HeaderSpec()
+    drop_unnamed_columns: bool = False
+    drop_empty_rows: bool = True
+    # Whitelist: a column that is not named here is never kept.
+    columns: dict[str, ColumnSpec] = {}
+    # Groups of columns found by header pattern. Only whether each cell is filled is
+    # kept, never its content.
+    presence_groups: dict[str, PresenceGroup] = {}
+    transforms: list[dict[str, Any]] = []
+
+
+class IndicatorSpec(_Model):
+    name: str
+    # The indicator is 1 when this taken column is not missing. Without it: when the key matched.
+    requires: str | None = None
+
+
+class LinkSpec(_Model):
+    id: str
+    right: str
+    type: Literal["join", "membership"] = "join"
+    method: Literal["exact_key", "normalised_name"]
+    left_key: str
+    right_key: str
+    take: list[str] = []
+    indicator: IndicatorSpec | None = None
+    # Column whose presence defines a match in the audit. Default: the key matched.
+    matched_when: str | None = None
+    on_multiple_right: Literal["first", "error"] = "first"
+    residual_review: bool = False
+
+
+class NameProfile(_Model):
+    remove_tokens: list[str] = []
+
+
+class PseudonymSpec(_Model):
+    prefix: str = "U"
+    width: int = 4
+
+
+class PrivacySpec(_Model):
+    profile: str
+    min_cell: int = MIN_CELL_FLOOR
+    pseudonym: PseudonymSpec = PseudonymSpec()
+    # Columns of the population table written to the encrypted correspondence table.
+    correspondence: list[str] = []
+
+    @model_validator(mode="after")
+    def _floor(self) -> PrivacySpec:
+        if self.min_cell < MIN_CELL_FLOOR:
+            raise ValueError(f"min_cell cannot be lower than {MIN_CELL_FLOOR}")
+        return self
+
+
+class StudyTableSpec(_Model):
+    keep: list[str] = Field(min_length=1)
+    rename: dict[str, str] = {}
+
+
+class RepresentationSpec(_Model):
+    encoder: str = "robust_onehot"
+    log1p_then_robust: list[str] = []
+    robust: list[str] = []
+    binary: list[str] = []
+    one_hot: list[str] = []
+    missing: Literal["neutral_value_plus_indicator"] = "neutral_value_plus_indicator"
+
+
+class RowFilter(_Model):
+    column: str
+    equals: int | float | str
+
+
+class SpaceSpec(_Model):
+    description: str = ""
+    filter: RowFilter | None = None
+    exclude: list[str] = []
+    # Variables scaled on the rows of this space and appended to it.
+    add_robust: list[str] = []
+
+
+class CorpusSpec(_Model):
+    text: str
+    keep: list[str] = []
+    strip: list[Literal["url", "email", "phone"]] = ["url", "email", "phone"]
+
+
+class DictionaryEntry(_Model):
+    variable: str
+    block: Literal["A", "B", "C", "D"]
+    source: str
+    transformation: str
+    note: str = ""
+
+
+class AuditTarget(_Model):
+    base: str
+    point: str
+    checkpoint: str
+
+
+class ReplicationSpec(_Model):
+    """Switches that reproduce the behaviour of the original scripts. Replication mode only."""
+
+    # Columns kept in a space although the space excludes them (SPEC quirk P1).
+    keep_in_space: dict[str, list[str]] = {}
+    audit_file: str | None = None
+    audit_map: list[AuditTarget] = []
+    targets: str | None = None
+
+
+class CohortSpec(_Model):
+    variable: str
+    partial: list[int] = []
+    term_years: int | None = None
+
+
+class Pack(_Model):
+    schema_version: int
+    id: str
+    version: str
+    title: dict[str, str]
+    unit: dict[str, Any]
+    policy_context: dict[str, Any] = {}
+    population: str
+    sources: dict[str, SourceSpec]
+    name_profiles: dict[str, NameProfile] = {}
+    linkage: list[LinkSpec] = []
+    features: list[dict[str, Any]] = []
+    blocks: dict[Literal["A", "B", "C", "D"], list[str]]
+    cohort: CohortSpec | None = None
+    equity_dimensions: list[str] = []
+    study_table: StudyTableSpec
+    privacy: PrivacySpec
+    representation: RepresentationSpec
+    spaces: dict[str, SpaceSpec]
+    corpus: CorpusSpec | None = None
+    dictionary: list[DictionaryEntry] = []
+    seed: int = 42
+    replication: ReplicationSpec | None = None
+
+    # Set by `load_pack`.
+    root: Path = Field(default=Path("."), exclude=True)
+    content_hash: str = Field(default="", exclude=True)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Pack:
+        if self.schema_version != SCHEMA_VERSION:
+            raise ValueError(f"unsupported schema_version {self.schema_version}")
+        if self.population not in self.sources:
+            raise ValueError(f"population source `{self.population}` is not declared")
+        for link in self.linkage:
+            if link.right not in self.sources:
+                raise ValueError(f"link `{link.id}`: source `{link.right}` is not declared")
+        ids = [link.id for link in self.linkage]
+        if len(ids) != len(set(ids)):
+            raise ValueError("link identifiers must be unique")
+        encoded = (
+            self.representation.log1p_then_robust
+            + self.representation.robust
+            + self.representation.binary
+            + self.representation.one_hot
+        )
+        if len(encoded) != len(set(encoded)):
+            raise ValueError("a variable is encoded twice in `representation`")
+        documented = {entry.variable for entry in self.dictionary}
+        extra = [name for space in self.spaces.values() for name in space.add_robust]
+        missing = sorted(set(encoded + extra) - documented)
+        if missing:
+            raise ValueError(f"variables without a dictionary entry: {missing}")
+        return self
+
+    def resolve(self, relative: str) -> Path:
+        """Path of a file named in the pack. It must stay inside the pack or its repository."""
+        return (self.root / relative).resolve()
+
+
+def load_pack(path: str | Path) -> Pack:
+    """Load and validate a pack from its directory (or from its `pack.yaml`)."""
+    root = Path(path)
+    if root.is_file():
+        root = root.parent
+    manifest = root / "pack.yaml"
+    if not manifest.is_file():
+        raise PackError(f"no pack.yaml in {root}")
+    with manifest.open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    try:
+        pack = Pack.model_validate(raw)
+    except ValueError as exc:
+        raise PackError(f"invalid pack {manifest}: {exc}") from exc
+    pack.root = root.resolve()
+    files = [p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+    pack.content_hash = sha256_files(files, root)
+    return pack

@@ -1,0 +1,9 @@
+# Legal forms ordered by degree of formalisation. Thesis §5.4.2.
+version: '1.0'
+map:
+  Entreprise individuelle (personne physique): 1
+  EURL: 2
+  SARL: 3
+  SPASU: 4
+  SPAS: 4
+  SPA: 4
