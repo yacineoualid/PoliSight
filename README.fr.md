@@ -69,10 +69,9 @@ docker compose exec app polisight admin create-user --home /var/lib/polisight --
 ```
 
 L'ensemble comprend l'application et sa base PostgreSQL, publiées sur cette
-machine seulement. Le guide de l'administrateur (`docs/ADMIN_GUIDE.md`, en
-anglais) couvre TLS, l'installation sur un serveur sans accès à internet, les
+machine seulement. Le guide de l'administrateur (`docs/ADMIN_GUIDE.fr.md`) couvre TLS, l'installation sur un serveur sans accès à internet, les
 sauvegardes, les mises à niveau et le journal d'audit. Le guide de
-l'utilisateur (`docs/USER_GUIDE.md`, en anglais) suit une étude rôle par rôle.
+l'utilisateur (`docs/USER_GUIDE.fr.md`) suit une étude rôle par rôle.
 
 ## Ce que voit chaque rôle
 

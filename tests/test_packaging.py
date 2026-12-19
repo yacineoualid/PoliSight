@@ -157,6 +157,7 @@ def test_image_holds_locked_dependencies_and_no_weights() -> None:
 def test_open_source_files_are_present_and_hold_no_address() -> None:
     names = ["README.md", "README.fr.md", "LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
              "SECURITY.md", "CITATION.cff", "CHANGELOG.md", "docs/ADMIN_GUIDE.md", "docs/USER_GUIDE.md",
+             "docs/ADMIN_GUIDE.fr.md", "docs/USER_GUIDE.fr.md",
              ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/bug_report.md",
              ".github/ISSUE_TEMPLATE/feature_request.md", ".github/ISSUE_TEMPLATE/config.yml"]
     for name in names:
@@ -167,3 +168,26 @@ def test_open_source_files_are_present_and_hold_no_address() -> None:
     french = (REPO / "README.fr.md").read_text(encoding="utf-8")
     english = (REPO / "README.md").read_text(encoding="utf-8")
     assert "README.fr.md" in english and "README.md" in french
+
+
+@pytest.mark.parametrize("name", ["ADMIN_GUIDE", "USER_GUIDE"])
+def test_french_guides_follow_the_english_ones(name: str) -> None:
+    """Same commands, same settings, same sections: a change to one guide must reach the other."""
+    english = (REPO / "docs" / f"{name}.md").read_text(encoding="utf-8")
+    french = (REPO / "docs" / f"{name}.fr.md").read_text(encoding="utf-8")
+    blocks = lambda text: re.findall(r"```\w*\n(.*?)```", text, flags=re.S)  # noqa: E731
+    assert blocks(french) == blocks(english)
+    code = lambda text: sorted(set(re.findall(r"`([^`\n]+)`", re.sub(r"```.*?```", "", text, flags=re.S))))  # noqa: E731
+    assert code(french) == code(english)
+    levels = lambda text: [line.split(" ")[0] for line in text.splitlines() if line.startswith("#")]  # noqa: E731
+    assert levels(french) == levels(english)
+    numbered = lambda text: re.findall(r"^## (\d+)\.", text, flags=re.M)  # noqa: E731
+    assert numbered(french) == numbered(english)
+    assert f"{name}.fr.md" in english and f"{name}.md" in french
+    # A name in italics is a tab of the interface: it is written as the interface shows it.
+    interface = (REPO / "web" / "src" / "i18n.tsx").read_text(encoding="utf-8")
+    for text in (english, french):
+        tabs = re.findall(r"(?<!\*)\*([^*\n]+)\*(?!\*)", text)
+        assert tabs or name == "ADMIN_GUIDE"
+        for quoted in tabs:
+            assert f'"{quoted}"' in interface, quoted

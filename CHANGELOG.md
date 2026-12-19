@@ -6,6 +6,10 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Documentation
+
+- French versions of the administrator and user guides.
+
 ### Milestone 7: counterfactual-readiness module
 
 - `polisight counterfactual` and a separate tab: what an impact evaluation

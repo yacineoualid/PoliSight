@@ -106,6 +106,10 @@ Not delivered in milestone 7 (section 20): several periods before entry and a pr
 
 Correction to milestone 6: the figures first written for the second pack (3 segments, stability 0.991, 25 atypical cases) came from an earlier state of its synthetic generator. The committed generator gives 4 segments, stability 0.985 and 28 atypical cases; the line above and pull request 7 were corrected.
 
+After milestone 7 (at the author's request)
+
+- French versions of the two guides: `docs/ADMIN_GUIDE.fr.md`, `docs/USER_GUIDE.fr.md`, with the wording of the French interface. The English user guide named several tabs differently from the interface; corrected. A test keeps the commands, the settings and the section structure of both languages identical.
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -160,7 +164,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. What remains is the
 - set the default branch to `main` and merge the stacked pull requests in order (1 to 8);
 - try the Compose installation on a real server, then tag a first release.
 
-Candidates for later work, none started: what sections 18 to 20 list as not delivered (browser upload and pack editing, unit-level views, single sign-on, French guides, several pre-periods for the counterfactual module).
+Candidates for later work, none started: what sections 18 to 20 list as not delivered (browser upload and pack editing, unit-level views, single sign-on, several pre-periods for the counterfactual module).
 
 ## Open questions
 

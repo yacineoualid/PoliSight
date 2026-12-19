@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the offline installation bundle (docs/ADMIN_GUIDE.md).
+"""Build the offline installation bundle (docs/ADMIN_GUIDE.md, docs/ADMIN_GUIDE.fr.md).
 
 Run on a connected machine of the same architecture as the target server:
 
