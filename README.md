@@ -165,15 +165,19 @@ is missing and produces no estimate.
 
 Everything specific to a policy is in a study pack (`packs/`): sources,
 column headers, cleaning rules, mapping tables, linkage, variables. A pack is
-declarative and carries no code. Two are shipped:
+declarative and carries no code. Three are shipped:
 
 | Pack | Units | Sources | Text |
 |---|---|---|---|
 | `dz_startup_label` (the case of the thesis) | firms | four Excel registers | French and Arabic |
 | `training_jobseekers` (a fictional second case) | individuals | CSV files, with a waiting list as comparison pool | English |
+| `clean_air_regulation` (fictional, phase 2) | places, no list of beneficiaries | published-style statistics by district and year, a monthly series, a decree | English |
 
 The second pack exists to show, and to test, that a new case needs no change
-to the engine.
+to the engine. The third belongs to phase 2, which is turning PoliSight into a
+general toolbox for policy evaluation (`docs/SPEC_PHASE2.md`): it has no list
+of beneficiaries, and for now the command line prepares it and says which of
+its evaluation questions can be answered.
 
 ### Packaging
 

@@ -10,10 +10,11 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 FilterState = Literal["pass", "fail", "pending", "not_assessed", "accepted", "amended", "rejected"]
-Status = Literal["candidate", "validated", "rejected", "artefact"]
+Status = Literal["candidate", "validated", "rejected", "artefact", "not_credible"]
+Family = Literal["descriptive", "impact", "diagnostic", "simulation", "cost", "document", "qualitative"]
 Function = Literal["allocation", "steering", "vigilance", "accountability"]
 PASSING = {"pass", "accepted", "amended", "not_assessed"}
 
@@ -46,6 +47,90 @@ class Filters(_Model):
     expert: FilterResult = FilterResult(status="pending", decided_by="")
 
 
+# Kinds of the exploratory analysis (docs/SPEC.md, section 5.2).
+PHASE1_KINDS = ("segment_structure", "segment_profile", "exposure_asymmetry", "anomaly_profile",
+                "method_artefact", "cohort_dynamic", "survival_signal", "topic", "topic_trend",
+                "language_mix", "selection_contrast", "data_quality")
+# Kinds added in phase 2 (docs/SPEC_PHASE2.md, section 5.1), with the family each belongs to.
+PHASE2_KINDS: dict[str, str] = {
+    "impact_estimate": "impact", "impact_subgroup": "impact", "design_diagnostic": "diagnostic",
+    "simulation_result": "simulation", "cost_result": "cost", "document_evidence": "document",
+    "qualitative_theme": "qualitative",
+}
+# Fields added in phase 2. They are written only when set, so that the findings of the
+# exploratory analysis keep the exact content they had in phase 1.
+PHASE2_FIELDS = ("family", "method", "questions", "plan", "impact")
+# Statuses that may support a recommendation, a cost analysis or a causal claim.
+CITABLE = {"validated"}
+
+
+class Diagnostic(_Model):
+    id: str
+    value: float | None = None
+    threshold: dict[str, float] = {}
+    verdict: Literal["pass", "fail", "not_applicable"]
+    on_fail: Literal["not_credible", "warning"] = "not_credible"
+    finding: str | None = None
+
+
+class AssumptionRef(_Model):
+    id: str
+    testable: Literal["no", "partly"]
+    probed_by: list[str] = []
+
+
+class Uncertainty(_Model):
+    interval: list[str]                 # identifiers of the two statistics that bound it
+    level: float = 0.95
+    standard_error: str | None = None
+    inference: dict[str, Any]           # method, clusters, level of assignment
+    p_value: str | None = None
+    adjusted_p_value: str | None = None
+    adjustment: str | None = None
+
+
+class Estimand(_Model):
+    name: str
+    text: dict[str, str]
+    population: dict[str, str]
+    period: dict[str, str]
+    outcome: str
+    unit_of_effect: str = ""
+
+
+class ImpactBlock(_Model):
+    """What an effect must state to be reported at all."""
+
+    estimand: Estimand
+    design: dict[str, Any]              # id and label
+    estimate: str                       # identifier of the statistic
+    uncertainty: Uncertainty
+    assumptions: list[AssumptionRef]
+    diagnostics: list[Diagnostic]
+    sensitivity: dict[str, Any] = {}
+    reference_estimates: list[dict[str, Any]] = []
+    minimum_detectable_effect: str | None = None
+
+    @model_validator(mode="after")
+    def _complete(self) -> ImpactBlock:
+        if not self.assumptions:
+            raise ValueError("an impact finding states at least one assumption")
+        if not self.diagnostics:
+            raise ValueError("an impact finding carries at least one diagnostic")
+        if len(self.uncertainty.interval) != 2:
+            raise ValueError("an impact finding carries an interval with two bounds")
+        if not self.design.get("id") or not self.design.get("label"):
+            raise ValueError("an impact finding names its design")
+        return self
+
+
+class PlanRef(_Model):
+    status: Literal["prespecified", "exploratory", "deviation"]
+    role: Literal["primary", "secondary", "subgroup", "none"] = "none"
+    plan_hash: str | None = None
+    deviation: str | None = None
+
+
 class Finding(_Model):
     schema_version: int = 1
     id: str
@@ -64,17 +149,74 @@ class Finding(_Model):
     expert_questions: list[str] = []
     disclosure: dict[str, Any] = {}
     provenance: dict[str, Any] = {}
+    # Phase 2. A finding without `family` is descriptive.
+    family: Family | None = None
+    method: dict[str, str] | None = None
+    questions: list[str] | None = None
+    plan: PlanRef | None = None
+    impact: ImpactBlock | None = None
+
+    @model_validator(mode="after")
+    def _family_rules(self) -> Finding:
+        expected = PHASE2_KINDS.get(self.kind)
+        family = self.family or "descriptive"
+        if expected is not None and family != expected:
+            raise ValueError(f"a `{self.kind}` finding belongs to the `{expected}` family")
+        if expected is None and family != "descriptive":
+            raise ValueError(f"kind `{self.kind}` is descriptive")
+        if family == "impact" and self.impact is None:
+            raise ValueError("an impact finding states its estimand, design, assumptions, "
+                             "diagnostics and interval")
+        if family != "impact" and self.impact is not None:
+            raise ValueError("only an impact finding carries an `impact` block")
+        if self.impact is not None:
+            known = {s.id for s in self.statistics}
+            named = [self.impact.estimate, *self.impact.uncertainty.interval]
+            missing = sorted(set(named) - known)
+            if missing:
+                raise ValueError(f"impact figures that are not statistics of the finding: {missing}")
+        if family != "descriptive" and self.schema_version < 2:
+            raise ValueError("findings of phase 2 families use schema_version 2")
+        if self.status == "not_credible" and family == "descriptive":
+            raise ValueError("a descriptive finding that fails a filter is rejected, not `not_credible`")
+        failed = failed_diagnostics(self.impact.diagnostics) if self.impact is not None else []
+        if self.status == "validated" and failed:
+            raise ValueError("a finding with a failed diagnostic cannot be validated")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _phase1_shape(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        for name in PHASE2_FIELDS:
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
 
 
-def resolve_status(kind: str, filters: Filters) -> Status:
-    """Status of a result from its filters.
+def failed_diagnostics(diagnostics: list[Diagnostic]) -> list[str]:
+    """Diagnostics whose failure makes a result not credible."""
+    return [d.id for d in diagnostics if d.verdict == "fail" and d.on_fail == "not_credible"]
 
-    A method artefact is reported as such. A result that fails a filter is rejected.
-    A result is validated only when the expert has accepted or amended it; until then
-    it is a candidate, whatever the first three filters say.
+
+def resolve_status(kind: str, filters: Filters, diagnostics: list[Diagnostic] | None = None) -> Status:
+    """Status of a result from its filters and, in phase 2, from its diagnostics.
+
+    A method artefact is reported as such. A descriptive result that fails a filter is
+    rejected. A result is validated only when the expert has accepted or amended it; until
+    then it is a candidate, whatever the first three filters say.
+
+    A result of a phase 2 family that fails a decisive diagnostic, or its statistical or
+    robustness filter, is `not_credible`: kept, shown, and unable to support anything. No
+    reviewer decision can validate it; a reviewer can still reject a credible result.
     """
     if kind == "method_artefact":
         return "artefact"
+    if kind in PHASE2_KINDS:
+        if filters.expert.status == "rejected":
+            return "rejected"
+        if failed_diagnostics(diagnostics or []) or "fail" in (
+                filters.statistical.status, filters.robustness.status):
+            return "not_credible"
     states = [filters.statistical.status, filters.robustness.status,
               filters.interpretability.status, filters.expert.status]
     if any(s in {"fail", "rejected"} for s in states):

@@ -1,6 +1,6 @@
 # PoliSight phase 2: specification
 
-Status: draft for the author's review. No product code is written before it is approved.
+Status: approved by the author with the proposed defaults of section 17 (all seventeen questions). Decisions taken while building each milestone are recorded from section 18 on; where one differs from the text above it, the later section says so.
 
 Scope: `docs/PROJECT_BRIEF_2.md`. `docs/SPEC.md` stays the specification of phase 1 and remains valid except where section 12 of this document changes it. Other documents cite its sections as "P2 section n".
 
@@ -121,7 +121,7 @@ Roles of variables (added to the six of phase 1): `unit_id`, `place_id`, `period
 datasets:
   outcomes:
     shape: place_panel
-    entity: {id: district, kind: territory}       # territory | organisation | person
+    entity: {id: district, kind: place}           # place | organisation | person
     disclosure: public_aggregate                  # unit_records | derived_aggregate | public_aggregate
     publication: {text: "Regional statistical yearbook, table 4.2", document: D-0007}
     sources: [yearbook]
@@ -170,7 +170,7 @@ The minimum cell rule protects persons and organisations behind a figure. An inp
 
 Further rules:
 
-- The entity kind decides whether a row can be named. `territory` rows may be named in outputs. `organisation` and `person` are units: a panel of schools or firms is a `unit_panel`, protected as unit records, and the rule against labelling units applies to it. Declaring a firm as a "place" is refused when `entity.kind` is not `territory`.
+- The entity kind decides whether a row can be named. `place` rows may be named in outputs. `organisation` and `person` are units: a panel of schools or firms is a `unit_panel`, protected as unit records, and the rule against labelling units applies to it. Declaring a firm as a "place" is refused when `entity.kind` is not `place`.
 - A territory with very few inhabitants can still identify people. A `place_panel` may declare a `population` role; places under `privacy.min_place_population` (default: not set; asked in Q3) are merged or withheld like small categories.
 - Differencing between a public aggregate and an internal table is not searched for, as for tables in phase 1 (M3-9). The limit is stated in the methods annex.
 - The decision and its test (`pytest -m disclosure` on the three new packs) belong to milestone 8.
@@ -355,7 +355,7 @@ evaluation:
     nodes:
       - {id: I1, level: input, text: {en: "..."}}        # input | activity | output | outcome | impact
       - {id: Y1, level: outcome, text: {en: "..."}, indicator: IND2}
-    links: [{from: I1, to: A1, assumption: {en: "..."}}]
+    links: [{source: I1, target: A1, assumption: {en: "..."}}]
     external_factors: [{text: {en: "..."}}]
 ```
 
@@ -1021,3 +1021,37 @@ Each has a proposed default; work proceeds on the defaults unless told otherwise
 | Q15 | Names of the three synthetic packs and their fictional policies (section 15.3) | As proposed |
 | Q16 | Order of preference between feasible designs (section 8.3) | As proposed, overridable in the plan with a recorded reason |
 | Q17 | Milestone 10 is the largest by far. Split it in two pull requests (10a: experiment, matching and weighting, review workflow, rule changes; 10b: difference in differences, staggered entry, discontinuity)? | Yes, split |
+
+---
+
+## 18. Decisions taken during milestone 8
+
+Foundations: study model, method registry, findings of phase 2, evaluation framework, analysis plan. No estimator, no new dependency.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M8-1 | Migration | A version 1 document is upgraded by `core/migrate.py::upgrade_pack` inside the pack model itself, so every way of building a pack accepts it. The file is never rewritten and its content hash is unchanged. `polisight pack upgrade` writes the version 2 file to another directory, and says that this is another pack content, hence new runs | Section 3.1. Evidence: 142 artefacts of the two shipped packs and of a replication run are byte-identical before and after this milestone, on the same data files and the same commit |
+| M8-2 | Optional sections | `population`, `unit`, `sources`, `blocks`, `study_table`, `spaces` have empty defaults. A pack with `population` must still declare all of them; a pack without it must declare at least one dataset and may not declare what needs units (`linkage`, `features`, `spaces`, `corpus`) | A study with no list of beneficiaries is a valid study |
+| M8-3 | Which shapes are prepared | All eight shapes and their roles are declared and validated. Preparation is done for place panels and time series. Unit panels, surveys and event logs are refused at preparation with "not available yet": they need pseudonymised identifiers through the vault, and arrive with the milestone that uses them (10). Corpora are located and counted, their files enter the data hash, and their content is not read before milestone 13 | Nothing is half-built: a shape is either checked end to end or refused in words |
+| M8-4 | One source per dataset | A dataset other than the registry is built from one declared source (same whitelist and operations as any source). Linkage between sources stays a feature of the registry | Enough for the aggregate shapes; revisited with unit panels |
+| M8-5 | Two names differ from the text above | The entity kind is `place`, not `territory`: the second pack has a variable called `territory`, and the engine may not hold a name of a pack. Links of a theory of change use `source` and `target`, not `from` and `to` | The vocabulary test; `from` is a reserved word in Python |
+| M8-6 | What is written | `results/datasets/<name>.csv` holds the variables that have a role, and nothing else, sorted by place and period; `summary.json` holds counts (rows, places, periods, missing periods, places with every period, treated places, treatment reversals, rows dropped). Duplicated place and period, unparsable periods and missing keys are errors that give counts, never values | Zone B; whitelist; aggregates only on the command line |
+| M8-7 | Aggregate inputs | As section 3.6: a public aggregate cites its publication; a derived aggregate needs `cell_count`, and rows under the minimum cell are dropped at ingestion and journaled; `privacy.min_place_population`, when set, removes smaller places. The number of treated places of a public aggregate is printed as it is: places are not units | Tests under `pytest -m disclosure` |
+| M8-8 | Method interface | `MethodSpec`, `Requirement`, `Assumption`, `DiagnosticSpec` as in section 4.1. A method has `spec` and `run`; `feasibility` is added with the advisor (milestone 9), where `Facts` is defined. `applicable(spec, pack)` answers the narrower question "does the pack declare data of the shape and roles needed" | The advisor's table is milestone 9 |
+| M8-9 | Registry refusals | Identifier not of the form `family.name`; unknown question type, shape or role; finding kind outside the closed list or of another family; an impact method without estimand, assumption or diagnostic; an impact, simulation or cost method that does not require a locked plan; an assumption that names an undeclared diagnostic; a duplicate identifier (the message names who registered it first) | Section 4.2 |
+| M8-10 | Plug-ins | Discovered through the entry-point group `polisight.methods`; the provider's distribution name is recorded in `results/methods.json`. Tested with a stand-in entry point; the installable example and `docs/PLUGINS.md` are milestone 14, as planned | Section 4.2 |
+| M8-11 | The exploratory analysis | Registered as `structure.exploratory`. The wrapper calls `analyse` and nothing else; `polisight analyse` still calls the same function directly. A test runs both on copies of one run: every artefact is identical, the wrapped run adds `results/methods.json` only | Section 4.3 |
+| M8-12 | Findings | The model gains `family`, `method`, `questions`, `plan`, `impact`, and the status `not_credible`. These fields are written only when set, so a finding of the exploratory analysis has exactly the keys it had; `findings.json` takes `schema_version: 2` only when it holds a finding of a phase 2 family | "Its behaviour does not change" |
+| M8-13 | Status rules | For a phase 2 kind: a reviewer's rejection gives `rejected`; otherwise a failed decisive diagnostic, or a failed statistical or robustness filter, gives `not_credible`, whatever the reviewer decided; a failed interpretability filter gives `rejected`. The model itself refuses a validated finding that carries a failed decisive diagnostic. Evidence packs and released lists select by status, so a non-credible result enters neither | Section 5.1 |
+| M8-14 | Plan and run identity | Section 6.4 says the plan hash is part of the run identifier. It is not: the run identifier is fixed at preparation, which does not depend on the plan, and changing it later would break the rule that a run is immutable. Instead the locked plan is copied into the run (`evaluation/plan.lock.json`), a run accepts one plan (a different lock is refused: an amended plan needs a new run), and every finding carries the plan hash | Same guarantee (a result is tied to one plan), without rewriting the registry of a run |
+| M8-15 | Lock | Canonical JSON (sorted keys, no spaces) of the plan, SHA-256. A lock file is never overwritten; reading it recomputes the hash and refuses an edited plan. An amendment names its parent's hash and a reason. `polisight plan lock` checks the plan against the pack and the registry first: question, method, question type, dataset shape and roles, indicators, primary outcome, parameters | Section 6.4 |
+| M8-16 | Outcomes before the lock | `MethodContext.dataset` serves a method only the roles it declared. Asking for outcomes without a lock is refused; `outcomes="before"` gives the periods before the declared start (panels) or drops the outcomes listed in `measured_after` (cross-sections), and is refused when the intake has no start date | Section 6.4; test `test_later_outcomes_are_not_served_before_the_lock` |
+| M8-17 | Deviations | A method that needs a plan and is not in the locked one runs only with a stated reason, recorded in `evaluation/deviations.json` (`DV-nnn`, what, why, who, when); its findings carry `plan.status: deviation` and can never be `primary`. The time of a deviation is, with the time of a run and of a lock, outside the determinism guarantee | Section 6.4 |
+| M8-18 | Evaluation matrix | Written to `<run>/evaluation/matrix.csv` and `.json`, not yet to `exports/`: it joins the exports with the reports by question (milestone 14). It distinguishes two cases that section 6.3 merged: "cannot be answered with the data declared" (a method exists and the data do not allow it) and "no registered method answers this type of question" (a limit of the tool at this milestone). A pack without questions has no matrix | Honest wording: the second case is not the data's fault |
+| M8-19 | Third pack | `clean_air_regulation`: a regulation on places, a place panel and a monthly series declared as public aggregates, a decree as a document corpus, a theory of change, three questions. Its generator plants an effect of -3.0 then -4.5 µg/m³ on regulated places, chosen by a recorded characteristic plus noise | Section 15.3; the designs that use it are milestone 11 |
+| M8-20 | Web application | A pack without a unit registry is not offered in the interface, and `polisight demo` offers the two packs that have one: every present view shows the population reached. The command line runs such a study. No database table is added: plans and deviations are files of the run for now, and their tables come with the review workflow of milestone 10 | Section 7 planned a first database step here; nothing in this milestone would use it |
+| M8-21 | Errors | A pack file that is not valid YAML gives a one-line error with the line number instead of a traceback | Found while writing the third pack |
+
+Checks added: `pytest -m migration`, `pytest -m registry`, `pytest -m plan` (30 tests in `tests/test_foundations.py`, including the hash guard on the oracle files and on the replication package). `pytest -m disclosure` and `pytest -m determinism` each gain tests on the registry-less study.
+
+Not delivered in milestone 8, with the milestone that takes each: preparation of unit panels, surveys and event logs (10); reading of corpora (13); `feasibility` and the advisor's verdict column of the matrix (9); the matrix among the exports and reports by question (14); database tables and views for plans (10, 14); the installable example plug-in (14).

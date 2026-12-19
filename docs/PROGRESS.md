@@ -117,7 +117,23 @@ Phase 2, session 1 (specification)
 - No product code. Libraries were looked up and their archives listed, not installed.
 - Finding of the licence check: no permissively licensed regression-discontinuity library exists in Python (`rdrobust`, `rddensity` are GPL-3.0-only), so that estimator is to be written in the engine and checked against them as development-only references (question Q5).
 
-Waiting for the author on phase 2: approval of `docs/SPEC_PHASE2.md` and answers to its section 17. Nothing of milestone 8 starts before.
+The author approved the specification with the proposed defaults of its section 17 (all seventeen questions). Pull request 11.
+
+Milestone 8 (foundations of phase 2)
+
+- Pack schema version 2 (`core/policy.py`, `core/datasets.py`, `core/evaluation.py`, `core/migrate.py`): policy intake, declared datasets with shapes, roles and disclosure status, theory of change, questions and indicators. Version 1 packs are upgraded in memory and their files are never rewritten.
+- A study may have no unit registry. `prep/datasets.py` prepares place panels and time series (shape checks, gaps, duplicates, treatment reversals) and applies the rule for aggregate inputs: public aggregates cite their publication, derived aggregates lose the rows under the minimum cell.
+- `polisight.methods`: declaration of a method, registry with plug-in discovery, context (declared roles only, own directory, minimum cell on every statistic), runner. The exploratory analysis is registered as `structure.exploratory` and gives identical artefacts.
+- Findings: families, impact block, status `not_credible`, filters built from diagnostics. Findings of the exploratory analysis keep their exact content.
+- `polisight.evaluation`: analysis plan (lock with hash and time, amendment, diff, deviations) and the evaluation matrix of a run.
+- Third pack `clean_air_regulation` (fictional regulation on places, no beneficiary list) and its generator with a planted effect.
+- CLI: `polisight methods list`, `polisight run --method`, `polisight plan lock | show | diff`, `polisight intake check`, `polisight pack upgrade`; `polisight prepare` no longer needs `--vault` for a study without a unit registry.
+- Tests: 252 (30 new in `tests/test_foundations.py`): `pytest -m migration`, `pytest -m registry`, `pytest -m plan`, plus new cases under `disclosure` and `determinism`.
+- No dependency added. Decisions, and the three places where the build differs from the specification text (M8-5, M8-14, M8-20): `docs/SPEC_PHASE2.md` section 18.
+
+Evidence that the existing packs are unchanged: on the same data files and the same commit, the 142 artefacts of the two shipped packs (preparation, analysis, exports, HTML reports) and of a replication run have identical SHA-256 before and after the milestone.
+
+Not delivered in milestone 8 (section 18): preparation of unit panels, surveys and event logs; reading of corpora; the advisor's verdicts; reports by question; database tables and views for plans; the installable example plug-in. A study without a unit registry is not offered in the web interface yet.
 
 ## Waiting for the author
 
@@ -172,7 +188,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` and waits for the author's approval. Once approved, the next step is milestone 8 (foundations). Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestone 8 is built; the next step is milestone 9, the design advisor: facts, the decision table with one test per row, the minimum detectable effect, and the two remaining synthetic packs. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

@@ -21,6 +21,7 @@ import pandas as pd
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack
 from polisight.core.registry import build_registry, sha256_files, write_registry
+from polisight.prep.datasets import corpus_files, prepare_datasets
 from polisight.prep.encode import encode, robust_scale
 from polisight.prep.ingest import Workbooks, find_source_file, read_source
 from polisight.prep.linkage import apply_link
@@ -85,7 +86,7 @@ def prepare(
     pack: Pack,
     data_dir: Path,
     out_dir: Path,
-    vault_dir: Path,
+    vault_dir: Path | None,
     *,
     mode: Mode = "product",
     seed: int | None = None,
@@ -99,6 +100,12 @@ def prepare(
     data_dir, out_dir = data_dir.resolve(), out_dir.resolve()
     if not data_dir.is_dir():
         raise PipelineError("the data directory does not exist")
+    if not pack.has_registry:
+        if mode != "product":
+            raise PipelineError("replication mode needs a unit registry")
+        return _prepare_without_registry(pack, data_dir, out_dir, seed, overwrite)
+    if vault_dir is None:
+        raise PipelineError("a study with a unit registry needs a vault directory")
     vault = Vault(vault_dir, out_dir)
     _prepare_out_dir(out_dir, overwrite)
 
@@ -205,6 +212,13 @@ def prepare(
                 "matched and unmatched units of each link compared on profile variables",
                 counts={"rows": len(attrition)})
 
+    # Datasets declared beside the registry (version 2 packs only).
+    datasets: dict[str, Any] = {}
+    if any(not spec.registry for spec in pack.datasets.values()):
+        datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx)
+        for dataset in pack.datasets.values():
+            source_files.update(corpus_files(dataset, data_dir))
+
     # Writing.
     registry = build_registry(
         pack_id=pack.id, pack_version=pack.version, pack_hash=pack.content_hash,
@@ -239,5 +253,46 @@ def prepare(
         "journal_entries": len(journal.entries),
         "audit_checkpoints": len(journal.checkpoints),
     }
+    if datasets:
+        summary["datasets"] = datasets
     return PrepareResult(registry["run_id"], mode, journal, study, spaces, corpus, dictionary,
                          summary)
+
+
+def _prepare_without_registry(pack: Pack, data_dir: Path, out_dir: Path, seed: int,
+                              overwrite: bool) -> PrepareResult:
+    """Preparation of a study that has no list of units: declared datasets only.
+
+    No unit is read, so there is no vault, no pseudonym and no study table.
+    """
+    _prepare_out_dir(out_dir, overwrite)
+    journal = Journal()
+    ctx = Context(pack=pack, journal=journal, mode="product")
+    books = Workbooks()
+    tables: dict[str, pd.DataFrame] = {}
+    source_files: set[Path] = set()
+    try:
+        for source_id, spec in pack.sources.items():
+            ctx.source = source_id
+            source_files.add(find_source_file(spec, data_dir))
+            tables[source_id] = apply_operations(read_source(spec, data_dir, books, ctx),
+                                                 spec.transforms, ctx)
+    finally:
+        books.close()
+    datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx)
+    for dataset in pack.datasets.values():
+        source_files.update(corpus_files(dataset, data_dir))
+    registry = build_registry(
+        pack_id=pack.id, pack_version=pack.version, pack_hash=pack.content_hash,
+        data_hash=sha256_files(sorted(source_files), data_dir), mode="product", seed=seed,
+    )
+    write_registry(registry, out_dir)
+    journal.write(out_dir)
+    summary: dict[str, Any] = {
+        "run_id": registry["run_id"], "mode": "product", "units": 0, "study_table_columns": 0,
+        "neutralised_cells": 0, "spaces": {}, "documents": 0, "review_queue": 0,
+        "journal_entries": len(journal.entries), "audit_checkpoints": len(journal.checkpoints),
+        "datasets": datasets,
+    }
+    return PrepareResult(registry["run_id"], "product", journal, pd.DataFrame(), {}, None,
+                         pd.DataFrame(), summary)

@@ -1,0 +1,136 @@
+# Study pack: a clean-air regulation applied to some districts (fictional).
+# A third case, with no list of beneficiaries at all: the policy is a rule that applies to
+# places, and it is observed through published-style statistics by district and year.
+# It exists to show that the study model is not tied to a unit registry. There are no real
+# data behind it; `polisight synth` writes them.
+
+schema_version: 2
+id: clean_air_regulation
+version: 1.0.0
+title:
+  en: Clean-air regulation in selected districts (fictional)
+  fr: Réglementation de la qualité de l'air dans certains districts (fictif)
+seed: 42
+
+policy:
+  title:
+    en: Restriction on older vehicles in regulated districts
+    fr: Restriction des véhicules anciens dans les districts réglementés
+  summary:
+    en: >-
+      From January 2021, vehicles above an emission class may not circulate on weekdays in the
+      districts listed by decree. Other districts are not covered.
+  kind: regulation
+  applies_to:
+    level: place
+    entity: {id: district, label: {en: district, fr: district}}
+    eligibility:
+      text: {en: Districts listed in the annex of the decree}
+  timing:
+    announced: 2020-09-15
+    start: 2021-01-01
+  assignment:
+    mechanism: place_based
+  objectives:
+    - {id: O1, text: {en: Lower the exposure of residents to particulate matter}}
+  intended_outcomes:
+    - {id: Y1, text: {en: Annual mean concentration of particulate matter falls in regulated districts},
+       direction: decrease, objective: O1}
+  costs:
+    currency: fictional unit
+    price_year: 2021
+    items:
+      - {id: c_control, label: {en: Roadside controls and signage}, kind: budget,
+         by_year: {2021: 1800000, 2022: 1200000, 2023: 1200000, 2024: 1200000},
+         source: {text: Budget annex of the decree (fictional)}}
+  jurisdiction: none (fictional)
+
+sources:
+  yearbook:
+    description: Statistical yearbook, table of air quality by district and year
+    file: {patterns: ["air_quality_yearbook*.csv"]}
+    columns:
+      district: {source: "District"}
+      obs_year: {source: "Year"}
+      regulation_year: {source: "First year under the regulation"}
+      pm10_mean: {source: "PM10 annual mean (µg/m³)"}
+      inhabitants: {source: "Inhabitants"}
+      vehicles_per_1000: {source: "Vehicles per 1,000 inhabitants"}
+  bulletin:
+    description: Monthly national air-quality bulletin
+    file: {patterns: ["national_bulletin*.csv"]}
+    columns:
+      obs_month: {source: "Month"}
+      pm10_national: {source: "PM10 national mean (µg/m³)"}
+
+datasets:
+  air_by_district:
+    description: Air quality by district and year
+    shape: place_panel
+    entity: {id: district, kind: place, label: {en: district, fr: district}}
+    disclosure: public_aggregate
+    publication: {text: "Statistical yearbook, table of air quality by district (fictional)"}
+    source: yearbook
+    period: {frequency: year}
+    roles:
+      place_id: district
+      period: obs_year
+      treatment_start: regulation_year
+      outcome: [pm10_mean]
+      population: inhabitants
+      covariate: [vehicles_per_1000]
+  national_air:
+    description: National monthly mean
+    shape: time_series
+    disclosure: public_aggregate
+    publication: {text: "Monthly national air-quality bulletin (fictional)"}
+    source: bulletin
+    period: {frequency: month}
+    roles:
+      period: obs_month
+      outcome: [pm10_national]
+  decree_texts:
+    description: The decree and its annex
+    shape: document_corpus
+    files: ["decree*.txt"]
+
+evaluation:
+  theory_of_change:
+    nodes:
+      - {id: I1, level: input, text: {en: Budget for controls and signage}}
+      - {id: A1, level: activity, text: {en: Weekday restriction on older vehicles in listed districts}}
+      - {id: P1, level: output, text: {en: Fewer older vehicles circulate in listed districts}}
+      - {id: R1, level: outcome, text: {en: Particulate concentration falls}, indicator: IND1}
+      - {id: L1, level: impact, text: {en: Fewer respiratory admissions among residents}}
+    links:
+      - {source: I1, target: A1}
+      - {source: A1, target: P1, assumption: {en: The restriction is enforced}}
+      - {source: P1, target: R1, assumption: {en: Traffic is a main source of particulate matter there}}
+      - {source: R1, target: L1}
+    external_factors:
+      - {text: {en: Weather and heating demand vary from year to year}}
+  indicators:
+    - {id: IND1, label: {en: PM10 annual mean by district}, dataset: air_by_district, variable: pm10_mean,
+       unit: "µg/m³", direction: decrease}
+    - {id: IND2, label: {en: PM10 national monthly mean}, dataset: national_air,
+       variable: pm10_national, unit: "µg/m³", direction: decrease}
+  questions:
+    - id: EQ1
+      criterion: coherence
+      type: consistency_with_rules
+      text: {en: "What does the decree require, and of whom?"}
+    - id: EQ2
+      criterion: effectiveness
+      type: effect_on_outcome
+      text: {en: "Did the regulation lower particulate concentration in the regulated districts?"}
+      nodes: [R1]
+      primary_outcome: IND1
+      secondary_outcomes: [IND2]
+    - id: EQ3
+      criterion: relevance
+      type: reach_and_structure
+      text: {en: "Which vehicle owners does the restriction reach?"}
+
+privacy:
+  profile: generic_minimum_cell
+  min_cell: 5

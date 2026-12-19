@@ -6,7 +6,7 @@ review, is always pending here: only a named reviewer can accept a result.
 
 from __future__ import annotations
 
-from polisight.findings.model import FilterResult, Filters
+from polisight.findings.model import Diagnostic, FilterResult, Filters
 
 
 def segmentation_filters(*, silhouette: float, smallest_segment: int, min_cell: int,
@@ -53,4 +53,39 @@ def descriptive_filters(*, n: int, min_cell: int, robustness_evidence: list[str]
         interpretability=FilterResult(status="pass" if interpretable else "fail",
                                       evidence=["read on original variables"],
                                       decided_by="automatic screen; the analyst confirms"),
+    )
+
+
+def filters_from_diagnostics(diagnostics: list[Diagnostic], feeds: dict[str, str], *,
+                             statistical_evidence: list[str] | None = None,
+                             robustness_evidence: list[str] | None = None,
+                             interpretable: bool = True,
+                             interpretability_evidence: list[str] | None = None) -> Filters:
+    """Filters of a phase 2 result (docs/SPEC_PHASE2.md, section 5.3).
+
+    `feeds` maps a diagnostic identifier to the filter it informs, as declared by the
+    method. A filter fails when a decisive diagnostic that feeds it fails; a failed
+    diagnostic declared as a warning is listed in the evidence and does not fail it.
+    A filter that no diagnostic feeds is `not_assessed`.
+    """
+    def one(name: str, extra: list[str] | None) -> FilterResult:
+        mine = [d for d in diagnostics if feeds.get(d.id) == name]
+        evidence = list(extra or [])
+        for d in mine:
+            value = "" if d.value is None else f" = {d.value:g}"
+            note = " (warning)" if d.verdict == "fail" and d.on_fail == "warning" else ""
+            evidence.append(f"{d.id}{value}: {d.verdict}{note}")
+        if any(d.verdict == "fail" and d.on_fail == "not_credible" for d in mine):
+            return FilterResult(status="fail", evidence=evidence)
+        if not mine and not extra:
+            return FilterResult(status="not_assessed", evidence=["no diagnostic feeds this filter"])
+        return FilterResult(status="pass", evidence=evidence)
+
+    return Filters(
+        statistical=one("statistical", statistical_evidence),
+        robustness=one("robustness", robustness_evidence),
+        interpretability=FilterResult(
+            status="pass" if interpretable else "fail",
+            evidence=interpretability_evidence or [],
+            decided_by="automatic screen; the analyst confirms"),
     )

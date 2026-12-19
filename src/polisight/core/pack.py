@@ -16,9 +16,13 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from polisight.core.datasets import DatasetSpec
+from polisight.core.evaluation import EvaluationSpec
+from polisight.core.migrate import upgrade_pack
+from polisight.core.policy import PolicySpec
 from polisight.core.registry import sha256_files
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # version 1 files are upgraded in memory (core/migrate.py)
 MIN_CELL_FLOOR = 5
 
 
@@ -115,6 +119,8 @@ class PrivacySpec(_Model):
     pseudonym: PseudonymSpec = PseudonymSpec()
     # Columns of the population table written to the encrypted correspondence table.
     correspondence: list[str] = []
+    # Places under this population are removed from place panels (not set: no such rule).
+    min_place_population: int | None = None
 
     @model_validator(mode="after")
     def _floor(self) -> PrivacySpec:
@@ -124,7 +130,7 @@ class PrivacySpec(_Model):
 
 
 class StudyTableSpec(_Model):
-    keep: list[str] = Field(min_length=1)
+    keep: list[str] = []
     rename: dict[str, str] = {}
 
 
@@ -322,20 +328,25 @@ class Pack(_Model):
     id: str
     version: str
     title: dict[str, str]
-    unit: dict[str, Any]
+    unit: dict[str, Any] = {}
     policy_context: dict[str, Any] = {}
-    population: str
-    sources: dict[str, SourceSpec]
+    policy: PolicySpec = PolicySpec()
+    # Source of the unit registry. Empty: the study has no list of units (phase 2).
+    population: str = ""
+    sources: dict[str, SourceSpec] = {}
+    datasets: dict[str, DatasetSpec] = {}
+    evaluation: EvaluationSpec = EvaluationSpec()
+    designs: list[dict[str, Any]] = []
     name_profiles: dict[str, NameProfile] = {}
     linkage: list[LinkSpec] = []
     features: list[dict[str, Any]] = []
-    blocks: dict[Literal["A", "B", "C", "D"], list[str]]
+    blocks: dict[Literal["A", "B", "C", "D"], list[str]] = {}
     cohort: CohortSpec | None = None
     equity_dimensions: list[str] = []
-    study_table: StudyTableSpec
+    study_table: StudyTableSpec = StudyTableSpec()
     privacy: PrivacySpec
-    representation: RepresentationSpec
-    spaces: dict[str, SpaceSpec]
+    representation: RepresentationSpec = RepresentationSpec()
+    spaces: dict[str, SpaceSpec] = {}
     corpus: CorpusSpec | None = None
     dictionary: list[DictionaryEntry] = []
     seed: int = 42
@@ -347,13 +358,65 @@ class Pack(_Model):
     # Set by `load_pack`.
     root: Path = Field(default=Path("."), exclude=True)
     content_hash: str = Field(default="", exclude=True)
+    file_schema_version: int = Field(default=SCHEMA_VERSION, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade(cls, raw: Any) -> Any:
+        if isinstance(raw, dict) and "file_schema_version" not in raw:
+            version = raw.get("schema_version")
+            raw = upgrade_pack(raw)
+            raw["file_schema_version"] = version
+        return raw
+
+    @property
+    def has_registry(self) -> bool:
+        return bool(self.population)
+
+    def registry_dataset(self) -> str | None:
+        return next((name for name, spec in self.datasets.items() if spec.registry), None)
 
     @model_validator(mode="after")
     def _consistent(self) -> Pack:
         if self.schema_version != SCHEMA_VERSION:
             raise ValueError(f"unsupported schema_version {self.schema_version}")
-        if self.population not in self.sources:
-            raise ValueError(f"population source `{self.population}` is not declared")
+        if self.has_registry:
+            if self.population not in self.sources:
+                raise ValueError(f"population source `{self.population}` is not declared")
+            absent = [name for name, value in (("unit", self.unit), ("blocks", self.blocks),
+                                               ("study_table", self.study_table.keep),
+                                               ("spaces", self.spaces)) if not value]
+            if absent:
+                raise ValueError(f"a study with a unit registry declares {absent}")
+        else:
+            unused = [name for name, value in (("blocks", self.blocks), ("spaces", self.spaces),
+                                               ("study_table", self.study_table.keep),
+                                               ("linkage", self.linkage), ("features", self.features),
+                                               ("corpus", self.corpus)) if value]
+            if unused:
+                raise ValueError(f"sections {unused} need a unit registry (`population`)")
+            if not self.datasets:
+                raise ValueError("a study declares a unit registry (`population`) or at least one dataset")
+        registries = [name for name, spec in self.datasets.items() if spec.registry]
+        if len(registries) != (1 if self.has_registry else 0):
+            raise ValueError("exactly one dataset is the unit registry when `population` is set")
+        kept_names = {self.study_table.rename.get(name, name) for name in self.study_table.keep}
+        for name, spec in self.datasets.items():
+            if spec.source is not None and spec.source not in self.sources:
+                raise ValueError(f"dataset `{name}`: source `{spec.source}` is not declared")
+            if spec.registry:
+                stray = sorted(set(spec.variables()) - kept_names)
+                if stray:
+                    raise ValueError(f"dataset `{name}`: roles on variables that the study table "
+                                     f"does not keep: {stray}")
+        for indicator in self.evaluation.indicators:
+            if indicator.dataset not in self.datasets:
+                raise ValueError(f"indicator {indicator.id}: dataset `{indicator.dataset}` is not declared")
+            spec = self.datasets[indicator.dataset]
+            known = kept_names if spec.registry else set(spec.variables())
+            if indicator.variable not in known:
+                raise ValueError(f"indicator {indicator.id}: `{indicator.variable}` has no role in "
+                                 f"dataset `{indicator.dataset}`")
         for link in self.linkage:
             if link.right not in self.sources:
                 raise ValueError(f"link `{link.id}`: source `{link.right}` is not declared")
@@ -395,11 +458,16 @@ def load_pack(path: str | Path) -> Pack:
     manifest = root / "pack.yaml"
     if not manifest.is_file():
         raise PackError(f"no pack.yaml in {root}")
-    with manifest.open(encoding="utf-8") as fh:
-        raw = yaml.safe_load(fh)
+    try:
+        with manifest.open(encoding="utf-8") as fh:
+            raw = yaml.safe_load(fh)
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f" (line {mark.line + 1})" if mark is not None else ""
+        raise PackError(f"{manifest} is not valid YAML{where}") from exc
     try:
         pack = Pack.model_validate(raw)
-    except ValueError as exc:
+    except (ValueError, AttributeError, TypeError) as exc:
         raise PackError(f"invalid pack {manifest}: {exc}") from exc
     pack.root = root.resolve()
     files = [p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts]

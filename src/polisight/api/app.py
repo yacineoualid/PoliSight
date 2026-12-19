@@ -236,9 +236,16 @@ def create_app(settings: Settings) -> FastAPI:
     # ---- studies and runs ---------------------------------------------------------
 
     def packs() -> dict[str, Path]:
+        # The interface shows the population reached. A study without a unit registry has
+        # nothing for these views yet, so its pack is not offered here; the command line runs it.
         found = {}
         for root in settings.packs_dirs:
             for path in sorted(root.glob("*/pack.yaml")):
+                try:
+                    if not load_pack(path.parent).has_registry:
+                        continue
+                except (PackError, ValueError):
+                    pass
                 found[path.parent.name] = path.parent
         return found
 

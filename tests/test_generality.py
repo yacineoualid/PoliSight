@@ -91,7 +91,9 @@ def test_synthetic_generators_cover_every_shipped_pack() -> None:
 
 def _declared_names(pack_dir: Path) -> set[str]:
     data = yaml.safe_load((pack_dir / "pack.yaml").read_text(encoding="utf-8"))
-    names = {data["id"], data["unit"]["id"], *data["sources"], *data["spaces"]}
+    names = {data["id"], *data["sources"], *data.get("spaces", {}), *data.get("datasets", {})}
+    if "unit" in data:
+        names.add(data["unit"]["id"])
     for source in data["sources"].values():
         names.update(source.get("columns", {}))
         for step in source.get("transforms", []):

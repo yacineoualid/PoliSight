@@ -12,10 +12,16 @@ from typing import Any
 
 
 def generators() -> dict[str, Callable[..., Any]]:
-    from polisight.synth import dz_startup_label, training_jobseekers
+    from polisight.synth import clean_air_regulation, dz_startup_label, training_jobseekers
 
-    return {"dz_startup_label": dz_startup_label.generate,
+    return {"clean_air_regulation": clean_air_regulation.generate,
+            "dz_startup_label": dz_startup_label.generate,
             "training_jobseekers": training_jobseekers.generate}
+
+
+def registry_packs() -> list[str]:
+    """Shipped packs whose study has a unit registry: the ones the web demonstration can show."""
+    return ["dz_startup_label", "training_jobseekers"]
 
 
 def generate(pack_id: str, out_dir: Path, *, n_units: int, seed: int) -> Any:
