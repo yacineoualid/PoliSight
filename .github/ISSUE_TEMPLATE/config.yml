@@ -1,0 +1,6 @@
+# Issues are for the software. Security problems and conduct reports are private.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability (private)
+    url: https://github.com/yacineoualid/PoliSight/security/advisories/new
+    about: Any path by which data could leave the network or a unit could be shown. Do not open a public issue.

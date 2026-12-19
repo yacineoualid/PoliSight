@@ -162,6 +162,9 @@ class ExportBundle:
     journal_steps: dict[str, int] = field(default_factory=dict)
     files: dict[str, str] = field(default_factory=dict)  # relative path -> sha256
     structure_retained: bool = True
+    # Set for a report written after the expert review (reports.write_reviewed_reports).
+    signoff: dict[str, Any] | None = None
+    accepted_texts: list[dict[str, Any]] = field(default_factory=list)
 
     def get(self, name: str) -> pd.DataFrame | None:
         item = self.tables.get(name)
@@ -209,8 +212,12 @@ def _sources(run_dir: Path, spec: TableSpec) -> list[tuple[str, Path]]:
             for path in sorted(folder.glob(f"{prefix}*.csv"))]
 
 
-def build_exports(run_dir: Path, pack: Pack) -> ExportBundle:
-    """Pass every result of a run through the gate and write zone C."""
+def build_exports(run_dir: Path, pack: Pack, *, write: bool = True) -> ExportBundle:
+    """Pass every result of a run through the gate and write zone C.
+
+    With `write=False` nothing on disk is touched: the same protected tables and released
+    findings are returned in memory (used for the reports written after the expert review).
+    """
     findings_path = run_dir / "findings.json"
     if not findings_path.is_file():
         raise DisclosureError("no findings in this run; run `analyse` first")
@@ -251,6 +258,8 @@ def build_exports(run_dir: Path, pack: Pack) -> ExportBundle:
             for line in path.read_text(encoding="utf-8").splitlines():
                 step = json.loads(line)["step"]
                 bundle.journal_steps[step] = bundle.journal_steps.get(step, 0) + 1
+    if not write:
+        return bundle
 
     exports = run_dir / "exports"
     (exports / "tables").mkdir(parents=True, exist_ok=True)

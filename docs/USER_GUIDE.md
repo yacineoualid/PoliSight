@@ -1,0 +1,103 @@
+# User guide
+
+PoliSight turns the administrative records of a support programme into a
+documented picture of its beneficiaries. This guide follows one study from the
+source files to the report, role by role. The method is described in
+`docs/METHOD.md`.
+
+## What PoliSight tells you, and what it does not
+
+It describes structure: which groups of beneficiaries resemble each other,
+which cases are unusual, how entry cohorts differ, what themes the project
+descriptions carry.
+
+- It does not measure the effect of the policy. No figure in it is a causal
+  estimate, and no sentence should be read as one.
+- A segment is a statistical group, not an administrative category. It gives
+  no right and no status to its members.
+- An atypical case is a case to look at. It is not a suspicion and not a
+  judgement on the unit.
+- Every figure rests on five units or more. A smaller cell is shown as
+  withheld, and a second one is withheld with it when the first could be found
+  by subtraction.
+
+## Signing in
+
+Your administrator gives you a name, a password and a role. The interface is
+available in English and French (switch at the top right) and in light or
+dark. A session lasts eight hours.
+
+## Analyst
+
+1. **Create a study.** Studies, New study. Choose the study pack that describes
+   your sources and the directory, on the server, that holds the files. Files
+   are never uploaded through the browser: ask your administrator where to put
+   them.
+2. **Start a run.** The run prepares the data (cleaning, linkage,
+   pseudonymisation), analyses them and writes the reports. It takes from a
+   few seconds to a few minutes. A run is never modified afterwards; a new set
+   of files or a new version of the pack is a new run.
+3. **Read the run.**
+   - *Overview*: units, retained number of segments, stability, findings.
+   - *Segments*: sizes, the profile of each segment on the original variables,
+     the table used to choose the number of segments.
+   - *Atypical cases*: counts by segment and the variables that set them apart.
+     Units are never listed.
+   - *Cohorts*: composition by entry cohort, and the survival signal for the
+     cohorts whose observation window is complete.
+   - *Topics*: themes of the project descriptions, with their share by cohort.
+   - *Data quality*: the journal of every transformation and what was lost at
+     each step.
+   - *Findings*: each finding with its statistical, robustness and
+     interpretability filters, and its limits.
+4. **Compare two runs** of a study (Compare): retained structure, cohorts, and
+   how far the two segmentations agree on the units they share.
+5. **Request drafted texts**, if your organisation runs a local model. Wait for
+   the reviewer's sign-off first: the model then receives validated findings
+   only.
+
+Work at unit level (for example the linkage review queue) is done on the
+server with the command line, never in the browser.
+
+## Reviewer
+
+The fourth filter of the method is yours: no finding is validated without you.
+
+1. Open the run, tab *Review*. For each finding, read the statement, the three
+   filters, the limits and the questions put to you.
+2. Decide: **accept**, **amend** (give the segment a name, or add a comment
+   that qualifies the finding), **reject**, or mark as an **artefact** of the
+   data. A finding whose statistical filters failed cannot be validated; you
+   can only confirm its rejection.
+3. **Sign off** when no finding remains a candidate. A later decision removes
+   the sign-off, and you sign again.
+4. If texts were drafted by the local model, read each draft next to its
+   evidence and accept or reject it. Automatic checks have already compared
+   every figure with the findings and refused causal wording, but a draft
+   stays a draft until you accept it.
+
+After the sign-off, the reports are written again from your decisions (tab
+*Reports*, "After the expert review"): they show the names you gave, leave out
+what you rejected and carry the texts you accepted, marked as such.
+
+## Decision-maker
+
+You see the runs that a reviewer signed off, and in them the validated
+findings, the accepted texts and the reports after review. Nothing you see is
+provisional, and nothing is at unit level.
+
+Read each finding with its limits. They say what the data cannot show: an
+observation window that is still open, a variable that is documented for part
+of the beneficiaries only, a group too small to describe.
+
+## Reports
+
+Each run produces a report in English and French, as a self-contained web
+page, a Word document and, where the server has the PDF library, a PDF. The
+methods annex states the parameters, the library versions and the hash of the
+inputs, so that a run can be reproduced. Every download is logged.
+
+## Getting help
+
+Questions about access and data locations go to your administrator. To report
+a problem in the software, see `CONTRIBUTING.md`; never attach real data.

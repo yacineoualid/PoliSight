@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
+from typing import Any
 
 from polisight.core.pack import Pack
 from polisight.disclosure.export import ExportBundle, build_exports, write_manifest
 from polisight.reports.build import build_report
 from polisight.reports.render import pdf_available, write
 from polisight.reports.strings import LANGUAGES, text
+from polisight.validation.review import reviewed_findings
 
 FORMATS = ("html", "docx", "pdf")
 
@@ -40,3 +43,35 @@ def write_reports(run_dir: Path, pack: Pack, languages: list[str] | None = None,
             bundle.files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     write_manifest(bundle)
     return bundle
+
+
+REVIEWED_DIR = "reviewed"
+
+
+def write_reviewed_reports(run_dir: Path, pack: Pack, languages: list[str] | None = None,
+                           formats: list[str] | None = None,
+                           accepted_texts: list[dict[str, Any]] | None = None) -> dict[str, str]:
+    """Reports of a run after its expert review, written under `reviewed/` of the run.
+
+    Same tables as the first reports (they passed the disclosure gate); findings carry the
+    reviewer's decisions and names, rejected ones are left out, and the texts the reviewer
+    accepted are added. The first exports are not modified. Returns file name -> SHA-256.
+    """
+    languages = languages or list(LANGUAGES)
+    formats = formats or ["html", "docx"]
+    doc = reviewed_findings(run_dir)
+    if doc["signoff"] is None:
+        raise ReportError("the review of this run is not signed off")
+    bundle = build_exports(run_dir, pack, write=False)      # same protected tables, nothing rewritten
+    bundle.findings, bundle.signoff = doc["findings"], doc["signoff"]
+    bundle.accepted_texts = list(accepted_texts or [])
+    folder = run_dir / REVIEWED_DIR
+    files: dict[str, str] = {}
+    for lang in languages:
+        report = build_report(bundle, pack, lang)
+        for path in write(report, folder, formats, text("withheld", lang)).values():
+            files[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (folder / "manifest.json").write_text(
+        json.dumps({"signoff": doc["signoff"], "files": files, "min_cell": bundle.min_cell},
+                   indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return files

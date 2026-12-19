@@ -247,6 +247,33 @@ def test_review_validates_and_sign_off_opens_the_run(web: Instance) -> None:
     assert len(history) == len(candidates) + 1          # the first decision is kept
 
 
+def test_reports_after_review_follow_the_sign_off(web: Instance) -> None:
+    """Runs after the review above: the run is signed off."""
+    reviewer, decider, run = web["reviewer"], web["decision_maker"], web.runs[0]
+    names = decider.get(f"/api/runs/{run}").json()["reviewed_reports"]
+    assert {"report_en.html", "report_fr.html", "report_en.docx", "report_fr.docx"} <= set(names)
+    page = decider.get(f"/api/runs/{run}/reviewed-reports/report_en.html")
+    assert page.status_code == 200 and len(page.headers["x-content-sha256"]) == 64
+    assert "signed off by reviewer" in page.text and "Capital-area services" in page.text
+    assert "none of the results of this report has been reviewed" not in page.text
+    rejected = next(f["id"] for f in reviewer.get(f"/api/runs/{run}/findings").json()["findings"]
+                    if f["review"] and f["review"]["decision"] == "rejected")
+    assert f"{rejected} (" not in page.text                 # a rejected finding is not presented
+    french = decider.get(f"/api/runs/{run}/reviewed-reports/report_fr.html").text
+    assert "signé par reviewer" in french
+    assert decider.get(f"/api/runs/{run}/reviewed-reports/manifest.json").status_code == 404
+    # The reports written before the review stay closed to a decision-maker.
+    assert decider.get(f"/api/runs/{run}/reports/report_en.html").status_code == 403
+    # No sign-off, no such report: the other run has none, and a new decision removes them.
+    assert reviewer.get(f"/api/runs/{web.runs[1]}").json()["reviewed_reports"] == []
+    url = f"/api/runs/{run}/findings/F-0001/review"
+    assert reviewer.post(url, json={"decision": "accepted", "comment": "checked again"}).status_code == 200
+    assert reviewer.get(f"/api/runs/{run}").json()["reviewed_reports"] == []
+    assert reviewer.get(f"/api/runs/{run}/reviewed-reports/report_en.html").status_code == 404
+    assert reviewer.post(f"/api/runs/{run}/signoff").status_code == 200
+    assert len(reviewer.get(f"/api/runs/{run}").json()["reviewed_reports"]) >= 4
+
+
 # ---- drafts of the local model ------------------------------------------------------------
 
 
@@ -286,6 +313,16 @@ def test_drafts_use_validated_findings_and_stay_drafts_until_accepted(web: Insta
     assert reviewer.post(f"/api/runs/{run}/drafts/{drafts[1]['id']}/review",
                          json={"state": "rejected"}).status_code == 200
     assert [d["id"] for d in decider.get(f"/api/runs/{run}/drafts").json()] == [target]
+    # The accepted text, and only it, is part of the report written after the review.
+    import html
+
+    report = html.unescape(decider.get(f"/api/runs/{run}/reviewed-reports/report_fr.html").text)
+    accepted_text = drafts[0]["claims"][0]["text"]
+    assert "Textes acceptés lors de l'examen" in report
+    section = report.split("Textes acceptés lors de l'examen")[1].split("<h2")[0]
+    rejected_text = drafts[1]["claims"][0]["text"]
+    assert accepted_text[:60] in section
+    assert rejected_text[:60] not in section or rejected_text == accepted_text
 
 
 # ---- run comparison -----------------------------------------------------------------------

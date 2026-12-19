@@ -19,7 +19,7 @@ export interface Limit { id: string; family: string; limit: string; limit_fr?: s
 export interface Signoff { reviewer: string; at: string }
 export interface Overview extends RunInfo {
   study: { id: number; title: string; pack: Localised; unit: Localised };
-  min_cell: number; tables: string[]; withheld_cells: number; reports: string[];
+  min_cell: number; tables: string[]; withheld_cells: number; reports: string[]; reviewed_reports: string[];
   finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
   registry: { run_id?: string; seed?: number; mode?: string; code_version?: string; created_at?: string };
 }

@@ -39,6 +39,21 @@ STRINGS: dict[str, tuple[str, str]] = {
         "others are candidates.",
         "Statut : {validated} résultats sur {total} ont été acceptés lors de l'examen expert ; "
         "les autres sont des candidats."),
+    "status_signed_off": (
+        "Status: expert review completed and signed off by {reviewer} on {date}. {validated} of "
+        "{total} results were accepted; rejected results are not shown.",
+        "Statut : examen expert terminé et signé par {reviewer} le {date}. {validated} résultats "
+        "sur {total} ont été acceptés ; les résultats rejetés ne sont pas présentés."),
+    "h_texts": ("Texts accepted in review", "Textes acceptés lors de l'examen"),
+    "texts_note": (
+        "These texts were drafted by a language model running inside the organisation's network, "
+        "from the accepted results only, and each was accepted by the reviewer. They are informed "
+        "orientations, not prescriptions, and none states an effect of the policy.",
+        "Ces textes ont été rédigés par un modèle de langue fonctionnant dans le réseau de "
+        "l'organisation, à partir des seuls résultats acceptés, et chacun a été accepté par "
+        "l'expert. Ce sont des orientations éclairées, non des prescriptions, et aucun n'énonce "
+        "un effet de la politique."),
+    "named": ("named “{name}” by the reviewer", "nommé « {name} » par l'expert"),
     "h_reading": ("How to read this report", "Comment lire ce rapport"),
     "read_descriptive": (
         "The report describes how the population is structured. It measures no effect of the "

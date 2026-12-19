@@ -130,6 +130,11 @@ class _Builder:
         shown = sum(f["status"] in {"validated", "candidate"} for f in findings)
         status = self.t("status_none_validated") if validated == 0 else self.t(
             "status_some_validated", validated=validated, total=shown)
+        if self.bundle.signoff:
+            reviewed = sum(f.get("review") is not None for f in findings)
+            status = self.t("status_signed_off", reviewer=self.bundle.signoff["reviewer"],
+                            date=str(self.bundle.signoff["at"])[:10], validated=validated,
+                            total=max(reviewed, validated))
         self.report.add(
             Paragraph(status, "lead"),
             Heading(self.t("h_identity")),
@@ -143,9 +148,23 @@ class _Builder:
         live = [f for f in self.bundle.findings if f["status"] in {"candidate", "validated"}]
         for function in FUNCTIONS:
             self.report.add(Heading(self.t(f"fn_{function}"), 3))
-            items = [f"{f['id']} ({self.t('st_' + f['status'])}). {f['statement']['text'][self.lang]}"
+            items = [f"{f['id']} ({self.t('st_' + f['status'])}"
+                     + (f"; {self.t('named', name=f['name'])}" if f.get("name") else "")
+                     + f"). {f['statement']['text'][self.lang]}"
                      for f in live if function in f["functions"]]
             self.report.add(Bullets(items) if items else Paragraph(self.t("none")))
+        texts = [t for t in self.bundle.accepted_texts if t.get("language") == self.lang]
+        if texts:
+            self.report.add(Heading(self.t("h_texts")), Paragraph(self.t("texts_note")))
+            for item in texts:
+                claims = list(item.get("claims") or [])
+                claims += [item[key] for key in ("aggregate_view", "structural_view", "question")
+                           if item.get(key)]
+                title = item.get("title") or item.get("name") or ""
+                lines = [f"{claim['text']} [{', '.join(claim.get('cites', []))}]" for claim in claims]
+                if title:
+                    self.report.add(Heading(str(title), 3))
+                self.report.add(Bullets(lines))
 
     def structure(self) -> None:
         get = self.bundle.get

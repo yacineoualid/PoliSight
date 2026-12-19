@@ -1,0 +1,11 @@
+# Closed list of education levels and its ordinal code.
+# Variants found in the register are declared aliases of the same code.
+version: '1.0'
+map:
+  No qualification: 1
+  None: 1
+  Lower secondary: 2
+  Upper secondary: 3
+  Secondary: 3
+  Higher education: 4
+  University: 4

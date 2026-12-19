@@ -26,6 +26,7 @@ jobs:
           python -m pip install --require-hashes -r requirements.lock
           python -m pip install --no-deps -e .
       - run: python tools/check_data_files.py
+      - run: python tools/check_licences.py requirements.lock
       - run: ruff check .
       - run: mypy
       - run: pytest
@@ -62,3 +63,35 @@ jobs:
         env:
           POLISIGHT_REQUIRE_E2E: "1"
         run: pytest -m e2e tests/test_e2e.py tests/test_web.py -k "browser or interface"
+
+  packaging:
+    name: Container image, Compose stack and smoke test of the demonstration
+    runs-on: ubuntu-latest
+    env:
+      POLISIGHT_PASSWORD: ci-demonstration-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Database password (a throwaway value for this job)
+        run: |
+          mkdir -p secrets data-empty
+          python3 -c "import secrets; print(secrets.token_urlsafe(24))" > secrets/db_password.txt
+      - name: Build the image and start the stack
+        run: docker compose up -d --build --wait
+      - name: Load the demonstration
+        run: >
+          docker compose exec -T -e POLISIGHT_PASSWORD app polisight demo --prepare-only
+          --home /var/lib/polisight --packs /opt/polisight/packs --units 400
+      - name: Smoke test, with a new run through the job queue
+        run: python3 tools/smoke_test.py --base-url http://127.0.0.1:8000 --new-run
+      - name: PDF reports can be written in the image
+        run: docker compose exec -T app python -c "import weasyprint; weasyprint.HTML(string='<p>ok</p>').write_pdf('/tmp/t.pdf'); print('pdf ok')"
+      - name: The database network has no route out
+        run: |
+          test "$(docker network inspect polisight_backend --format '{{.Internal}}')" = "true"
+          if docker compose exec -T db sh -c "wget -T 4 -q -O /dev/null http://1.1.1.1"; then
+            echo "the database container reached an outside address"; exit 1
+          fi
+          echo "no route out of the database network"
+      - name: Logs of the stack
+        if: failure()
+        run: docker compose logs --no-color | tail -100

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DDL, ForeignKey, String, Text, create_engine, event, select
+from sqlalchemy import DDL, ForeignKey, String, Text, create_engine, event, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -118,12 +118,45 @@ event.listen(AuditEvent.__table__, "after_create", DDL(
     "FOR EACH ROW EXECUTE FUNCTION audit_log_append_only()").execute_if(dialect="postgresql"))
 
 
+# Version of the tables. A change of a table adds an entry to MIGRATIONS (the SQL statements
+# that bring version N-1 to version N) and raises SCHEMA_VERSION.
+SCHEMA_VERSION = 1
+SCHEMA_KEY = "schema_version"
+MIGRATIONS: dict[int, list[str]] = {}
+
+
+class SchemaError(RuntimeError):
+    """The database cannot be used by this version of the code."""
+
+
 class Database:
     def __init__(self, url: str) -> None:
         connect = {"check_same_thread": False} if url.startswith("sqlite") else {}
         self.engine: Engine = create_engine(url, connect_args=connect)
         Base.metadata.create_all(self.engine)
         self._factory = sessionmaker(self.engine, expire_on_commit=False)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Bring the tables to `SCHEMA_VERSION`, one step at a time, or refuse to start.
+
+        A database written by a newer PoliSight is never opened: an older code would not
+        know what its tables mean.
+        """
+        with self.session() as session:
+            row = session.get(Setting, SCHEMA_KEY)
+            stored = int(row.value) if row else None
+            if stored is None:
+                session.add(Setting(key=SCHEMA_KEY, value=str(SCHEMA_VERSION)))
+                return
+            if stored > SCHEMA_VERSION:
+                raise SchemaError(f"this database has schema {stored}; this PoliSight knows schema "
+                                  f"{SCHEMA_VERSION}. Install the version that wrote it, or a newer one")
+            for version in range(stored + 1, SCHEMA_VERSION + 1):
+                for statement in MIGRATIONS[version]:
+                    session.execute(text(statement))
+            assert row is not None
+            row.value = str(SCHEMA_VERSION)
 
     @contextmanager
     def session(self) -> Iterator[Session]:

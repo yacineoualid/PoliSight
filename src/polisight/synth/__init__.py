@@ -12,9 +12,10 @@ from typing import Any
 
 
 def generators() -> dict[str, Callable[..., Any]]:
-    from polisight.synth import dz_startup_label
+    from polisight.synth import dz_startup_label, training_jobseekers
 
-    return {"dz_startup_label": dz_startup_label.generate}
+    return {"dz_startup_label": dz_startup_label.generate,
+            "training_jobseekers": training_jobseekers.generate}
 
 
 def generate(pack_id: str, out_dir: Path, *, n_units: int, seed: int) -> Any:

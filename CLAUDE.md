@@ -11,9 +11,11 @@ mypy
 pytest
 ```
 
-`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export and every LLM evidence pack for cells under the minimum cell size; `pytest -m guardrails` covers the egress guard and every check applied to generated text; `pytest -m no_egress` runs the whole pipeline against the stub model server with outbound connections blocked (CI repeats it inside a loopback-only network namespace). `pytest tests/test_web.py` covers the web application (roles and zones, review, audit log). `pytest -m e2e` drives the built interface in a headless browser, in English and French; it is skipped unless the interface is built. All are part of plain `pytest`.
+`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export and every LLM evidence pack for cells under the minimum cell size; `pytest -m guardrails` covers the egress guard and every check applied to generated text; `pytest -m no_egress` runs the whole pipeline against the stub model server with outbound connections blocked (CI repeats it inside a loopback-only network namespace). `pytest tests/test_web.py` covers the web application (roles and zones, review, audit log). `pytest -m e2e` drives the built interface in a headless browser, in English and French; it is skipped unless the interface is built. `pytest -m generality` runs the second study pack end to end and scans the engine for vocabulary that belongs to a pack; `pytest -m packaging` covers `polisight demo`, the schema version, the Compose file and the open-source files. All are part of plain `pytest`.
 
 After a change under `web/`: `cd web && npm run build` (type check and bundle), then `pytest -m e2e`.
+
+After a change to `Dockerfile`, `compose.yaml` or a lock file: `python tools/check_licences.py requirements.lock`, and, where Docker is available, `docker compose up -d --build`, load the demonstration (`docs/ADMIN_GUIDE.md` section 2) and run `POLISIGHT_PASSWORD=<demo password> python tools/smoke_test.py --new-run`. CI does this in the `packaging` job.
 
 After a change to the public aggregate files or to `tools/build_gold_evidence.py`, run `python tools/build_gold_evidence.py`.
 
