@@ -74,7 +74,7 @@ Not delivered in milestone 5, with reasons in section 18: source upload and pack
 
 Milestone 6 (packaging, second study pack, open-source files)
 
-- `packs/training_jobseekers` with `src/polisight/synth/training_jobseekers.py`: a fictional second case (individuals, three CSV files, English text). It runs end to end with the same engine. On 900 synthetic units: 3 segments, stability 0.991, 25 atypical cases, 15 findings, disclosure scan PASS.
+- `packs/training_jobseekers` with `src/polisight/synth/training_jobseekers.py`: a fictional second case (individuals, three CSV files, English text). It runs end to end with the same engine. On 900 synthetic units: 4 segments, stability 0.985, 28 atypical cases, 15 findings, disclosure scan PASS.
 - Two general defects found by the second pack and fixed in the engine (anomaly detection on a segment smaller than its neighbourhood; a finding about several languages on single-language text). On the first pack the oracle and determinism tests pass unchanged.
 - Reports written again after the sign-off, from reviewed findings and accepted texts (`<run>/reviewed/`); decision-makers can download them.
 - `polisight demo` (single machine, synthetic data, four accounts); schema version in the database; the interface inside the wheel.
