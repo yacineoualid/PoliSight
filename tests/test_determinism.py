@@ -40,8 +40,14 @@ def test_determinism(synthetic: SyntheticStudy, tmp_path: Path, mode: str) -> No
             capture_output=True, text=True, timeout=600,
         )
         assert done.returncode == 0, done.stderr
+        done = subprocess.run(
+            [sys.executable, "-m", "polisight.cli", "analyse", "--pack", str(PACK_DIR),
+             "--run", str(out)], capture_output=True, text=True, timeout=900,
+        )
+        assert done.returncode == 0, done.stderr
         runs.append(_hashes(out))
-    assert len(runs[0]) >= 9
+    assert len(runs[0]) >= 25
+    assert "findings.json" in runs[0] and "store/segments.csv" in runs[0]
     assert runs[0] == runs[1]
 
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from polisight.analysis.pipeline import AnalysisResult, analyse
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack, load_pack
 from polisight.prep.ops import Context
@@ -52,3 +53,13 @@ def replication_run(pack: Pack, synthetic: SyntheticStudy,
 @pytest.fixture()
 def ctx(pack: Pack) -> Context:
     return Context(pack=pack, journal=Journal(), mode="product", source="t")
+
+
+@pytest.fixture(scope="session")
+def product_analysis(pack: Pack, product_run: Run) -> AnalysisResult:
+    return analyse(product_run.out, pack)
+
+
+@pytest.fixture(scope="session")
+def replication_analysis(pack: Pack, replication_run: Run) -> AnalysisResult:
+    return analyse(replication_run.out, pack)

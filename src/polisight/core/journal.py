@@ -59,10 +59,12 @@ class Journal:
             raise ValueError(f"audit checkpoint recorded twice: {checkpoint}")
         self.checkpoints[checkpoint] = value
 
-    def write(self, run_dir: Path) -> None:
-        with (run_dir / "journal.jsonl").open("w", encoding="utf-8") as fh:
+    def write(self, run_dir: Path, name: str = "journal", audit: bool = True) -> None:
+        with (run_dir / f"{name}.jsonl").open("w", encoding="utf-8") as fh:
             for entry in self.entries:
                 fh.write(json.dumps(asdict(entry), ensure_ascii=False, sort_keys=True) + "\n")
+        if not audit:
+            return
         with (run_dir / "audit.csv").open("w", encoding="utf-8", newline="") as fh:
             writer = csv.writer(fh, lineterminator="\n")
             writer.writerow(["checkpoint", "value"])

@@ -308,10 +308,49 @@ dictionary:
   - {variable: present_base_fin, block: D, source: B1xB4, transformation: linkage indicator}
   - {variable: completude_dossier, block: D, source: B2, transformation: "share of filled fields of the application file"}
 
+analysis:
+  # Every parameter not set here keeps the default of the thesis (docs/METHOD.md, section 15).
+  instruments: [benef_asf, demande_exo]
+  survival_signal: renouvellement
+  segmentation:
+    space: full
+    candidates: [3, 4, 5, 6]
+  anomalies:
+    profile: [employes, age_au_label, benef_asf, renouvellement, present_base_fin, demande_exo, implantation_alger]
+    extra_spaces:
+      documented: {lof_neighbors: 15}
+  topics:
+    language: fr
+    stopwords: stopwords/fr.txt
+    official_nomenclature: famille_secteur
+
 replication:
+  k: 5
   # Quirk P1: the original script keeps this block C indicator in space 1.
   keep_in_space: {full: [ca_documente]}
   targets: ../../reference/published_values.yaml
+  package: ../../reference/replication_package
+  # Published column of the segment profile table -> (variable, category) of the profile.
+  profile_map:
+    age_label_med: {variable: age_au_label}
+    employes_med: {variable: employes}
+    part_alger_%: {variable: implantation_alger, category: "1"}
+    part_femmes_%: {variable: genre, category: femme}
+    avancement_med: {variable: avancement_ord}
+    forme_med: {variable: forme_ord}
+    cohorte_med: {variable: cohorte}
+    benef_asf_%: {variable: benef_asf, category: "1"}
+    renouvellement_%: {variable: renouvellement, category: "1"}
+    present_fin_%: {variable: present_base_fin, category: "1"}
+    completude_med: {variable: completude_dossier}
+  # Published attribute of the aggregate anomaly profile -> variable (and category).
+  anomaly_profile_map:
+    fund_equity_financing: {variable: benef_asf}
+    status_renewal: {variable: renouvellement}
+    in_financial_base: {variable: present_base_fin}
+    documented_exemption: {variable: demande_exo}
+    located_in_algiers: {variable: implantation_alger}
+    woman_founder: {variable: genre, category: femme}
   audit_file: ../../reference/replication_package/docs/audit_qualite.csv
   audit_map:
     - {base: B1, point: "colonnes brutes", checkpoint: b1.raw_columns}

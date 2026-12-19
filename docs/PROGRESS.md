@@ -15,19 +15,39 @@ Milestone 1 (engine core)
 - Project files: `pyproject.toml`, `requirements.lock`, CI workflow, `README.md`, `LICENSE`, `SECURITY.md`, `CITATION.cff`, `docs/DEPENDENCIES.md`.
 - Decisions that differ from the specification sketch: `docs/SPEC.md` section 14.
 
+Milestone 2 (analysis)
+
+- `src/polisight/analysis`: k-selection table, stability under resampling (with a held-out figure), triangulation of three methods, robustness on principal components, borderline units, profiles on original variables, anomaly detection inside segments with two-of-three concordance, sensitivity band and artefact report, cohort composition with stock against flow, survival signal by cohort, selection contrast, topic model with language detection and comparison with the official nomenclature, projection for inspection.
+- `src/polisight/findings`, `src/polisight/validation`: findings with statistics, four filters, evaluation functions, limits, provenance; minimum cell applied to every statistic; rejected structures kept.
+- CLI: `polisight analyse`; `polisight replicate` now covers preparation and analysis (`--preparation-only` for the short table).
+- Tests: 97. The analysis oracle compares replication mode with the four unchanged `ch6_*.py` scripts on synthetic data: identical. Determinism now covers preparation and analysis.
+- Dependencies added: scikit-learn, scipy (runtime); umap-learn (optional extra); matplotlib and umap-learn in development, because the thesis scripts import them.
+- Decisions: `docs/SPEC.md` section 15.
+
+Recovery of the planted structure on synthetic data (700 units, product mode, `test_planted_structure_recovered`):
+
+- Retained k is 4 (stability 0.999), although five profiles are planted. ARI between planted profiles and segments is 0.16: the profiles overlap by construction (mean silhouette 0.13) and the segments follow the variables that separate best (region, sector). The two profiles planted on opposite sides never share a segment.
+- Accumulators of instruments: 5 of 8 flagged as atypical, against 3 % of the other units.
+- Extreme growth pairs: 2 of 2 flagged in the documented space, 0 of 2 in the full space (growth is not a variable of the full space).
+- Rising topic: found as the only steady rise across complete cohorts.
+
+To decide: whether the synthetic generator should plant profiles that separate more clearly, so that the demonstration study shows five segments. The engine is unchanged either way.
+
 ## Waiting for the author
 
-One command on the real data, which prints a pass/fail table of aggregates and the library versions (nothing at unit level):
+One command on the real data. It prints a pass/fail table of aggregates and the library versions; counts under five print as `<5` and statistics on such counts as `withheld`; nothing at unit level:
 
 ```bash
 polisight replicate --pack packs/dz_startup_label --data <directory of the four source files, outside the repository>
 ```
 
-Expected: 31 targets judged (matrix shapes, neutral cells, whitelist, corpus size, 24 audit checkpoints) and the cohort counts for information. Paste the table back.
+Expected: the preparation targets of milestone 1, then the k-selection table, stability, segment sizes and profiles, silhouettes, agreement between methods, anomalies by segment, sensitivity band, anomaly profile, second space, cohort composition and topic terms. It judges 223 targets and reports 8 for information. Paste the table back. It takes under a minute.
+
+Differences are reported, not tuned away. Likely sources if some rows fail: library versions (Q13), and the mixture figures (quirk A2).
 
 ## Next
 
-Milestone 2 (analysis): segmentation, stability, triangulation, profiles, anomalies, dynamics, text, projection, selection contrast, four filters, findings store; full `polisight replicate`. The synthetic generator already plants five profiles, accumulators of instruments, extreme growth pairs and a rising topic for the recovery tests.
+Milestone 3: disclosure gate on every export (secondary suppression across tables) and deterministic reports (HTML, Word, PDF) with the methods annex, without any LLM.
 
 ## Open questions
 
