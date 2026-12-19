@@ -1,0 +1,36 @@
+# PoliSight
+
+Read `docs/PROGRESS.md` first, then `docs/SPEC.md`. Scope is in `docs/PROJECT_BRIEF.md`, the method in `docs/METHOD.md`.
+
+## Checks
+
+```bash
+python tools/check_data_files.py
+```
+
+Add each new check here when its milestone introduces it (lint, types, tests, layering, determinism, disclosure, no egress: `docs/SPEC.md` section 10.1).
+
+## Rules that hold in every session
+
+Data
+- The restricted beneficiary-level data are never in the repository and never read here. Do not ask for them. Do not design a step that needs them.
+- Real data are processed only by the author, on their machine, from a directory outside the repository passed as a path argument.
+- A command meant for real data prints aggregate results only (counts, indices, pass or fail). Never rows, names or free text.
+- Only synthetic data and the public aggregate outputs may be committed, in the directories that `tools/check_data_files.py` allows.
+- Never commit the thesis manuscript, the article or their figure files.
+- No secrets, credentials or personal data in the repository or its history.
+
+Product
+- No data leaves the organisation's network: no hosted model, no telemetry, no CDN, no runtime download. Model weights are never bundled.
+- Minimum cell size of five on every table, chart, export and LLM input.
+- Never label a unit as fraudulent or as a failure. Segments are not administrative categories. No output is presented as a causal effect.
+- The LLM receives validated aggregate findings only, and its text is a draft until a reviewer accepts it.
+- Nothing case-specific in the engine: it belongs in a study pack.
+- Reproduce the thesis scripts first, then refactor. Do not tune parameters to match published numbers; report differences.
+
+Process
+- One branch and one pull request per milestone. The author reviews and merges. Tags and releases are the author's.
+- Evidence, not statements: give the command and its output.
+- Where a check needs real Gemma or the restricted data, give the author one command that prints an aggregate result to paste back.
+- Code, comments and documentation in English.
+- Update `docs/PROGRESS.md` at the end of every session.

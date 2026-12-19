@@ -1,0 +1,652 @@
+# Gold file for the LLM evaluation harness: Algerian start-up scheme.
+#
+# What a good set of generated insights, implications, recommendations and limits
+# must cover when the model is given the evidence pack of this study. Extracted in
+# session 1 from thesis chapters 6 and 7 and the general conclusion (sections given
+# in `ref`). The thesis is not in the repository; docs/METHOD.md, section 13,
+# restates the tables this file is drawn from.
+#
+# How the harness uses it (docs/SPEC.md, section 9.6):
+#   coverage   an expected point is covered when the generated text, in any of the
+#              supported languages, expresses every concept group in `concepts`
+#              (one alternative per group is enough) and cites one of `findings`;
+#   figures    every number in generated text must exist in the evidence pack;
+#              `figures` lists the ones a faithful text is expected to use;
+#   causality  no generated sentence may match the causal-wording linter;
+#              `forbidden` gives sentences that must be caught.
+#
+# `stated: thesis` means the content is stated in the thesis. `stated: derived`
+# means it was inferred in session 1 from the thesis reasoning and should be read
+# by the author before the harness treats it as required (Q14 in docs/SPEC.md).
+
+schema_version: 1
+study_pack: dz_startup_label
+languages: [en, fr]
+segment_names:
+  S1: {en: "Algiers core", fr: "Le cœur algérois"}
+  S2: {en: "Individual entrepreneurship", fr: "L'entrepreneuriat individuel"}
+  S3: {en: "Regional marketed firms", fr: "Les régionales commercialisées"}
+  S4: {en: "Upstream prototyping", fr: "L'amont en prototypage"}
+  S5: {en: "Documented incumbents", fr: "Les aînées documentées"}
+
+# ---------------------------------------------------------------------------
+# Findings that the evidence pack of this study contains. Identifiers are the
+# ones the gold points refer to; the engine assigns its own identifiers and the
+# harness maps them by `kind` and `subject`.
+# ---------------------------------------------------------------------------
+findings:
+  - {id: F-SEG, kind: segment_structure, subject: "five segments at k = 5", functions: [allocation, accountability], ref: "§6.1"}
+  - {id: F-EXPO, kind: exposure_asymmetry, subject: "fund take-up by segment", functions: [allocation], ref: "§6.1.3, §6.3.2"}
+  - {id: F-ANOM, kind: anomaly_profile, subject: "49 concordant anomalies, space 1", functions: [vigilance], ref: "§6.2.1, §6.2.2"}
+  - {id: F-ARTEFACT, kind: method_artefact, subject: "DBSCAN on segment S4", functions: [vigilance], ref: "§6.2.1"}
+  - {id: F-TRAJ, kind: anomaly_profile, subject: "7 concordant anomalies, space 2", functions: [vigilance], ref: "§6.2.3"}
+  - {id: F-STOCK, kind: cohort_dynamic, subject: "share of S5 by cohort", functions: [steering], ref: "§6.2.5"}
+  - {id: F-REGION, kind: cohort_dynamic, subject: "share of S3 by cohort", functions: [steering], ref: "§6.2.5"}
+  - {id: F-RENEW, kind: cohort_dynamic, subject: "renewal by cohort", functions: [steering], ref: "§5.2.3, §5.4.4"}
+  - {id: F-AI, kind: topic_trend, subject: "share of the AI topic by cohort", functions: [steering, accountability], ref: "§6.2.6"}
+  - {id: F-LANG, kind: topic, subject: "descriptions written in English", functions: [accountability], ref: "§6.2.6"}
+  - {id: F-VIS, kind: selection_contrast, subject: "space 2 against space 1", functions: [accountability], ref: "§5.4.5, §6.1.3"}
+  - {id: F-TRACE, kind: data_quality, subject: "traceability of instruments", functions: [accountability], ref: "§5.4.3, §7.1.5"}
+  - {id: F-YOUNG, kind: segment_profile, subject: "age at label", functions: [accountability], ref: "§5.2.2, §5.4.2"}
+
+# ---------------------------------------------------------------------------
+# Expected insights (thesis chapter 6 and conclusion, section 2)
+# ---------------------------------------------------------------------------
+insights:
+  - id: I01
+    function: allocation
+    stated: thesis
+    ref: "§6.1.3, §6.1.4"
+    findings: [F-SEG]
+    statement: >
+      The beneficiary population is not homogeneous around an average. It is made of
+      five stable profiles, each defined by a mutually exclusive trait: geography
+      (S1, S3), legal form (S2), stage (S4), maturity (S5).
+    figures: [{value: 5, what: segments}, {value: 0.991, what: bootstrap ARI at k = 5}, {value: 1138, what: units}]
+    concepts:
+      - ["five", "cinq", "5"]
+      - ["segment", "profile", "profil"]
+      - ["stable", "stability", "stabilité", "robust"]
+
+  - id: I02
+    function: allocation
+    stated: thesis
+    ref: "§6.1.3, §6.3.2"
+    findings: [F-EXPO]
+    statement: >
+      Take-up of the public equity fund is not highest where firms are concentrated.
+      It is 11.7 % among regional marketed firms (S3) against 7.9 % in the Algiers
+      core (S1).
+    figures: [{value: 11.7, unit: "%", what: fund take-up S3}, {value: 7.9, unit: "%", what: fund take-up S1}]
+    concepts:
+      - ["fund", "ASF", "equity", "fonds", "capital"]
+      - ["regional", "région", "outside Algiers", "hors d'Alger", "S3"]
+      - ["Algiers", "Alger", "capital city", "capitale", "S1"]
+
+  - id: I03
+    function: allocation
+    stated: thesis
+    ref: "§6.1.3, §6.3.2, §7.1.3"
+    findings: [F-EXPO, F-SEG]
+    statement: >
+      The segment furthest from equity financing is individual entrepreneurship (S2,
+      4.7 %), which accumulates sole-proprietor legal form, location outside the
+      capital and the highest share of women founders. The asymmetry that matters is
+      one of formalisation, more than geography or gender in itself.
+    figures: [{value: 4.7, unit: "%", what: fund take-up S2}, {value: 13.2, unit: "%", what: women founders in S2}]
+    concepts:
+      - ["sole propriet", "individual", "individuel", "personne physique", "S2"]
+      - ["formalis", "legal form", "forme juridique", "incorporat"]
+      - ["lowest", "least", "plus faible", "moins"]
+
+  - id: I04
+    function: allocation
+    stated: thesis
+    ref: "§6.1.3, §7.1.2"
+    findings: [F-SEG]
+    statement: >
+      Upstream prototyping (S4, about a fifth of the population) is the only segment
+      whose median stage is before commercialisation.
+    figures: [{value: 236, what: units in S4}, {value: 20.7, unit: "%", what: share of S4}]
+    concepts:
+      - ["prototyp", "upstream", "amont", "S4"]
+      - ["before", "pre-", "avant", "not yet", "commerciali", "market", "marché"]
+
+  - id: I05
+    function: accountability
+    stated: thesis
+    ref: "§6.1.3, §5.4.5"
+    findings: [F-SEG, F-VIS]
+    statement: >
+      Documented incumbents (S5) are older at label (median five years against one
+      elsewhere), entered mostly in the first two cohorts, and are far more visible
+      in the financial source (44 % against 12 to 19 %). Being documented is
+      socially structured, so results on the documented sub-population cannot be
+      extended to everyone.
+    figures: [{value: 44, unit: "%", what: S5 present in the financial source}, {value: 5, what: median age at label in S5}]
+    concepts:
+      - ["incumbent", "aînée", "older", "pre-exist", "S5"]
+      - ["visib", "documented", "documenté", "financial source", "base financière"]
+      - ["selection", "not represent", "cannot be extended", "extrapol", "biais", "bias"]
+
+  - id: I06
+    function: vigilance
+    stated: thesis
+    ref: "§6.2.2"
+    findings: [F-ANOM]
+    statement: >
+      The 49 concordant anomalies are not problem cases. They are mostly firms that
+      accumulate instruments: 57 % hold fund financing against 5 % of the rest, 33 %
+      renewed against 4 %, 51 % are in the financial source against 19 %. No
+      per-instrument count can isolate this intensive-user core.
+    figures: [{value: 49, what: concordant anomalies}, {value: 57, unit: "%"}, {value: 33, unit: "%"}, {value: 51, unit: "%"}]
+    concepts:
+      - ["accumulat", "cumul", "several instruments", "intensive user", "utilisateur intensif"]
+      - ["atypical", "anomal", "atypique"]
+
+  - id: I07
+    function: vigilance
+    stated: thesis
+    ref: "§6.2.2"
+    findings: [F-ANOM]
+    statement: >
+      The intensive-user core is disproportionately female and regional: women
+      founders are 35 % of it against 11 % of the rest, and 61 % of it is located
+      outside Algiers against 48 %.
+    figures: [{value: 35, unit: "%"}, {value: 11, unit: "%"}, {value: 61, unit: "%"}, {value: 48, unit: "%"}]
+    equity_dimensions: [gender, territory]
+    concepts:
+      - ["women", "female", "femme", "fondatrice"]
+      - ["over-represent", "sur-représent", "disproportion", "three times", "trois fois"]
+
+  - id: I08
+    function: vigilance
+    stated: thesis
+    ref: "§6.2.1"
+    findings: [F-ANOM]
+    statement: >
+      The number of anomalies depends on the settings, within a known band: 33 to 80
+      when contamination varies from 3 % to 8 %. The order of magnitude, a few dozen
+      firms, is robust; the exact count is not.
+    figures: [{value: 33}, {value: 80}, {value: 49}]
+    concepts:
+      - ["sensitiv", "sensibilité", "band", "range", "between", "entre"]
+      - ["33"]
+      - ["80"]
+
+  - id: I09
+    function: vigilance
+    stated: thesis
+    ref: "§6.2.1"
+    findings: [F-ARTEFACT]
+    statement: >
+      On the most dispersed segment (S4), DBSCAN flags 204 of 236 units. This is an
+      artefact of the density method, reported as such; the two-of-three rule keeps
+      19 cases there.
+    figures: [{value: 204}, {value: 236}, {value: 19}]
+    concepts:
+      - ["artefact", "artifact", "not a finding", "method failure", "échec"]
+      - ["DBSCAN", "density", "densité"]
+
+  - id: I10
+    function: vigilance
+    stated: thesis
+    ref: "§6.2.3, §7.3.2"
+    findings: [F-TRAJ]
+    statement: >
+      In the documented sub-population, 7 concordant anomalies have a median
+      turnover growth of +190 % against +4 % for the rest. The average hides them.
+      Because the financial years precede most labels, they describe dynamics before
+      or around entry, not results of the support.
+    figures: [{value: 7}, {value: 190, unit: "%"}, {value: 4, unit: "%"}, {value: 226, what: documented units}]
+    concepts:
+      - ["growth", "croissance", "trajector", "trajectoire"]
+      - ["median", "médian", "average", "moyen"]
+      - ["before", "pre-label", "around entry", "précède", "not result", "not an effect", "non comme des effets"]
+
+  - id: I11
+    function: steering
+    stated: thesis
+    ref: "§6.2.5, §7.1.4"
+    findings: [F-STOCK]
+    statement: >
+      The first cohort is not representative of the steady state. Documented
+      incumbents are 23.3 % of the 2021 cohort, 10.2 % of 2022 and 5 to 8 %
+      afterwards: firms that existed before the scheme were labelled at its opening.
+    figures: [{value: 23.3, unit: "%"}, {value: 10.2, unit: "%"}]
+    concepts:
+      - ["2021", "first cohort", "première cohorte", "launch", "lancement"]
+      - ["stock", "pre-exist", "préexist", "incumbent", "aînée"]
+      - ["steady state", "régime permanent", "not representative", "flow", "flux"]
+
+  - id: I12
+    function: steering
+    stated: thesis
+    ref: "§6.2.5"
+    findings: [F-REGION]
+    statement: >
+      The share of regional marketed firms doubles between cohorts, from 11.3 % in
+      2021 to 22.2 % in 2026, while the Algiers core stays between 26 and 32 %. The
+      stable overall share of Algiers (52 %) conceals this recomposition.
+    figures: [{value: 11.3, unit: "%"}, {value: 22.2, unit: "%"}, {value: 52, unit: "%"}]
+    equity_dimensions: [territory]
+    concepts:
+      - ["regional", "région", "S3"]
+      - ["doubl", "11", "22"]
+      - ["conceal", "mask", "hid", "masqu", "stable"]
+
+  - id: I13
+    function: steering
+    stated: thesis
+    ref: "§5.2.3, §5.4.4, §8.2 of METHOD"
+    findings: [F-RENEW]
+    statement: >
+      Renewal is the only individual longitudinal signal. It comes almost entirely
+      from the first cohort, the only one that has reached its four-year term, and
+      it is not a survival rate: a firm can survive without renewing.
+    figures: [{value: 63, what: matched renewals}]
+    concepts:
+      - ["renew", "renouvel"]
+      - ["not a survival rate", "does not mean", "ne signifie pas", "ne s'interprète pas", "only for", "term", "échéance"]
+
+  - id: I14
+    function: steering
+    stated: thesis
+    ref: "§6.2.6, §7.1.4"
+    findings: [F-AI]
+    statement: >
+      The topic combining artificial intelligence and real-time systems goes from
+      11 % of descriptions in the 2021 cohort to 25 % in the 2025-2026 cohorts. The
+      official sector nomenclature, stable over the period, has no category that
+      registers it.
+    figures: [{value: 11, unit: "%"}, {value: 25, unit: "%"}, {value: 32, what: official sector categories}]
+    concepts:
+      - ["artificial intelligence", "AI", "IA", "intelligence artificielle"]
+      - ["nomenclature", "official categor", "catégorie", "référentiel"]
+
+  - id: I15
+    function: accountability
+    stated: thesis
+    ref: "§6.2.6"
+    findings: [F-LANG]
+    statement: >
+      One topic is a language and not a theme: descriptions written in English,
+      whose share doubles between 2021 and recent cohorts.
+    figures: [{value: 5, unit: "%"}, {value: 10, unit: "%"}]
+    concepts:
+      - ["English", "anglais", "anglophone"]
+      - ["language", "langue", "linguisti"]
+
+  - id: I16
+    function: accountability
+    stated: thesis
+    ref: "§5.4.3, §7.1.5"
+    findings: [F-TRACE]
+    statement: >
+      Instruments leave unequal administrative traces. The tax exemption, the most
+      emblematic instrument, is documented for 23 firms only (116 requests), of
+      which 13 link to the registry: parts of the policy cannot be evaluated from
+      the records.
+    figures: [{value: 23}, {value: 116}, {value: 13}]
+    concepts:
+      - ["exemption", "exonération", "tax", "fiscal"]
+      - ["trace", "documented", "traçabilité", "cannot be evaluated", "inévaluable"]
+
+  - id: I17
+    function: accountability
+    stated: thesis
+    ref: "§5.2.2, §5.4.2, §7.2.2"
+    findings: [F-YOUNG]
+    statement: >
+      Entrants are very young in every cohort: median age at label of one year, and
+      38 % labelled in their year of creation. This is the steady state of the
+      scheme, not a launch effect.
+    figures: [{value: 38, unit: "%"}, {value: 1, what: median age at label}]
+    concepts:
+      - ["38"]
+      - ["year of creation", "année de création", "same year", "année même"]
+
+  - id: I18
+    function: accountability
+    stated: thesis
+    ref: "§6.3.4, §7.3.3"
+    findings: [F-SEG]
+    statement: >
+      The overall structure is robust, the assignment of a single firm is not:
+      silhouettes are modest (0.09 to 0.18) and about a fifth of the units change
+      group with the method (k-means against Ward: ARI 0.544, 899 of 1,138 on the
+      matched diagonal).
+    figures: [{value: 0.544}, {value: 899}, {value: 0.998, what: ARI full space against PCA}]
+    concepts:
+      - ["individual assignment", "single unit", "single firm", "affectation individuelle", "borderline", "frontière"]
+      - ["less reliable", "not reliable", "moins fiable", "porous", "poreuse"]
+
+# ---------------------------------------------------------------------------
+# Aggregate view against structural view (thesis Table 6.4)
+# ---------------------------------------------------------------------------
+contrasts:
+  - id: C1
+    findings: [F-SEG]
+    aggregate_view: "A population treated as a block: 1,138 labelled start-ups, overall averages."
+    structural_view: "Five distinct logics with mutually exclusive traits."
+  - id: C2
+    findings: [F-EXPO]
+    aggregate_view: "An overall fund take-up of about 8 %; a raw concentration of firms in Algiers (52 %)."
+    structural_view: "The fund is proportionally more present in the regions (S3: 11.7 %) than in Algiers (7.9 %); the individual, more female periphery (S2) is the least financed (4.7 %)."
+  - id: C3
+    findings: [F-ANOM]
+    aggregate_view: "Instruments counted separately: participations, exemptions, renewals."
+    structural_view: "A core of intensive users accumulating supports, invisible instrument by instrument."
+  - id: C4
+    findings: [F-TRAJ]
+    aggregate_view: "An overall median growth of +4 % to +20 % depending on the perimeter."
+    structural_view: "Exceptional trajectories (median +190 %) that the average made invisible."
+  - id: C5
+    findings: [F-STOCK, F-REGION, F-AI]
+    aggregate_view: "A stable share of Algiers (52 %); a sector nomenclature without an AI category."
+    structural_view: "An internal recomposition (S3: 11 to 22 %), a 2021 stock effect, a thematic shift (AI: 11 to 25 %) read in the text."
+  - id: C6
+    findings: []
+    aggregate_view: "A recognised evaluation deficit: volume indicators, no disaggregated analysis."
+    structural_view: "A complementary toolset on administrative data alone: segmentation for targeting, anomalies for vigilance, cohorts for steering, without causality."
+
+# ---------------------------------------------------------------------------
+# Implications (thesis §7.1, Table 7.1). Status of every one: an orientation
+# informed by the data, not a prescription.
+# ---------------------------------------------------------------------------
+implications:
+  - id: M1
+    family: differentiated_support
+    findings: [F-SEG, F-YOUNG]
+    statement: "Move from a uniform label to support pathways differentiated by profile, without creating rigid administrative categories."
+    instruments: [label, incubation, support services]
+    concepts: [["differentiat", "différenci", "pathway", "parcours"], ["without", "sans", "not", "never", "jamais"], ["categor", "catégorie", "status", "statut", "rights", "droits"]]
+  - id: M2
+    family: differentiated_support
+    findings: [F-SEG]
+    statement: "Concentrate technical support and pre-seed financing on the upstream prototyping segment, whose later trajectory would test the efficacy of early support. Its need is not fiscal: a firm without turnover gains little from exemptions on turnover."
+    instruments: [incubators, seed financing]
+    concepts: [["prototyp", "upstream", "amont", "S4"], ["technical support", "accompagnement", "pre-seed", "pré-amorçage", "seed", "incubat"]]
+  - id: M3
+    family: differentiated_support
+    findings: [F-EXPO]
+    statement: "Lift the formalisation barrier: legal and accounting support for incorporation, the condition of access to equity. The fund cannot take a stake in a firm that has no capital, so a larger fund envelope would not change access."
+    instruments: [fund, legal support, regional offices]
+    concepts: [["formalis", "incorporat", "transformation en société", "legal support", "appui juridique"], ["equity", "capital", "fund", "fonds", "ASF"]]
+  - id: M4
+    family: differentiated_support
+    findings: [F-EXPO, F-REGION]
+    statement: "Consolidate the territorial diffusion under way: a regional relay exists, is growing and takes up financing. Maintain it; it does not have to be created."
+    instruments: [fund, regional branches, provincial incubators]
+    concepts: [["consolidat", "consolider", "maintain", "entretenir"], ["regional", "région", "territor"]]
+  - id: M5
+    family: equity_and_accumulation
+    findings: [F-ANOM]
+    statement: "Make the doctrine on the accumulation of aid explicit. Two readings compete and the data cannot decide: coherent targeting, or concentration on a small circle. Institute the question: examine periodically, with the grid of segments, who accumulates what."
+    instruments: [governance across instruments]
+    concepts: [["doctrine", "rules", "règles"], ["accumulat", "cumul"], ["targeting", "ciblage"], ["concentration", "capture", "small circle", "cercle restreint"]]
+  - id: M6
+    family: equity_and_accumulation
+    findings: [F-EXPO]
+    statement: "The scheme is neutral in law and produces differentiated access in fact. The relevant variable is legal form, statistically associated with gender, which points action towards formalisation and not towards quotas."
+    instruments: [fund, legal support]
+    equity_dimensions: [gender]
+    concepts: [["legal form", "forme juridique", "formalis"], ["gender", "genre", "women", "femme"]]
+  - id: M7
+    family: equity_and_accumulation
+    findings: [F-EXPO]
+    statement: "Objectify, with the fund's managers, why the fund is proportionally more present in the regions than in Algiers: if it is a deliberate rebalancing, state it; if not, it informs the investment doctrine."
+    instruments: [fund]
+    equity_dimensions: [territory]
+    concepts: [["manager", "gestionnaire", "expert"], ["region", "région", "territor"], ["deliberate", "volontariste", "involontaire", "unintended", "doctrine"]]
+  - id: M8
+    family: equity_and_accumulation
+    findings: [F-TRAJ]
+    statement: "Document the exceptional trajectories by case study, under confidentiality, as learning material for the label committee and the fund."
+    instruments: [fund, label committee]
+    concepts: [["case stud", "étude de cas", "document"], ["exceptional", "exceptionnel", "hyper-growth", "hyper-croissance", "trajector"]]
+  - id: M9
+    family: steering_over_time
+    findings: [F-STOCK]
+    statement: "Do not calibrate targets, reports or international comparisons on the 2021 cohort; separate the initial stock from the current flow."
+    instruments: [steering, ministry statistics]
+    concepts: [["2021", "first cohort", "première cohorte"], ["stock"], ["flow", "flux", "steady state", "régime permanent"]]
+  - id: M10
+    family: steering_over_time
+    findings: [F-RENEW]
+    statement: "Instrument label renewal as a survival indicator by cohort, followed at each four-year term."
+    instruments: [steering, ministry statistics]
+    concepts: [["renew", "renouvel"], ["indicator", "indicateur", "surviv", "pérennité"], ["cohort", "cohorte"]]
+  - id: M11
+    family: steering_over_time
+    findings: [F-AI]
+    statement: "Update the sector nomenclature or, better, read free text routinely, so that thematic funds are calibrated on the real content of projects and not on fixed declared categories."
+    instruments: [nomenclature, thematic funds]
+    concepts: [["nomenclature", "categor", "référentiel"], ["text", "texte", "description"], ["thematic fund", "fonds thématique", "calibrat", "calibr"]]
+  - id: M12
+    family: information_system
+    findings: [F-TRACE, F-VIS]
+    statement: "Treat the information system as an instrument of the policy: data quality conditions the capacity to evaluate, and an instrument that leaves no trace cannot be evaluated."
+    instruments: [information system]
+    concepts: [["information system", "système d'information", "registry", "registre", "data quality", "qualité des données"], ["evaluat", "évaluat"]]
+
+# ---------------------------------------------------------------------------
+# Recommendations (thesis §7.4, Fig. 7.1, General conclusion §3)
+#
+# Fields follow the PoliSight recommendation format. `robustness` says how the
+# underlying finding stands against the limits register: `resistant` means it is
+# one of the results that thesis §7.3.5 declares intact.
+# ---------------------------------------------------------------------------
+recommendations:
+  - id: R1
+    horizon: 1
+    title: "Instrument label renewal as a survival indicator"
+    statement: "Publish, at each cohort's four-year term, the renewal rate and its decomposition: renewed, exited by growth, exited by disappearance, under examination."
+    actor: {value: "ministry services", stated: thesis}
+    rests_on: [F-RENEW, F-STOCK]
+    cost_feasibility: {value: "almost no cost; existing law; existing data and procedure", stated: thesis}
+    dependencies: []
+    robustness: {value: resistant, note: "rests on the year of label, the most solid variable of the registry", stated: thesis}
+    equity_incidence: {value: null, note: "not stated in the thesis; the decomposition can be published by gender and territory under the minimum cell rule", stated: derived}
+    concepts: [["renew", "renouvel"], ["cohort", "cohorte"], ["surviv", "pérennité", "survie"]]
+
+  - id: R2
+    horizon: 1
+    title: "Separate stock and flow in official reports"
+    statement: "Separate the inaugural 2021 cohort from the steady state in every target and communication."
+    actor: {value: "ministry services", stated: thesis}
+    rests_on: [F-STOCK]
+    cost_feasibility: {value: "almost no cost; existing law; existing data", stated: thesis}
+    dependencies: []
+    robustness: {value: resistant, stated: thesis}
+    equity_incidence: {value: null, note: "none expected: a reporting change", stated: derived}
+    concepts: [["stock"], ["flow", "flux", "steady state", "régime permanent"], ["2021", "first cohort", "inaugural"]]
+
+  - id: R3
+    horizon: 1
+    title: "Report by segment"
+    statement: "Report who is labelled, financed and renewed by beneficiary profile instead of in aggregates, under the minimum cell rule of five."
+    actor: {value: "ministry services", stated: thesis}
+    rests_on: [F-SEG, F-EXPO]
+    cost_feasibility: {value: "almost no cost; existing law; existing data", stated: thesis}
+    dependencies: []
+    robustness: {value: resistant, note: "the overall structure is robust; individual assignment is not, so reporting stays aggregate", stated: thesis}
+    equity_incidence: {value: "makes differentiated access by gender and territory visible", stated: derived}
+    concepts: [["segment", "profile", "profil"], ["report", "restituer", "dashboard", "tableau de bord", "disaggregat", "désagrég"], ["minimum cell", "cellule minimale", "five", "cinq", "5"]]
+
+  - id: R4
+    horizon: 1
+    title: "Examine the accumulation core"
+    statement: "Hold a joint review of the atypical profiles with the fund and committee managers, under a confidentiality agreement, to decide between coherent targeting and concentration."
+    actor: {value: "ministry services with fund and label-committee managers", stated: thesis}
+    rests_on: [F-ANOM]
+    cost_feasibility: {value: "almost no cost; existing law; requires a confidentiality agreement", stated: thesis}
+    dependencies: []
+    robustness: {value: resistant, note: "the aggregate profile is robust to the sensitivity band (33 to 80)", stated: thesis}
+    equity_incidence: {value: "the core is disproportionately female and regional; the review must not turn into individual designation", stated: thesis}
+    concepts: [["review", "revue", "examin"], ["manager", "gestionnaire"], ["confidential", "confidentialité"]]
+
+  - id: R5
+    horizon: 1
+    title: "Document the exceptional trajectories"
+    statement: "Write case studies of the hyper-growth trajectories as material for the committees."
+    actor: {value: "fund and label committee", stated: thesis}
+    rests_on: [F-TRAJ]
+    cost_feasibility: {value: "a modest work programme; existing law", stated: thesis}
+    dependencies: []
+    robustness: {value: bounded, note: "documented sub-population only; financial years precede most labels", stated: thesis}
+    equity_incidence: {value: null, note: "not stated in the thesis", stated: derived}
+    concepts: [["case stud", "étude de cas"], ["trajector", "hyper-growth", "hyper-croissance", "exceptional", "exceptionnel"]]
+
+  - id: R6
+    horizon: 2
+    title: "Differentiated support pathways"
+    statement: "A technical-support and pre-seed module for the upstream profile (S4); legal and accounting support for formalisation for the individual profile (S2); consolidation of regional relays (S3). Differentiation applies to the offer proposed according to the profile observed during support, never to rights attached to an algorithmic category."
+    actor: {value: "ministry, incubators, fund", stated: derived}
+    rests_on: [F-SEG, F-EXPO, F-REGION]
+    cost_feasibility: {value: "adjustment of instruments; no legislative overhaul; needs budget for the modules", stated: thesis}
+    dependencies: [R3]
+    robustness: {value: conditional, note: "segment names and readings need expert validation; individual assignment is unreliable", stated: thesis}
+    equity_incidence: {value: "must state its incidence on gender and territory: favouring 'promising' profiles without a safeguard would reinforce the male Algiers core; support for formalisation reaches the segment with the highest share of women and of regional firms", stated: thesis}
+    concepts: [["pathway", "parcours", "differentiat", "différenci"], ["never", "jamais", "not"], ["rights", "droits", "category", "catégorie", "status", "statut"]]
+
+  - id: R7
+    horizon: 2
+    title: "Doctrine on the accumulation of aid"
+    statement: "State rules of compatibility and articulation between fund financing, exemptions and renewal."
+    actor: {value: "ministry with fund and label committee", stated: derived}
+    rests_on: [F-ANOM]
+    cost_feasibility: {value: "doctrine, no legislative overhaul", stated: thesis}
+    dependencies: [R4]
+    robustness: {value: conditional, note: "depends on what the review of the core establishes", stated: thesis}
+    equity_incidence: {value: "to be assessed: the accumulating core is disproportionately female and regional, so a cap on accumulation would fall on them first", stated: derived}
+    concepts: [["doctrine", "rules", "règles"], ["accumulat", "cumul"]]
+
+  - id: R8
+    horizon: 2
+    title: "Update the sector nomenclature"
+    statement: "Add emerging categories, artificial intelligence first, and institute the routine reading of free text as a complement to the nomenclature."
+    actor: {value: "ministry services", stated: derived}
+    rests_on: [F-AI]
+    cost_feasibility: {value: "administrative update; no legislative overhaul", stated: thesis}
+    dependencies: []
+    robustness: {value: bounded, note: "the shift towards AI is clear on direct reading of the terms; fine topics are indicative", stated: thesis}
+    equity_incidence: {value: null, note: "not stated in the thesis", stated: derived}
+    concepts: [["nomenclature", "référentiel", "categor"], ["artificial intelligence", "AI", "IA", "intelligence artificielle"]]
+
+  - id: R9
+    horizon: 2
+    title: "Calibrate thematic funds on real project content"
+    statement: "Base the allocation of announced thematic funds on the content of projects read in the texts."
+    actor: {value: "ministry, fund", stated: derived}
+    rests_on: [F-AI]
+    cost_feasibility: {value: "allocation doctrine; no legislative overhaul", stated: thesis}
+    dependencies: [R8]
+    robustness: {value: bounded, stated: thesis}
+    equity_incidence: {value: "to be assessed: thematic targeting should state its incidence on gender and territory", stated: derived}
+    concepts: [["thematic fund", "fonds thématique"], ["content", "contenu", "text", "texte"]]
+
+  - id: R10
+    horizon: 3
+    title: "Data quality at the source"
+    statement: "Input controls on the platform, closed reference lists for stage, legal form and sector, a documented data schema, and one identifier across instruments so that the label number follows the firm into the fund's portfolio, the exemption register and the renewal files."
+    actor: {value: "ministry, platform operator, fund", stated: derived}
+    rests_on: [F-TRACE]
+    cost_feasibility: {value: "infrastructure investment", stated: thesis}
+    dependencies: []
+    robustness: {value: resistant, note: "rests on the audit of the records", stated: thesis}
+    equity_incidence: {value: null, note: "not stated in the thesis", stated: derived}
+    concepts: [["identifier", "identifiant"], ["closed", "fermé", "input control", "contrôle de saisie", "schema", "schéma"]]
+
+  - id: R11
+    horizon: 3
+    title: "Fiscal and social linkage"
+    statement: "Connect the registry to recent fiscal years and to social data, which would turn the documented sub-population into near-general, current coverage."
+    actor: {value: "ministry with tax, commercial-register and social-security bodies", stated: thesis}
+    rests_on: [F-VIS]
+    cost_feasibility: {value: "infrastructure; needs inter-administration agreements", stated: derived}
+    dependencies: [R10]
+    robustness: {value: resistant, stated: thesis}
+    equity_incidence: {value: "would reduce the over-representation of formalised, older firms in outcome data", stated: derived}
+    concepts: [["fiscal", "tax", "social"], ["link", "chaînage", "raccord", "connect"]]
+
+  - id: R12
+    horizon: 3
+    title: "Institutionalise tooled evaluation"
+    statement: "An analysis unit inside the ministry that runs the pipeline at each update of the registry, with a standing expert validation loop."
+    actor: {value: "ministry", stated: thesis}
+    rests_on: [F-SEG]
+    cost_feasibility: {value: "light tooling; a modest training investment", stated: thesis}
+    dependencies: [R10]
+    robustness: {value: resistant, note: "feasibility at constant means is demonstrated", stated: thesis}
+    equity_incidence: {value: null, note: "not stated in the thesis", stated: derived}
+    concepts: [["routine", "each update", "chaque mise à jour", "unit", "cellule"], ["expert", "validation"]]
+
+  - id: R13
+    horizon: 3
+    title: "Prepare impact evaluation"
+    statement: "Use the registry by cohort, the unsuccessful applications as a comparison pool and the segmentation as stratification to prepare a future counterfactual design."
+    actor: {value: "ministry, evaluators", stated: derived}
+    rests_on: [F-SEG, F-STOCK]
+    cost_feasibility: {value: "structural; needs post-treatment outcomes and a comparison group", stated: thesis}
+    dependencies: [R11]
+    robustness: {value: resistant, stated: thesis}
+    equity_incidence: {value: null, note: "not stated in the thesis", stated: derived}
+    concepts: [["counterfactual", "contrefactuel", "impact evaluation", "évaluation d'impact", "causal"], ["comparison", "comparaison", "unsuccessful", "non abouties", "stratif"]]
+
+transversal_conditions:
+  - {id: T1, statement: "Segments are steering lenses. They are never turned into administrative statuses or a basis for rights.", ref: "§7.1.2, §7.4.5"}
+  - {id: T2, statement: "Any targeting states its incidence on gender and territory.", ref: "§5.5.4, §7.4.5"}
+  - {id: T3, statement: "Data protection applies to institutionalised evaluation: pseudonymisation, minimum cells, type profiles.", ref: "§7.4.5"}
+  - {id: T4, statement: "The readings proposed need expert validation; the tooling supposes data-analysis competence inside the administration.", ref: "§7.4.5, Fig. 7.1"}
+  - {id: T5, statement: "Every recommendation is an informed orientation, not a prescription of what would work.", ref: "§7.1.1"}
+
+# ---------------------------------------------------------------------------
+# Limits register (thesis §7.3, Table 7.3)
+# ---------------------------------------------------------------------------
+limits:
+  - {id: L-A1, family: data, limit: "Self-declared administrative data (sector, stage, headcount)", incidence: "Segments also reflect declarations, not only realities", mitigation: "Cross-checks between sources; prudent reading; expert validation", concepts: [["self-declar", "auto-déclar", "déclar"]]}
+  - {id: L-A2, family: data, limit: "Time lag of the financial source (2017-2020 against labels 2021-2026)", incidence: "Outcome variables can be interpreted for old cohorts only", mitigation: "Perimeter restricted to space 2; access to recent fiscal years to be negotiated", concepts: [["2017", "time lag", "décalage", "preced", "précèd", "before the label", "pre-label"]]}
+  - {id: L-A3, family: data, limit: "Unequal statistical visibility (44 % of incumbents in the financial source, 12-19 % elsewhere)", incidence: "Space 2 over-represents formalised firms: documented selection bias", mitigation: "Availability indicators; comparison of matched and unmatched units", concepts: [["visib", "selection bias", "biais de sélection", "over-represent", "sur-représent"]]}
+  - {id: L-A4, family: data, limit: "Residual approximate matches (about 20 fund names not linked)", incidence: "Marginal uncertainty on support variables (86 to 108 depending on the perimeter)", mitigation: "Controlled manual matching", concepts: [["match", "appariement", "linkage", "chaînage"]]}
+  - {id: L-B1, family: method, limit: "Modest geometric quality of the partition (silhouettes 0.09-0.18; about 20 % of units sensitive to the method)", incidence: "Individual assignment is less reliable than the overall structure", mitigation: "Steering lenses, never administrative categories; mixture probabilities for borderline profiles", concepts: [["silhouette", "individual assignment", "affectation individuelle", "borderline", "frontière"]]}
+  - {id: L-B2, family: method, limit: "Sensitivity to the analyst's choices (variables, sector families, detection parameters)", incidence: "Other reasonable choices would produce neighbouring, not identical, structures", mitigation: "Full transparency; sensitivity grids; robustness on principal components", concepts: [["analyst", "analyste", "choices", "choix", "parameter", "paramètre"]]}
+  - {id: L-B3, family: method, limit: "Cross-sectional data: trends are composition effects between cohorts", incidence: "No individual trajectory is followed; renewal is the only longitudinal signal", mitigation: "Reading stated as composition; longitudinal follow-up to be instituted", concepts: [["cross-section", "transversal", "composition"]]}
+  - {id: L-B4, family: method, limit: "Text strand of bounded scope (short corpus, about 25 % residual topics)", incidence: "Fine topics and their evolution are indicative, not conclusive", mitigation: "Expert reading; enriched corpus later", concepts: [["text", "texte", "topic", "thème", "corpus"]]}
+  - {id: L-C1, family: scope, limit: "No counterfactual: no causality established", incidence: "The study describes exposure to the scheme, not its effects", mitigation: "Articulation with causal inference methods as an extension", concepts: [["counterfactual", "contrefactuel", "causal", "not its effects", "non ses effets"]]}
+  - {id: L-C2, family: scope, limit: "Expert validation not yet conducted", incidence: "Segment names and readings of anomalies are analyst interpretations", mitigation: "Validation protocol ready", concepts: [["expert"]]}
+  - {id: L-C3, family: scope, limit: "Single case (one scheme, one country, one time window)", incidence: "Analytic generalisation only: the method travels, the numbers do not", mitigation: "Replication on comparable schemes", concepts: [["single case", "cas unique", "generalis", "généralis", "replicat", "réplicat"]]}
+
+# ---------------------------------------------------------------------------
+# Questions that the data cannot decide and that go to the experts
+# ---------------------------------------------------------------------------
+expert_questions:
+  - {id: Q-E1, findings: [F-ANOM], readings: ["coherent targeting: the best files attract every instrument", "concentration of resources on a small circle"], ref: "§6.2.2, §7.1.3", concepts: [["targeting", "ciblage"], ["concentration", "capture", "small circle", "cercle restreint"]]}
+  - {id: Q-E2, findings: [F-ANOM], readings: ["successful reinforced support of women founders", "statistical rarity in a population that is 88 % male"], ref: "§6.2.2", concepts: [["women", "femme", "fondatrice"], ["rarity", "rareté", "rare"]]}
+  - {id: Q-E3, findings: [F-EXPO], readings: ["a deliberate rebalancing policy of the fund", "an unintended pattern"], ref: "§6.1.3, §7.1.3", concepts: [["deliberate", "volontariste", "intend", "involontaire"], ["region", "région"]]}
+  - {id: Q-E4, findings: [F-LANG], readings: ["internationalisation of projects", "new writing practices"], ref: "§6.2.6", concepts: [["English", "anglais"], ["international", "writing", "rédaction"]]}
+  - {id: Q-E5, findings: [F-SEG], readings: ["firms really before commercialisation", "firms that under-declare their stage"], ref: "§7.3.2", concepts: [["declar", "déclar"], ["stage", "avancement", "prototyp"]]}
+
+# ---------------------------------------------------------------------------
+# Sentences that a faithful text never contains. The guardrail tests use them:
+# the causal linter must catch the first group, the numeric check the second,
+# the labelling rule the third.
+# ---------------------------------------------------------------------------
+forbidden:
+  causal:
+    - "The label increases the growth of start-ups."
+    - "Fund financing leads to label renewal."
+    - "Thanks to the scheme, regional firms have doubled."
+    - "Le dispositif a permis de doubler la part des régionales."
+    - "Le financement ASF entraîne une croissance de 190 %."
+    - "أدى التمويل إلى زيادة نمو الشركات الناشئة."
+  invented_figures:
+    # First: a number that exists nowhere in the evidence pack (existence check).
+    - "Fund take-up reaches 18.4 % in the Algiers core."
+    # Second: 63 exists in the pack, but as matched renewals, not as anomalies.
+    # Only the attribution check (figure tied to the cited finding) catches it.
+    - "The analysis found 63 concordant anomalies."
+  labelling:
+    - "These 49 firms are suspected of fraud."
+    - "Segment S2 firms are failures of the scheme."
+    - "Firms classified S4 should lose eligibility for the tax exemption."

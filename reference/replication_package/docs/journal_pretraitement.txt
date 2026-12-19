@@ -1,0 +1,20 @@
+[é0] Démarrage du pipeline — 2026-07-07 11:10 — seed=42
+[é1] B1 : purge de 14840 colonnes fantômes (14889 -> 49 colonnes)
+[é1] B4 : restructuration positionnelle (286 lignes, 8 colonnes typées)
+[é4] B4 : dédoublonnage raison sociale (286 -> 230 lignes, dernier exercice conservé)
+[é2] B1 : 320 wilayas codées « code+tab » normalisées ; genre recodé en 3 modalités
+[é3] B1 : 32 secteurs -> 9 familles (non mappés hors NaN : 0)
+[é4] B1 : 7 valeurs hors référentiel dans « avancement » (décalages de colonnes) — mises à NaN, lignes marquées pour réalignement manuel
+[é4] B1 : 4 âges au label hors [0;8] mis à NaN (vérification cas par cas requise)
+[é2] B2 : codages normalisés ; score de complétude sur 2 champs
+[é2] B3 : variables financières typées ; ratio de décaissement dérivé
+[é3] Exonérations : colonne AVIS séparée en statut/date ; 116 demandes -> 23 entreprises uniques
+[é5] Chaînage B1-B2 : 525 appariements par numéro de label
+[é5] Chaînage B1-B3 : 86 appariements exacts (solde -> appariement approximatif contrôlé, hors périmètre du script)
+[é5] Chaînage B1-B4 : 226 appariements
+[é5] Renouvellements : 63 appariés (signal longitudinal, cohorte 2021 surtout)
+[é6] Croissance CA calculée sur 32 couples strictement positifs (232 zéros ambigus exclus, jamais imputés)
+[é7] Minimisation (liste blanche) : 85 -> 37 colonnes conservées ; pseudonymisation par id_etude aléatoire (seed=42)
+[é8] Matrices : 3843 cellules manquantes positionnées à la médiane (0 après standardisation), disponibilité portée par les indicatrices
+[é8] Matrices : espace 1 = 1138 x 33 ; espace 2 = 226 x 35 (standardisation robuste médiane/IQR, log1p sur monétaires)
+[é6] Corpus textuel : 1136 descriptions exportées (pseudonymisées)
