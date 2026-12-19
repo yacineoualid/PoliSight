@@ -1,0 +1,17 @@
+# Only what the image needs enters the build context. Data never does.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!requirements-runtime.lock
+!src
+!packs
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig.json
+!web/vite.config.ts
+!web/src
+src/polisight/api/static
+**/__pycache__
+**/*.egg-info

@@ -21,6 +21,7 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | fastapi | 0.168.3 | MIT | optional (`pip install .[web]`): web application |
 | uvicorn | 0.58.0 | BSD-3-Clause | optional (`web`): the server process |
 | sqlalchemy | 2.1.10 | MIT | optional (`web`): accounts, studies, jobs and audit log (SQLite or PostgreSQL) |
+| psycopg (binary) | 3.3.10 | LGPL-3.0-only | optional (`pip install .[postgres]`): PostgreSQL driver of the Compose set-up. Used unmodified through its public interface; the only dependency outside the permissive families, recorded as an exception in `tools/check_licences.py` |
 | httpx | 0.29.0 | BSD-3-Clause | development: client of the API tests; never used by the application |
 | pytest | 9.2.0 | MIT | development |
 | ruff | 0.17.8 | MIT | development |
@@ -48,8 +49,26 @@ BSD, Apache-2.0, or equivalent permissive terms); no network call at run time;
 an entry in this table; a regenerated lock file:
 
 ```bash
-uv pip compile pyproject.toml --extra dev --extra pdf --extra web --universal --python-version 3.11 --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --extra dev --extra pdf --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -o requirements.lock
 ```
 
-A CI check on licences is planned with the packaging milestone; until then this
-table is maintained by hand.
+```bash
+uv pip compile pyproject.toml --extra pdf --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-runtime.lock
+```
+
+`requirements-runtime.lock` is what the container image and the offline bundle
+install: the same versions as the full lock, without the test tools. A test
+checks that it is a subset.
+
+The licence of every locked package is checked in CI:
+
+```bash
+python tools/check_licences.py requirements.lock
+```
+
+One transitive package deserves a note: `opentelemetry-api`, required by
+FastAPI. It is the interface only. No exporter or SDK is installed, so nothing
+is collected or sent; the no-egress test covers the web application.
+
+The container images are `python:3.13-slim-bookworm`, `node:22-bookworm-slim`
+(build stage only) and `postgres:17-alpine` (PostgreSQL licence).

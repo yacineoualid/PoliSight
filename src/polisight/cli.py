@@ -45,7 +45,7 @@ def _versions() -> str:
 
 def _cmd_synth(args: argparse.Namespace) -> int:
     study = generate_synthetic(args.pack, Path(args.out), n_units=args.units, seed=args.seed)
-    print(f"synthetic study `{args.pack}` written: {len(study.files)} workbooks, "
+    print(f"synthetic study `{args.pack}` written: {len(study.files)} files, "
           f"{len(study.truth)} units, seed {args.seed}")
     return 0
 
@@ -268,8 +268,90 @@ def _web_missing() -> int:
 
 
 def _database_url(args: argparse.Namespace) -> str:
-    # A PostgreSQL address holds a password: it comes from the environment, never from an argument.
-    return os.environ.get("POLISIGHT_DATABASE_URL") or f"sqlite:///{Path(args.home) / 'polisight.db'}"
+    """Address of the database. A password never comes from an argument.
+
+    `POLISIGHT_DATABASE_URL` may hold the placeholder `{password}`; it is then replaced by
+    the content of the file named by `POLISIGHT_DATABASE_PASSWORD_FILE` (a container secret).
+    """
+    url = os.environ.get("POLISIGHT_DATABASE_URL") or f"sqlite:///{Path(args.home) / 'polisight.db'}"
+    secret = os.environ.get("POLISIGHT_DATABASE_PASSWORD_FILE")
+    if "{password}" in url:
+        if not secret:
+            raise PackError("POLISIGHT_DATABASE_URL has a {password} placeholder: set "
+                            "POLISIGHT_DATABASE_PASSWORD_FILE to the file that holds it")
+        password = Path(secret).read_text(encoding="utf-8").strip()
+        # Percent-encoded by hand: no network module is imported outside the guarded client.
+        unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+        encoded = "".join(chr(b) if chr(b) in unreserved else f"%{b:02X}" for b in password.encode("utf-8"))
+        url = url.replace("{password}", encoded)
+    return url
+
+
+DEMO_ACCOUNTS = (("admin", "administrator"), ("analyst", "analyst"), ("reviewer", "reviewer"),
+                 ("decider", "decision_maker"))
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    """Single-machine demonstration: synthetic data, four accounts, one finished run."""
+    try:
+        import uvicorn
+        from sqlalchemy import select
+
+        from polisight.api.app import Settings, create_app
+        from polisight.jobs.queue import enqueue, run_next
+        from polisight.store.db import Database, Run, Study, User, create_user
+    except ImportError:
+        return _web_missing()
+    import secrets as random_source
+
+    home = Path(args.home).expanduser().resolve()
+    packs = Path(args.packs).resolve()
+    data = home / "demo-data"
+    home.mkdir(parents=True, exist_ok=True)
+    db = Database(_database_url(argparse.Namespace(home=str(home))))
+    with db.session() as session:
+        first_time = session.scalar(select(User).limit(1)) is None
+    if first_time:
+        password = os.environ.get("POLISIGHT_PASSWORD") or random_source.token_urlsafe(12)
+        for name, role in DEMO_ACCOUNTS:
+            create_user(db, name, role, password)
+        db.audit("command line", "system", "demo_accounts_created", accounts=len(DEMO_ACCOUNTS))
+        for pack_id in sorted(generators()):
+            generate_synthetic(pack_id, data / pack_id, n_units=args.units, seed=42)
+        with db.session() as session:
+            study = Study(title="Demonstration (synthetic data)", pack_path=str(packs / args.pack),
+                          pack_id=args.pack, data_dir=str(data / args.pack), created_by="analyst")
+            session.add(study)
+            session.flush()
+            run = Run(study_id=study.id, directory="", vault="", created_by="analyst")
+            session.add(run)
+            session.flush()
+            run.directory = str(home / "runs" / f"study-{study.id}" / f"run-{run.id}")
+            run.vault = str(home / "vaults" / f"study-{study.id}" / f"run-{run.id}")
+            run_pk = run.id
+        print(f"demonstration set up in {home}: synthetic data for {len(generators())} packs, "
+              f"{len(DEMO_ACCOUNTS)} accounts")
+        print("accounts: " + ", ".join(name for name, _ in DEMO_ACCOUNTS))
+        if not os.environ.get("POLISIGHT_PASSWORD"):
+            # Shown once, never stored in clear. These accounts are for a demonstration only.
+            print(f"password of the four accounts (shown once): {password}")
+        if not args.no_run:
+            enqueue(db, "run", run_pk, "analyst")
+            run_next(db)
+            with db.session() as session:
+                finished = session.get(Run, run_pk)
+                assert finished is not None
+                print(f"first run: {finished.status}")
+    else:
+        print(f"demonstration already set up in {home}: accounts and data are kept")
+    db.engine.dispose()
+    if args.prepare_only:
+        return 0
+    settings = Settings(home=home, packs_dirs=[packs], data_roots=[data],
+                        database_url=_database_url(argparse.Namespace(home=str(home))))
+    print(f"PoliSight {__version__}  http://{args.host}:{args.port}  (synthetic data only)")
+    uvicorn.run(create_app(settings), host=args.host, port=args.port, access_log=False, log_level="warning")
+    return 0
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
@@ -321,6 +403,20 @@ def _add_web_commands(commands: Any) -> None:
     serve.add_argument("--secure-cookies", action="store_true",
                        help="mark the session cookie Secure (when served over HTTPS)")
     serve.set_defaults(run_command=_cmd_serve)
+
+    demo = commands.add_parser(
+        "demo", help="single-machine demonstration on synthetic data (needs the `web` extra)")
+    demo.add_argument("--home", default="~/.polisight-demo",
+                      help="directory of the demonstration (default: ~/.polisight-demo)")
+    demo.add_argument("--packs", default="packs", help="directory that holds the study packs")
+    demo.add_argument("--pack", default=sorted(generators())[0], choices=sorted(generators()),
+                      help="pack of the first study (default: the first shipped pack)")
+    demo.add_argument("--units", type=int, default=1000, help="synthetic units per pack")
+    demo.add_argument("--host", default="127.0.0.1")
+    demo.add_argument("--port", type=int, default=8000)
+    demo.add_argument("--no-run", action="store_true", help="do not run the first study")
+    demo.add_argument("--prepare-only", action="store_true", help="set up, then exit without serving")
+    demo.set_defaults(run_command=_cmd_demo)
 
     admin = commands.add_parser("admin", help="administration of a web instance")
     actions = admin.add_subparsers(dest="admin_command", required=True)

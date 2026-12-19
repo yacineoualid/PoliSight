@@ -26,7 +26,8 @@ const tabsFor = (me: Me, overview: Overview): Tab[] => {
   if (me.role === "analyst") tabs.push("quality");
   for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
   tabs.push("findings", "insights");
-  if (me.role !== "decision_maker") tabs.push("reports", "compare");
+  if (me.role !== "decision_maker" || overview.reviewed_reports.length > 0) tabs.push("reports");
+  if (me.role !== "decision_maker") tabs.push("compare");
   return tabs;
 };
 
@@ -517,15 +518,31 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
 function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
   const { t } = useI18n();
   return (
-    <section className="card">
+    <>
       <Note>{t("reportsNote")}</Note>
-      <ul className="plain reports">
-        {overview.reports.map((name) => (
-          <li key={name}><code>{name}</code>
-            <a className="button" href={`/api/runs/${run}/reports/${name}`} download>{t("download")}</a></li>
-        ))}
-      </ul>
-    </section>
+      <section className="card" data-testid="reviewed-reports">
+        <h2>{t("reportsAfterReview")}</h2>
+        {overview.reviewed_reports.length === 0 ? <p className="muted">{t("reportsAfterReviewNone")}</p> : (
+          <ul className="plain reports">
+            {overview.reviewed_reports.map((name) => (
+              <li key={name}><code>{name}</code>
+                <a className="button" href={`/api/runs/${run}/reviewed-reports/${name}`} download>{t("download")}</a></li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {overview.reports.length > 0 && (
+        <section className="card">
+          <h2>{t("reportsBeforeReview")}</h2>
+          <ul className="plain reports">
+            {overview.reports.map((name) => (
+              <li key={name}><code>{name}</code>
+                <a className="button" href={`/api/runs/${run}/reports/${name}`} download>{t("download")}</a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 

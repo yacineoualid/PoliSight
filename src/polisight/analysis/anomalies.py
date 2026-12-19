@@ -53,6 +53,12 @@ def detect_by_segment(x: pd.DataFrame, segments: pd.Series, spec: AnomalySpec, s
     rows = []
     for name in sorted(segments.unique()):
         idx = segments.index[segments == name]
+        if len(idx) <= max(spec.min_samples, spec.lof_neighbors):
+            # Too few units for the detectors: the segment is reported as not examined
+            # (no radius, no flag), never guessed at.
+            rows.append({"segment": name, "n": len(idx), "eps": float("nan"),
+                         **{d: 0 for d in DETECTORS}, "concordant": 0})
+            continue
         found, radius = detect(x.loc[idx].to_numpy(), spec, seed, contamination=contamination)
         flags.loc[idx, list(DETECTORS)] = found.to_numpy()
         concordant = found.sum(axis=1) >= spec.concordance

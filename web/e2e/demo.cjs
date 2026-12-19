@@ -178,7 +178,7 @@ async function openTab(page, name) {
   expect(await page.locator('[data-testid="run-2"]').count() === 0, "a run without sign-off stays hidden");
   await page.click('[data-testid="run-1"] a');
   await page.waitForSelector(".tiles");
-  for (const hidden of ["quality", "reports", "compare"]) {
+  for (const hidden of ["quality", "compare"]) {
     expect(await page.locator(`[data-testid="tab-${hidden}"]`).count() === 0, `no ${hidden} view for a decision-maker`);
   }
   await openTab(page, "findings");
@@ -192,6 +192,13 @@ async function openTab(page, name) {
   expect(await page.locator('[data-testid="draft"]').count() === 1, "the decision-maker sees accepted texts only");
   expect((await page.innerText('[data-testid="draft-banner"]')).includes("acceptés par un expert"),
     "the status of the texts is stated in French");
+  await openTab(page, "reports");
+  await page.waitForSelector('[data-testid="reviewed-reports"] a');
+  const reviewed = await page.request.get(`${BASE_URL}/api/runs/1/reviewed-reports/report_fr.html`);
+  expect(reviewed.status() === 200 && (await reviewed.text()).includes("Jeunes entreprises de services"),
+    "the decision-maker downloads the report written after the review, with the reviewer's name for a segment");
+  const first = await page.request.get(`${BASE_URL}/api/runs/1/reports/report_fr.html`);
+  expect(first.status() === 403, "the report written before the review stays closed to a decision-maker");
   await openTab(page, "dynamics");
   await page.waitForSelector(".chart svg");
   await shot(page, "fr-decider");

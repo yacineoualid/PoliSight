@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -31,12 +32,14 @@ from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import sha256_file
+from polisight.disclosure.export import DisclosureError
 from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError, check_model_tag, check_target
 from polisight.llm.generate import DraftError, load_drafts
 from polisight.llm.generate import review as review_draft
 from polisight.llm.schema import TASKS
+from polisight.reports import REVIEWED_DIR, ReportError, write_reviewed_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.store.db import (
     ROLES,
@@ -217,6 +220,13 @@ def create_app(settings: Settings) -> FastAPI:
         db.audit(user.username, user.role, "logout")
         return {"ok": True}
 
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        """For a container health check: the process answers and the database is reachable."""
+        with db.session() as session:
+            session.scalar(select(func.count()).select_from(Setting))
+        return {"status": "ok", "version": __version__}
+
     @app.get("/api/me")
     def me(user: User = Depends(current)) -> dict[str, Any]:
         return {**public(user), "version": __version__, "languages": list(LANGUAGES),
@@ -334,6 +344,25 @@ def create_app(settings: Settings) -> FastAPI:
                                           .read_text(encoding="utf-8"))
         return data
 
+    def reviewed_manifest(run: Run) -> dict[str, Any] | None:
+        path = Path(run.directory) / REVIEWED_DIR / "manifest.json"
+        if not path.is_file() or not signed_off(run):
+            return None
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return data
+
+    def refresh_reviewed_reports(run: Run) -> None:
+        """Reports after review exist exactly while the review is signed off."""
+        shutil.rmtree(Path(run.directory) / REVIEWED_DIR, ignore_errors=True)
+        if not signed_off(run):
+            return
+        with db.session() as session:
+            study = session.get(Study, run.study_id)
+        assert study is not None
+        accepted = [d for d in load_drafts(Path(run.directory))
+                    if d["review"]["state"] in {"accepted", "edited"}]
+        write_reviewed_reports(Path(run.directory), load_pack(study.pack_path), accepted_texts=accepted)
+
     def visible_findings(run: Run, user: User) -> dict[str, Any]:
         doc = reviewed_findings(Path(run.directory))
         if user.role == "decision_maker":
@@ -354,13 +383,15 @@ def create_app(settings: Settings) -> FastAPI:
         pack = load_pack(study.pack_path)
         reports = sorted(name for name in files["files"] if name.startswith("report_")) \
             if user.role != "decision_maker" else []
+        reviewed = reviewed_manifest(run)
         counts: dict[str, int] = {}
         for finding in doc["findings"]:
             counts[finding["status"]] = counts.get(finding["status"], 0) + 1
         return {**run_public(run), "study": {"id": study.id, "title": study.title, "pack": pack.title,
                                              "unit": pack.unit.get("label", {})},
                 "min_cell": files["min_cell"], "tables": sorted(files["tables"]),
-                "withheld_cells": files["withheld_cells"], "reports": reports, "finding_counts": counts,
+                "withheld_cells": files["withheld_cells"], "reports": reports,
+                "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
                 "limits": doc.get("limits", []), "signoff": doc["signoff"],
                 "registry": {k: registry[k] for k in ("run_id", "seed", "mode", "code_version",
                                                       "created_at", "libraries") if k in registry}}
@@ -397,6 +428,7 @@ def create_app(settings: Settings) -> FastAPI:
                                   comment=body.comment, name=body.name)
         except ReviewError as exc:
             raise HTTPException(400, str(exc)) from exc
+        refresh_reviewed_reports(run)      # the sign-off is gone, and its reports with it
         db.audit(user.username, user.role, "finding_reviewed", study_id=run.study_id, run_pk=run.id,
                  finding=finding_id, decision=body.decision, renamed=bool(body.name))
         return entry
@@ -408,6 +440,10 @@ def create_app(settings: Settings) -> FastAPI:
             signed = sign_off(Path(run.directory), user.username)
         except ReviewError as exc:
             raise HTTPException(400, str(exc)) from exc
+        try:
+            refresh_reviewed_reports(run)
+        except (ReportError, DisclosureError) as exc:
+            raise HTTPException(500, f"signed off, but the reports could not be written: {exc}") from exc
         db.audit(user.username, user.role, "run_signed_off", study_id=run.study_id, run_pk=run.id)
         return signed
 
@@ -447,6 +483,7 @@ def create_app(settings: Settings) -> FastAPI:
                                  user.username, content=body.content)
         except DraftError as exc:
             raise HTTPException(400, str(exc)) from exc
+        refresh_reviewed_reports(run)      # accepted texts are part of the reports after review
         db.audit(user.username, user.role, f"draft_{body.state}", study_id=run.study_id, run_pk=run.id,
                  draft=draft_id)
         return draft
@@ -465,6 +502,19 @@ def create_app(settings: Settings) -> FastAPI:
         db.audit(user.username, user.role, "export", study_id=run.study_id, run_pk=run.id, file=name,
                  sha256=digest)
         return FileResponse(path, filename=name, headers={"X-Content-SHA256": digest})
+
+    @app.get("/api/runs/{run_pk}/reviewed-reports/{name}")
+    def download_reviewed_report(run_pk: int, name: str,
+                                 user: User = Depends(require(*STUDY_ROLES))) -> FileResponse:
+        run = get_run(run_pk, user, "reviewed_report")
+        reviewed = reviewed_manifest(run)
+        if reviewed is None or name not in reviewed["files"]:
+            raise HTTPException(404, "no such report")
+        path = Path(run.directory) / REVIEWED_DIR / name
+        digest = sha256_file(path)
+        db.audit(user.username, user.role, "export", study_id=run.study_id, run_pk=run.id, file=name,
+                 sha256=digest, after_review=True)
+        return FileResponse(path, filename=f"reviewed_{name}", headers={"X-Content-SHA256": digest})
 
     @app.get("/api/compare")
     def compare(a: int, b: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:

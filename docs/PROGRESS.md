@@ -72,6 +72,26 @@ Milestone 5 (web application)
 
 Not delivered in milestone 5, with reasons in section 18: source upload and pack editing in the browser, and the `setup_suggestion` task that depends on them (M5-6); unit-level views in the browser, among them the linkage review queue and scatter plots (M5-5); reports regenerated from reviewed findings with accepted drafts inserted, so reports are not offered to decision-makers (M5-10); editing a draft in the browser (accept and reject only; `polisight llm review` edits); single sign-on (M5-4); database migrations and the interface inside the wheel (M5-2, M5-16, milestone 6). Engine-side wording (questions for the reviewer, reasons of rejection, table and column names) is shown in English in the French interface (M5-14).
 
+Milestone 6 (packaging, second study pack, open-source files)
+
+- `packs/training_jobseekers` with `src/polisight/synth/training_jobseekers.py`: a fictional second case (individuals, three CSV files, English text). It runs end to end with the same engine. On 900 synthetic units: 4 segments, stability 0.985, 28 atypical cases, 15 findings, disclosure scan PASS.
+- Two general defects found by the second pack and fixed in the engine (anomaly detection on a segment smaller than its neighbourhood; a finding about several languages on single-language text). On the first pack the oracle and determinism tests pass unchanged.
+- Reports written again after the sign-off, from reviewed findings and accepted texts (`<run>/reviewed/`); decision-makers can download them.
+- `polisight demo` (single machine, synthetic data, four accounts); schema version in the database; the interface inside the wheel.
+- `Dockerfile`, `compose.yaml` (application and PostgreSQL, password as a file secret, database on an internal network), `requirements-runtime.lock`, `tools/smoke_test.py`, `tools/build_offline_bundle.py`, `tools/check_licences.py`.
+- `docs/ADMIN_GUIDE.md`, `docs/USER_GUIDE.md`, `README.fr.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, issue and pull request templates.
+- Tests: 208 (14 new): `pytest -m generality`, `pytest -m packaging`, reports after review. CI has a third job, `packaging`: image build, Compose stack, demonstration, smoke test with a new run.
+- Dependency added: psycopg (optional extra `postgres`, LGPL-3.0, recorded exception).
+- Decisions: `docs/SPEC.md` section 19.
+
+What was checked where:
+
+- In the development sandbox: the stack was started with Compose from an image built without the system PDF libraries (the sandbox cannot reach the Debian package host), the demonstration was loaded and `tools/smoke_test.py --new-run` printed PASS on PostgreSQL; the audit log refused `UPDATE` and `DELETE` on PostgreSQL; the offline bundle without images was installed with `--no-index` and ran the demonstration.
+- In CI only: the image built from the committed `Dockerfile` as it is, PDF writing inside the image.
+- Not checked anywhere: `docker load` of a bundle with images on a second machine; an image for another architecture.
+
+Not delivered in milestone 6 (section 19): French translation of the two guides; a Compose default that blocks outbound traffic of the application container (the guide says how to do it at the host firewall); an Ollama overlay; signed images.
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -120,7 +140,9 @@ Paste back both outputs. The second prints one table (coverage by family, schema
 
 ## Next
 
-Milestone 6: Docker Compose, offline bundle, single-machine mode, administrator and user documentation, second study pack, open-source files. It should also carry what milestone 5 left: reports regenerated from reviewed findings, the interface inside the wheel and the image, database migrations.
+Milestone 7: counterfactual-readiness module. Outputs separate and labelled; estimates only when a comparison group and post-treatment outcomes exist, with assumptions stated.
+
+Before a first release, the author's to do: set the default branch to `main`, merge the stacked pull requests in order, try the Compose installation on a real server, tag.
 
 ## Open questions
 

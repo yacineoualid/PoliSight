@@ -1,5 +1,7 @@
 # PoliSight
 
+[Français](README.fr.md)
+
 PoliSight turns the administrative records of a public support programme into
 a documented picture of its beneficiaries: who they are, how they group, which
 cases are atypical, how entry cohorts change. It implements the method of a
@@ -14,15 +16,58 @@ administrative categories.
 
 ## Status
 
-Under construction. Milestone 5 of 7 (`docs/SPEC.md`, section 11): the data
-preparation engine, a first study pack, a synthetic data generator, the
-analysis (segmentation, atypical cases, cohorts, topics) with its findings
-store, the disclosure gate, the reports in English and French (HTML, Word,
-PDF), an optional local language-model layer, and the web application with
-roles, expert review, run comparison and an audit log. Packaging comes next.
+Under construction. Milestone 6 of 7 (`docs/SPEC.md`, section 11): the data
+preparation engine, two study packs, synthetic data generators, the analysis
+(segmentation, atypical cases, cohorts, topics) with its findings store, the
+disclosure gate, the reports in English and French (HTML, Word, PDF), an
+optional local language-model layer, the web application with roles, expert
+review, run comparison and an audit log, and the packaging: a container image,
+a Compose file, an offline bundle. No version is released yet.
 `docs/PROGRESS.md` says where the work stands.
 
-## Try it on synthetic data
+## See it in two minutes
+
+With Python 3.11 to 3.13 and Node 20 or later, on synthetic data only:
+
+```bash
+pip install -e ".[web]"
+```
+
+```bash
+cd web && npm ci && npm run build && cd ..
+```
+
+```bash
+polisight demo
+```
+
+The command writes synthetic data, creates four accounts (`admin`, `analyst`,
+`reviewer`, `decider`), prints their password once, runs a first study and
+serves the application on `http://127.0.0.1:8000`. Sign in as `reviewer` to
+decide on the findings and sign off, then as `decider` to see what a
+decision-maker receives. Everything lives under `~/.polisight-demo`; delete
+that directory to start again.
+
+## Install on a server
+
+```bash
+mkdir -p secrets && (umask 077 && python3 -c "import secrets; print(secrets.token_urlsafe(32))" > secrets/db_password.txt)
+```
+
+```bash
+POLISIGHT_DATA_DIR=/srv/polisight-data docker compose up -d --build
+```
+
+```bash
+docker compose exec app polisight admin create-user --home /var/lib/polisight --username admin --role administrator
+```
+
+The stack is the application and its PostgreSQL database, published on this
+machine only. `docs/ADMIN_GUIDE.md` covers TLS, the installation on a server
+without internet access (`tools/build_offline_bundle.py`), backups, upgrades
+and the audit log. `docs/USER_GUIDE.md` follows a study role by role.
+
+## The command line, step by step
 
 ```bash
 pip install -e ".[dev]"
@@ -122,6 +167,18 @@ Real data stay outside this repository, always. Pass their directory with
 Everything specific to a policy is in a study pack (`packs/`): sources, column
 headers, cleaning rules, mapping tables, linkage, variables. The engine holds
 none of it. A pack is declarative and carries no code.
+
+Two packs are shipped. `dz_startup_label` is the case of the thesis: firms,
+four Excel registers, text in French and Arabic. `training_jobseekers` is a
+fictional second case: individuals, three CSV files, text in English. It
+exists to show, and to test, that a new case needs a new pack and no change to
+the engine.
+
+## Contributing
+
+See `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`. Never attach real data to an
+issue. Security reports are private (`SECURITY.md`). To cite the software:
+`CITATION.cff`.
 
 ## Licence
 

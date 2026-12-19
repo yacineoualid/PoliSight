@@ -1,0 +1,16 @@
+# District of residence to territory: aggregation of a quasi-identifier.
+# A district that is not listed goes to the default of the pack (`Other`) and is counted.
+version: '1.0'
+map:
+  CENTRAL: Capital
+  RIVERSIDE: Capital
+  OLD TOWN: Capital
+  NORTHGATE: North
+  HIGHFIELD: North
+  MILLBROOK: North
+  SOUTHMOOR: South
+  LOWVALE: South
+  EASTMARSH: South
+  HARBOUR: Coast
+  SEACLIFF: Coast
+  BAYVIEW: Coast

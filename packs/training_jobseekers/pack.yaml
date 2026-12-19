@@ -1,0 +1,223 @@
+# Study pack: vocational training programme for jobseekers.
+# A second, fictional case with individuals as units. It exists to show that the engine
+# holds nothing specific to the first case: it runs end to end with no engine change
+# (`pytest -m generality`). There are no real data behind it; `polisight synth` writes them.
+
+schema_version: 1
+id: training_jobseekers
+version: 1.0.0
+title:
+  en: Vocational training for jobseekers (fictional)
+  fr: Formation professionnelle des demandeurs d'emploi (fictif)
+unit:
+  id: trainee
+  label: {en: trainee, fr: stagiaire}
+seed: 42
+
+policy_context:
+  jurisdiction: none (fictional)
+  objectives:
+    - Bring registered jobseekers to a recognised qualification and to employment
+  instruments:
+    - {id: course, description: Funded training course leading to a certificate}
+    - {id: allowance, variable: allowance, description: Monthly allowance paid during the course}
+  actors:
+    - Public employment service
+    - Accredited training centres
+
+population: enrolment
+
+sources:
+  enrolment:
+    description: Enrolment register of the employment service
+    file: {patterns: ["enrolment_register*.csv"]}
+    columns:
+      intake_year: {source: "Intake year", role: cohort}
+      trainee_id: {source: "Trainee number", role: linkage_key, identifier: direct}
+      full_name: {source: "Full name", role: linkage_key, identifier: direct}
+      goal: {source: "Training goal (free text)", role: free_text}
+      gender_raw: {source: "Gender", role: equity_dimension}
+      district_raw: {source: "District of residence", role: quasi_identifier, identifier: quasi}
+      birth_date_raw: {source: "Date of birth", role: quasi_identifier, identifier: quasi}
+      education_raw: {source: "Highest education level"}
+      months_unemployed_raw: {source: "Months registered as unemployed"}
+      field_raw: {source: "Training field"}
+      hours_raw: {source: "Course length (hours)"}
+      allowance_raw: {source: "Allowance granted"}
+    transforms:
+      - op: recode_rules
+        column: gender_raw
+        to: gender
+        rules:
+          - {value: woman, startswith: f}
+          - {value: woman, startswith: w}
+          - {value: man, startswith: m}
+      - {op: normalise_label, column: district_raw, to: district}
+      - {op: map_values, column: district, to: territory, table: mappings/territories.yaml, default: Other}
+      - {op: strip, column: field_raw, to: field}
+      - {op: closed_list, column: education_raw, to: education_ord, list: reference_lists/education.yaml, flag: flag_shift}
+      - {op: to_number, column: months_unemployed_raw, to: months_unemployed, checkpoint: true}
+      - {op: to_number, column: hours_raw, to: hours}
+      - {op: to_number, column: intake_year}
+      - {op: to_date, column: birth_date_raw, to: birth_date}
+      - {op: year_difference, year: intake_year, date: birth_date, to: age_at_entry}
+      # Eligibility rule of the programme: adults of working age.
+      - {op: bounds, column: age_at_entry, min: 16, max: 64}
+      - {op: normalise_label, column: allowance_raw, to: allowance_label}
+      - {op: equals, column: allowance_label, value: "YES", to: allowance}
+      - {op: flag_duplicates, key: trainee_id, flag: flag_duplicate_number}
+      - {op: normalise_name, column: full_name, to: name_key, profile: person_name}
+      - {op: canonical_key, column: trainee_id, to: trainee_key}
+
+  attendance:
+    description: Attendance and certification records of the training centres
+    file: {patterns: ["attendance_certification*.csv"]}
+    columns:
+      trainee_id: {source: "Trainee number", role: linkage_key, identifier: direct}
+      attendance_rate: {source: "Attendance rate (%)"}
+      certified: {source: "Certificate obtained (1/0)"}
+    transforms:
+      - {op: to_number, column: attendance_rate}
+      - {op: to_number, column: certified}
+      - {op: canonical_key, column: trainee_id, to: trainee_key}
+      - {op: deduplicate, key: trainee_key, order_by: attendance_rate}
+
+  followup:
+    description: Placement follow-up survey; it covers part of the trainees only
+    file: {patterns: ["placement_followup*.csv"]}
+    columns:
+      full_name: {source: "Name of the respondent", role: linkage_key, identifier: direct}
+      employed_6m: {source: "In employment six months after the course (1/0)"}
+      months_to_job: {source: "Months before the first job"}
+    transforms:
+      - {op: to_number, column: employed_6m}
+      - {op: to_number, column: months_to_job}
+      - {op: normalise_name, column: full_name, to: name_key, profile: person_name}
+      - {op: deduplicate, key: name_key, order_by: months_to_job}
+
+name_profiles:
+  person_name:
+    remove_tokens: [MR, MRS, MS, MISS, DR]
+
+linkage:
+  - id: enrolment_attendance
+    right: attendance
+    method: exact_key
+    left_key: trainee_key
+    right_key: trainee_key
+    take: [attendance_rate, certified]
+    matched_when: attendance_rate
+  - id: enrolment_followup
+    right: followup
+    method: normalised_name
+    left_key: name_key
+    right_key: name_key
+    take: [employed_6m, months_to_job]
+    indicator: {name: in_followup, requires: employed_6m}
+    matched_when: employed_6m
+    residual_review: true
+
+features:
+  - {op: copy, column: intake_year, to: cohort}
+  - {op: equals, column: cohort, value: 2025, to: flag_partial_year}
+  - {op: equals, column: territory, value: Capital, to: lives_in_capital}
+
+blocks:
+  A: [field, territory, lives_in_capital, gender, age_at_entry, education_ord, months_unemployed, cohort]
+  B: [allowance, hours]
+  C: [certified, attendance_rate, employed_6m, months_to_job]
+  D: [in_followup]
+
+cohort: {variable: cohort, partial: [2025], term_years: 1}
+equity_dimensions: [gender, territory]
+
+study_table:
+  keep:
+    - cohort
+    - intake_year
+    - flag_partial_year
+    - field
+    - territory
+    - district
+    - lives_in_capital
+    - gender
+    - education_ord
+    - months_unemployed
+    - birth_date
+    - age_at_entry
+    - flag_shift
+    - flag_duplicate_number
+    - allowance
+    - hours
+    - attendance_rate
+    - certified
+    - in_followup
+    - employed_6m
+    - months_to_job
+    - goal
+
+privacy:
+  profile: generic_minimum_cell
+  min_cell: 5
+  pseudonym: {prefix: TR, width: 5}
+  correspondence: [full_name, trainee_id]
+
+representation:
+  encoder: robust_onehot
+  log1p_then_robust: [months_unemployed]
+  robust: [age_at_entry, education_ord, cohort, hours, attendance_rate]
+  binary: [allowance, certified, in_followup, lives_in_capital, employed_6m]
+  one_hot: [field, territory, gender]
+
+spaces:
+  full:
+    description: Every enrolled trainee; profile at entry, instruments and course outcome
+    exclude: [employed_6m]
+  followed:
+    description: Trainees reached by the placement follow-up; adds the employment variables
+    filter: {column: in_followup, equals: 1}
+    add_robust: [months_to_job]
+
+corpus:
+  text: goal
+  keep: [cohort, field]
+  strip: [url, email, phone]
+
+dictionary:
+  - {variable: field, block: A, source: enrolment, transformation: "categorical, training field, one-hot"}
+  - {variable: territory, block: A, source: enrolment, transformation: "categorical, districts aggregated to territories, one-hot"}
+  - {variable: lives_in_capital, block: A, source: enrolment, transformation: indicator}
+  - {variable: gender, block: A, source: enrolment, transformation: "categorical, one-hot"}
+  - {variable: age_at_entry, block: A, source: enrolment, transformation: "derived: intake year minus year of birth", note: "values outside [16; 64] set to missing"}
+  - {variable: education_ord, block: A, source: enrolment, transformation: "ordinal 1-4, closed list"}
+  - {variable: months_unemployed, block: A, source: enrolment, transformation: "numeric, log1p then robust scaling"}
+  - {variable: cohort, block: A, source: enrolment, transformation: "ordinal 2021-2025", note: "2025 is a partial year (flag)"}
+  - {variable: allowance, block: B, source: enrolment, transformation: indicator}
+  - {variable: hours, block: B, source: enrolment, transformation: "numeric, robust scaling"}
+  - {variable: certified, block: C, source: attendance, transformation: indicator}
+  - {variable: attendance_rate, block: C, source: attendance, transformation: "numeric, robust scaling"}
+  - {variable: employed_6m, block: C, source: followup, transformation: "indicator, followed trainees only"}
+  - {variable: months_to_job, block: C, source: followup, transformation: "numeric, robust scaling, followed trainees only"}
+  - {variable: in_followup, block: D, source: enrolment x followup, transformation: linkage indicator}
+
+analysis:
+  instruments: [allowance]
+  survival_signal: certified
+  segmentation:
+    space: full
+    candidates: [3, 4, 5]
+  anomalies:
+    profile: [age_at_entry, months_unemployed, hours, allowance, certified, in_followup, lives_in_capital]
+  topics:
+    language: en
+    stopwords: stopwords/en.txt
+    n_topics: 5
+    official_nomenclature: field
+
+llm:
+  policy_terms:
+    en: [programme, training, course, allowance, certificate]
+    fr: [programme, formation, stage, allocation, certificat]
+  unit_nouns:
+    en: [trainee, trainees, jobseeker, jobseekers, person, people, participant, participants]
+    fr: [stagiaire, stagiaires, demandeur, demandeurs, personne, personnes, participant, participants]

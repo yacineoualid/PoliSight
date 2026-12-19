@@ -97,3 +97,10 @@ Thumbs.db
 /vault/
 *.enc
 vault.key
+
+# --- Deployment -----------------------------------------------------------
+# Secrets of a Compose installation and the offline bundle are never committed.
+secrets/
+data-empty/
+dist-offline/
+.env

@@ -356,8 +356,9 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
         pack.representation.log1p_then_robust + pack.representation.robust
         + pack.representation.binary)
     anomaly_profile = an.aggregate_profile(table, flags["concordant"], profile_variables)
+    unexamined = [str(name) for name in by_segment.loc[by_segment["eps"].isna(), "segment"]]
     log("anomalies", "detect", "three detectors run inside each segment; two-of-three rule",
-        segments=len(by_segment), rates_tested=len(band))
+        segments=len(by_segment), rates_tested=len(band), segments_too_small=len(unexamined))
     for artefact in an.artefacts(by_segment, spec.anomalies):
         stats = factory.stats()
         flagged = stats.add("flagged_share", 100 * float(artefact["share"]), unit="%",  # type: ignore[arg-type]
@@ -587,22 +588,25 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                                          "over complete cohorts"]),
                 subject={"structure": "topics", "topic": int(row.topic)},
                 limits=["L-topic-model", "L-partial-cohort"], quotes=quoted)
-        stats = factory.stats()
         documents_n = model.counts["documents"]
-        modelled = stats.add("modelled_documents", 100 * model.counts["modelled"] / documents_n,
-                             unit="%", numerator_n=model.counts["modelled"],
-                             denominator_n=documents_n, digits=1)
-        for language, count in model.languages.items():
-            stats.add("documents", 100 * count / documents_n, unit="%", group=language,
-                      numerator_n=count, denominator_n=documents_n, digits=1)
-        factory.add(
-            "language_mix", ["accountability"],
-            f"The {documents_n} descriptions are written in several languages; the topic model "
-            f"covers {model.counts['modelled']} of them.",
-            f"Les {documents_n} descriptions sont rédigées en plusieurs langues ; le modèle de "
-            f"thèmes en couvre {model.counts['modelled']}.",
-            stats, descriptive_filters(n=documents_n, min_cell=min_cell),
-            subject={"structure": "topics"}, limits=["L-topic-model"], quotes=[modelled])
+        # Reported only when it is true: more than one language, or documents left out.
+        if sum(count > 0 for count in model.languages.values()) > 1 \
+                or model.counts["modelled"] < documents_n:
+            stats = factory.stats()
+            modelled = stats.add("modelled_documents", 100 * model.counts["modelled"] / documents_n,
+                                 unit="%", numerator_n=model.counts["modelled"],
+                                 denominator_n=documents_n, digits=1)
+            for language, count in model.languages.items():
+                stats.add("documents", 100 * count / documents_n, unit="%", group=language,
+                          numerator_n=count, denominator_n=documents_n, digits=1)
+            factory.add(
+                "language_mix", ["accountability"],
+                f"The {documents_n} descriptions are written in several languages; the topic model "
+                f"covers {model.counts['modelled']} of them.",
+                f"Les {documents_n} descriptions sont rédigées en plusieurs langues ; le modèle de "
+                f"thèmes en couvre {model.counts['modelled']}.",
+                stats, descriptive_filters(n=documents_n, min_cell=min_cell),
+                subject={"structure": "topics"}, limits=["L-topic-model"], quotes=[modelled])
 
     # ------------------------------------------------------------- limits register
     limits = [
@@ -635,6 +639,13 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                                    "elle, la partition concorde avec celle retenue à un ARI de "
                                    f"{diagnostic['ari_with_retained_partition']:.3f}.",
                        "raised_by": "segmentation"})
+    if unexamined:
+        limits.append({"id": "L-anomaly-small-segment", "family": "method",
+                       "limit": f"Atypical cases were not searched in {len(unexamined)} segment(s) "
+                                "with too few units for the detectors.",
+                       "limit_fr": f"Les cas atypiques n'ont pas été recherchés dans {len(unexamined)} "
+                                   "segment(s) trop petit(s) pour les détecteurs.",
+                       "raised_by": "anomalies"})
     if contrasts:
         limits.append({"id": "L-selection", "family": "data",
                        "limit": "Enriched sub-populations are not random samples of the population.",

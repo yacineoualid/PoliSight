@@ -214,11 +214,12 @@ def _analysis_rows(pack: Pack, targets: dict[str, Any], prepared: PrepareResult,
     # Cohort composition.
     published_cohorts = pd.read_csv(package / "cohort_composition_by_segment_pct.csv")
     composition = result.composition.set_index(["cohort", "segment"])
+    cohort_column = published_cohorts.columns[0]      # named by the published file, not here
     for row in published_cohorts.to_dict("records"):
         for name, label in label_of.items():
-            cell_key = (row["cohorte"], our_name[match[label]])
+            cell_key = (row[cohort_column], our_name[match[label]])
             cell = composition.loc[cell_key] if cell_key in composition.index else None
-            rows.append(_row(f"cohort {int(row['cohorte'])}: share of {name} %", float(row[name]),
+            rows.append(_row(f"cohort {int(row[cohort_column])}: share of {name} %", float(row[name]),
                              round(float(cell["share_pct"]), 1) if cell is not None else None,
                              count=False,
                              withheld=cell is not None and 0 < int(cell["n"]) < min_cell))
