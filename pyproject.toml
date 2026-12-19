@@ -34,6 +34,9 @@ polisight = "polisight.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+polisight = ["llm/prompts/*.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
@@ -43,6 +46,8 @@ markers = [
     "oracle: compares PoliSight in replication mode with the thesis scripts on synthetic data",
     "disclosure: scans every export for cells below the minimum cell size",
     "determinism: runs the pipeline twice in separate processes and compares every artefact",
+    "guardrails: egress guard, evidence packs and every check applied to generated text",
+    "no_egress: the whole pipeline, language layer included, with outbound connections blocked",
 ]
 
 [tool.ruff]

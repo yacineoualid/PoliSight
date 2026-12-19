@@ -1,0 +1,224 @@
+"""Stub model server for tests and for trying the language layer without a model.
+
+It implements `/v1/chat/completions`, `/v1/models` and `/v1/embeddings` (and, on request,
+the Ollama routes used to check that a model is local). It serves recorded answers keyed
+by the hash of the request; otherwise it writes a compliant answer from the evidence of
+the prompt, or a deliberately faulty one. It holds no model and listens on loopback only.
+
+Model names select the behaviour: `stub` answers correctly; `stub:invalid-json`,
+`stub:invented-figure`, `stub:causal`, `stub:uncited` and `stub:labelling` answer with the
+named fault; the suffix `-once` limits the fault to the first answer, so that the repair
+attempt succeeds.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+from polisight.llm.generate import REPAIR_MARKER
+from polisight.llm.schema import STATUS_NOTE
+
+FAULTS = ("invalid-json", "invented-figure", "causal", "uncited", "labelling")
+_FAULT_TEXT = {
+    "invented-figure": " This concerns 18.4 % of the population.",
+    "causal": " The policy increases this share.",
+    "labelling": " These units are suspected of fraud.",
+}
+
+
+def request_hash(payload: dict[str, Any]) -> str:
+    kept = {"model": payload.get("model"), "messages": payload.get("messages")}
+    return hashlib.sha256(json.dumps(kept, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def _evidence(messages: list[dict[str, str]]) -> tuple[str, str]:
+    for message in messages:
+        found = re.search(r"TASK: (\w+).*?<evidence>\n(.*?)\n</evidence>", message.get("content", ""),
+                          flags=re.DOTALL)
+        if found:
+            return found.group(1), found.group(2)
+    return "", ""
+
+
+def synthesise(messages: list[dict[str, str]]) -> dict[str, Any]:
+    """A compliant answer written from the evidence block alone: statements, cited."""
+    task, block = _evidence(messages)
+    findings = [
+        {"id": m.group(1), "kind": m.group(2), "statement": m.group(3),
+         "segment": (re.search(r'"segment": "(S\d+)"', m.group(4) or "") or [None, None])[1]}
+        for m in re.finditer(r"^FINDING (\S+) \[(\w+); \w+; [^\]]*\]\nstatement: (.*)(?:\nsubject: (.*))?",
+                             block, flags=re.MULTILINE)]
+    limits = [(m.group(1), m.group(2)) for m in
+              re.finditer(r"^LIMIT (\S+) \[[^\]]*\]: (.*?)(?: \| .*)?$", block, flags=re.MULTILINE)]
+    usable = [f for f in findings if f["kind"] != "method_artefact" and f["statement"]]
+
+    def claim(f: dict[str, Any]) -> dict[str, Any]:
+        return {"text": f["statement"], "cites": [f["id"]], "figures": []}
+
+    items: list[dict[str, Any]] = []
+    if task in {"narration", "qa"}:
+        items = [{"title": "", "claims": [claim(f)]} for f in findings if f["statement"]]
+    elif task == "implications":
+        items = [{"title": "", "claims": [claim(f)]} for f in usable]
+    elif task == "segment_naming":
+        named = re.search(r"^SEGMENTS: (.*)$", "\n".join(m.get("content", "") for m in messages),
+                          flags=re.MULTILINE)
+        for segment in [s.strip() for s in (named.group(1) if named else "").split(",") if s.strip()]:
+            source = next((f for f in findings if f["segment"] == segment), None)
+            if source:
+                items.append({"segment": segment, "name": "Profile under review", "claims": [claim(source)]})
+    elif task == "contrast":
+        items = [{"aggregate_view": {"text": "Overall figures describe the population as one block.",
+                                     "cites": [f["id"]], "figures": []},
+                  "structural_view": claim(f)} for f in usable]
+    elif task == "recommendations":
+        items = [{"title": "Examine this result with the managers of the policy",
+                  "claims": [claim(f)],
+                  "recommendation": {
+                      "horizon": 1, "actor": "administration in charge of the policy",
+                      "rests_on": [f["id"]],
+                      "cost_and_legal_feasibility": "no additional cost; existing law and data",
+                      "dependencies": [], "robustness_of_finding": "conditional",
+                      "equity_incidence": "unknown: to be assessed before any targeting",
+                      "status_note": STATUS_NOTE["en"]}} for f in usable[:3]]
+    elif task == "limits":
+        items = [{"limit_id": lid, "claims": [{"text": text, "cites": [lid], "figures": []}]}
+                 for lid, text in limits]
+    elif task == "expert_questions":
+        items = [{"question": {"text": "Which reading of this result do the managers of the policy "
+                                       "retain?", "cites": [f["id"]], "figures": []},
+                  "readings": ["an intended orientation", "an unintended pattern"]} for f in usable[:3]]
+    return {"items": items}
+
+
+def _first_claim(item: dict[str, Any]) -> dict[str, Any] | None:
+    for key in ("claims", "structural_view", "question"):
+        value = item.get(key)
+        if isinstance(value, list) and value:
+            first: dict[str, Any] = value[0]
+            return first
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+def answer(payload: dict[str, Any], recorded: dict[str, str] | None = None) -> str:
+    """Content of the assistant message for a chat request."""
+    if recorded and request_hash(payload) in recorded:
+        return recorded[request_hash(payload)]
+    messages = payload.get("messages", [])
+    mode = str(payload.get("model", "stub")).partition(":")[2]
+    once = mode.endswith("-once")
+    fault = mode.removesuffix("-once")
+    repairing = any(REPAIR_MARKER in m.get("content", "") for m in messages if m.get("role") == "user")
+    if not _evidence(messages)[0]:
+        return json.dumps({"ok": True, "n": 5})          # round trip of `llm doctor`
+    data = synthesise(messages)
+    if fault not in FAULTS or (once and repairing):
+        return json.dumps(data, ensure_ascii=False)
+    if fault == "invalid-json":
+        return "Here is my answer: {items: ["
+    target = _first_claim(data["items"][0]) if data["items"] else None
+    if target is not None:
+        if fault == "uncited":
+            target["cites"] = []
+        else:
+            target["text"] += _FAULT_TEXT[fault]
+    return json.dumps(data, ensure_ascii=False)
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: StubServer
+
+    def log_message(self, format: str, *args: Any) -> None:
+        return
+
+    def _send(self, status: int, body: dict[str, Any]) -> None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        stub = self.server
+        if self.path == "/v1/models":
+            self._send(200, {"object": "list", "data": [{"id": m["name"], "object": "model"}
+                                                        for m in stub.local_models]})
+        elif stub.ollama and self.path == "/api/tags":
+            self._send(200, {"models": stub.local_models})
+        elif stub.ollama and self.path == "/api/version":
+            self._send(200, {"version": "0.0.0-stub"})
+        elif self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "http://example.com/")
+            self.end_headers()
+        else:
+            self._send(404, {"error": "not found"})
+
+    def do_POST(self) -> None:
+        stub = self.server
+        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            payload = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._send(400, {"error": "invalid JSON"})
+            return
+        if self.path == "/v1/chat/completions":
+            stub.requests.append(payload)
+            content = answer(payload, stub.recorded)
+            self._send(200, {"id": "stub", "object": "chat.completion", "model": payload.get("model"),
+                             "choices": [{"index": 0, "finish_reason": "stop",
+                                          "message": {"role": "assistant", "content": content}}],
+                             "usage": {"prompt_tokens": 0, "completion_tokens": 0}})
+        elif self.path == "/v1/embeddings":
+            texts = payload.get("input", [])
+            texts = [texts] if isinstance(texts, str) else texts
+            vectors = [[b / 255 for b in hashlib.sha256(str(t).encode()).digest()[:16]] for t in texts]
+            self._send(200, {"object": "list", "model": payload.get("model"),
+                             "data": [{"object": "embedding", "index": i, "embedding": v}
+                                      for i, v in enumerate(vectors)]})
+        elif stub.ollama and self.path == "/api/show":
+            self._send(200, {"model_info": {"stub.context_length": stub.context_length}})
+        else:
+            self._send(404, {"error": "not found"})
+
+
+class StubServer(ThreadingHTTPServer):
+    """`with StubServer() as stub:` then use `stub.base_url`."""
+
+    daemon_threads = True
+
+    def __init__(self, port: int = 0, *, ollama: bool = False, recorded: dict[str, str] | None = None,
+                 models: list[str] | None = None, context_length: int = 8192) -> None:
+        super().__init__(("127.0.0.1", port), _Handler)
+        self.ollama = ollama
+        self.recorded = recorded or {}
+        self.context_length = context_length
+        self.requests: list[dict[str, Any]] = []
+        names = models or ["stub", *[f"stub:{f}" for f in FAULTS], *[f"stub:{f}-once" for f in FAULTS]]
+        self.local_models: list[dict[str, Any]] = [
+            {"name": n, "model": n, "size": 1, "digest": hashlib.sha256(n.encode()).hexdigest()}
+            for n in names]
+        self._thread: threading.Thread | None = None
+
+    @property
+    def base_url(self) -> str:
+        return f"http://127.0.0.1:{self.server_address[1]}/v1"
+
+    def __enter__(self) -> StubServer:
+        self._thread = threading.Thread(target=self.serve_forever, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.shutdown()
+        self.server_close()
+        if self._thread is not None:
+            self._thread.join(timeout=5)

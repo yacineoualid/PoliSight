@@ -29,3 +29,6 @@ jobs:
       - run: ruff check .
       - run: mypy
       - run: pytest
+      - name: No egress, inside a network namespace with a loopback interface only
+        run: |
+          sudo unshare -n -- sh -c "ip link set lo up && exec sudo -u $(id -un) env PATH=\"$PATH\" python -m pytest -m no_egress -p no:cacheprovider"

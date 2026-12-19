@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 from polisight import __version__
 from polisight.analysis.pipeline import AnalysisError, analyse
@@ -16,6 +17,14 @@ from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
 from polisight.disclosure.export import DisclosureError
 from polisight.disclosure.scan import scan_exports
+from polisight.llm.client import Client, LLMConfig, LLMError
+from polisight.llm.doctor import diagnose
+from polisight.llm.egress import EgressError
+from polisight.llm.eval import EvalError, evaluate, load_yaml
+from polisight.llm.eval import format_table as format_eval_table
+from polisight.llm.evidence import EvidenceError
+from polisight.llm.generate import DraftError, draft_tasks, load_drafts, review
+from polisight.llm.schema import TASKS
 from polisight.prep.ingest import SourceError
 from polisight.prep.linkage import LinkageError
 from polisight.prep.pipeline import PipelineError, prepare
@@ -113,6 +122,143 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0 if not problems else 1
 
 
+def _llm_config(args: argparse.Namespace) -> LLMConfig:
+    return LLMConfig(base_url=args.base_url, model=args.model, seed=args.seed,
+                     temperature=args.temperature, context_tokens=args.context_tokens,
+                     timeout=args.timeout, deny_tags=tuple(args.deny_tag))
+
+
+def _cmd_llm_doctor(args: argparse.Namespace) -> int:
+    lines, ok = diagnose(_llm_config(args))
+    print("\n".join(lines))
+    print(f"model server usable by PoliSight: {'YES' if ok else 'NO'}")
+    return 0 if ok else 1
+
+
+def _cmd_llm_draft(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    generations = draft_tasks(Path(args.run), pack, Client(_llm_config(args)), args.task,
+                              args.lang, include_candidates=args.include_candidates,
+                              question=args.question)
+    if not generations:
+        print("no evidence pack: no finding is validated. Text can be drafted for review before "
+              "expert validation with --include-candidates.")
+        return 0
+    # Counts only: generated text is read in the review step, never printed here.
+    print(f"{'task':<18} {'evidence':<18} {'outcome':<9} {'kept':>4} {'rejected':>8}")
+    for g in generations:
+        model = sum(d["source"] == "model" for d in g.drafts)
+        print(f"{g.task:<18} {g.part:<18} {g.outcome:<9} {len(g.drafts):>4} {g.proposed - model:>8}")
+    states = [d["review"]["state"] for d in load_drafts(Path(args.run))]
+    print(f"drafts in the run: {len(states)}   awaiting review: {states.count('draft')}   "
+          f"released: {sum(s in ('accepted', 'edited') for s in states)}")
+    print(f"written to {Path(args.run) / 'llm'}; nothing is shown as a result before a reviewer accepts it")
+    return 0
+
+
+def _cmd_llm_review(args: argparse.Namespace) -> int:
+    run = Path(args.run)
+    if args.accept or args.reject:
+        pack = load_pack(args.pack)
+        for draft_id in args.accept:
+            review(run, pack, draft_id, "accepted", args.reviewer)
+        for draft_id in args.reject:
+            review(run, pack, draft_id, "rejected", args.reviewer)
+    for draft in load_drafts(run):
+        print(f"{draft['id']}  {draft['kind']:<17} {draft['source']:<8} {draft['review']['state']}")
+    return 0
+
+
+def _cmd_llm_eval(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    gold_path = Path(args.gold)
+    evidence_path = Path(args.evidence) if args.evidence else \
+        gold_path.with_name(gold_path.name.replace(".gold.", ".evidence."))
+    result = evaluate(Client(_llm_config(args)), pack, load_yaml(gold_path), load_yaml(evidence_path),
+                      language=args.lang)
+    print(f"model {args.model}   language {args.lang}   seed {args.seed}   temperature {args.temperature}")
+    print(format_eval_table(result))
+    if args.out:
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "eval_texts.md").write_text(result.texts + "\n", encoding="utf-8")
+        print(f"generated texts written to {out / 'eval_texts.md'}")
+    if args.show_text:
+        print(result.texts)
+    print(_versions())
+    return 0 if result.passed else 1
+
+
+def _cmd_llm_stub(args: argparse.Namespace) -> int:
+    from polisight.llm.stub import StubServer
+
+    recorded = load_yaml(Path(args.recorded)) if args.recorded else None
+    with StubServer(args.port, ollama=True, recorded=recorded) as stub:
+        print(f"stub model server on {stub.base_url} (no model, loopback only); Ctrl-C to stop")
+        try:
+            while True:
+                input()
+        except (KeyboardInterrupt, EOFError):
+            return 0
+
+
+def _add_llm_commands(commands: Any) -> None:
+    llm = commands.add_parser("llm", help="local language-model layer (optional)")
+    actions = llm.add_subparsers(dest="llm_command", required=True)
+
+    def server(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--base-url", required=True,
+                            help="OpenAI-compatible endpoint inside the network, "
+                                 "e.g. http://localhost:11434/v1")
+        parser.add_argument("--model", required=True, help="tag of a model stored on that server")
+        parser.add_argument("--seed", type=int, default=42)
+        parser.add_argument("--temperature", type=float, default=0.1)
+        parser.add_argument("--context-tokens", type=int, default=8192,
+                            help="context window the server uses; evidence packs are sized to fit")
+        parser.add_argument("--timeout", type=float, default=600.0)
+        parser.add_argument("--deny-tag", action="append", default=[],
+                            help="additional pattern of model tags to refuse (repeatable)")
+
+    doctor = actions.add_parser("doctor", help="check the model server (run on its machine)")
+    server(doctor)
+    doctor.set_defaults(run_command=_cmd_llm_doctor)
+
+    draft = actions.add_parser("draft", help="draft texts from the released findings of a run")
+    server(draft)
+    draft.add_argument("--pack", required=True)
+    draft.add_argument("--run", required=True, help="run directory after `polisight report`")
+    draft.add_argument("--task", nargs="+", choices=TASKS, default=None)
+    draft.add_argument("--lang", choices=LANGUAGES, default="en")
+    draft.add_argument("--question", default=None, help="question of the `qa` task")
+    draft.add_argument("--include-candidates", action="store_true",
+                       help="also draft from findings not yet validated by an expert (for review)")
+    draft.set_defaults(run_command=_cmd_llm_draft)
+
+    rev = actions.add_parser("review", help="list drafts, accept or reject them (identifiers only)")
+    rev.add_argument("--pack", required=True)
+    rev.add_argument("--run", required=True)
+    rev.add_argument("--accept", nargs="+", default=[])
+    rev.add_argument("--reject", nargs="+", default=[])
+    rev.add_argument("--reviewer", default="")
+    rev.set_defaults(run_command=_cmd_llm_review)
+
+    ev = actions.add_parser("eval", help="score the model against a gold file (aggregates only)")
+    server(ev)
+    ev.add_argument("--pack", required=True)
+    ev.add_argument("--gold", required=True)
+    ev.add_argument("--evidence", default=None,
+                    help="evidence file; default: the `.evidence.yaml` next to the gold file")
+    ev.add_argument("--lang", choices=LANGUAGES, default="en")
+    ev.add_argument("--out", default=None, help="directory for the generated texts (outside the repository)")
+    ev.add_argument("--show-text", action="store_true", help="also print the generated texts")
+    ev.set_defaults(run_command=_cmd_llm_eval)
+
+    stub = actions.add_parser("stub", help="run the stub model server (no model; for trying the layer)")
+    stub.add_argument("--port", type=int, default=11435)
+    stub.add_argument("--recorded", default=None, help="YAML or JSON map of request hash to answer")
+    stub.set_defaults(run_command=_cmd_llm_stub)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="polisight", description=__doc__)
     parser.add_argument("--version", action="version", version=_versions())
@@ -161,6 +307,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep.add_argument("--preparation-only", action="store_true",
                      help="compare the preparation targets only (faster)")
     rep.set_defaults(run_command=_cmd_replicate)
+    _add_llm_commands(commands)
     return parser
 
 
@@ -169,7 +316,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.run_command(args))
     except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
-            DisclosureError, ReportError) as exc:
+            DisclosureError, ReportError, EgressError, LLMError, DraftError, EvidenceError,
+            EvalError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)
         return 2

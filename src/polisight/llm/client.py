@@ -1,0 +1,139 @@
+"""Client of a local model server, over the OpenAI-compatible routes.
+
+No vendor SDK: plain JSON over HTTP through the egress guard, so that Ollama, the
+llama.cpp server and vLLM work by changing the base URL and the model name.
+The native Ollama routes are used only to check that a model is stored locally.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from polisight.llm.egress import EgressError, check_model_tag, check_target, request
+
+CLOUD_REMEDY = (
+    "Whether Ollama cloud features are disabled cannot be read over its API. Set OLLAMA_NO_CLOUD=1 "
+    "in the environment of the server (or \"disable_ollama_cloud\": true in ~/.ollama/server.json), "
+    "restart it, and check that its log shows `Ollama cloud disabled: true`.")
+
+
+class LLMError(RuntimeError):
+    """The model server did not give a usable answer."""
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    base_url: str
+    model: str
+    temperature: float = 0.1
+    seed: int = 42
+    timeout: float = 600.0
+    max_tokens: int = 2048
+    context_tokens: int = 8192
+    deny_tags: tuple[str, ...] = ()
+
+
+@dataclass
+class ChatResult:
+    text: str
+    model: str
+    usage: dict[str, Any] = field(default_factory=dict)
+
+
+class Client:
+    def __init__(self, config: LLMConfig) -> None:
+        check_model_tag(config.model, config.deny_tags)
+        check_target(config.base_url)
+        self.config = config
+        self.base = config.base_url.rstrip("/")
+        self.root = self.base[:-3] if self.base.endswith("/v1") else self.base
+        self._local_checked = False
+
+    # ---- transport -----------------------------------------------------------------
+
+    def _json(self, method: str, url: str, payload: dict[str, Any] | None = None) -> tuple[int, Any]:
+        body = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        try:
+            reply = request(method, url, body, timeout=self.config.timeout)
+        except EgressError:
+            raise
+        except OSError as exc:
+            raise LLMError(f"the model server at {self.base} cannot be reached: {exc}") from exc
+        try:
+            return reply.status, json.loads(reply.body.decode("utf-8")) if reply.body else None
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return reply.status, None
+
+    # ---- OpenAI-compatible routes ----------------------------------------------------
+
+    def models(self) -> list[str]:
+        status, data = self._json("GET", f"{self.base}/models")
+        if status != 200 or not isinstance(data, dict):
+            raise LLMError(f"GET /models answered {status}")
+        return sorted(str(item.get("id", "")) for item in data.get("data", []))
+
+    def chat(self, messages: list[dict[str, str]], schema: dict[str, Any] | None = None,
+             name: str = "answer") -> ChatResult:
+        self.ensure_local()
+        payload: dict[str, Any] = {
+            "model": self.config.model, "messages": messages, "stream": False,
+            "temperature": self.config.temperature, "seed": self.config.seed,
+            "max_tokens": self.config.max_tokens,
+        }
+        if schema is not None:
+            payload["response_format"] = {
+                "type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}}
+        status, data = self._json("POST", f"{self.base}/chat/completions", payload)
+        if status != 200 or not isinstance(data, dict):
+            raise LLMError(f"POST /chat/completions answered {status}")
+        try:
+            text = data["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError("the answer of the server has no message content") from exc
+        return ChatResult(text=str(text), model=str(data.get("model", self.config.model)),
+                          usage=dict(data.get("usage") or {}))
+
+    # ---- Ollama: is the model stored on this server? ---------------------------------
+
+    def ollama_version(self) -> str | None:
+        status, data = self._json("GET", f"{self.root}/api/version")
+        return str(data["version"]) if status == 200 and isinstance(data, dict) and "version" in data \
+            else None
+
+    def ollama_tags(self) -> list[dict[str, Any]] | None:
+        """Models stored on an Ollama server; None when the server is not Ollama."""
+        status, data = self._json("GET", f"{self.root}/api/tags")
+        if status != 200 or not isinstance(data, dict) or "models" not in data:
+            return None
+        return [m for m in data["models"] if isinstance(m, dict)]
+
+    def ollama_context_length(self, model: str) -> int | None:
+        status, data = self._json("POST", f"{self.root}/api/show", {"model": model})
+        if status != 200 or not isinstance(data, dict):
+            return None
+        for key, value in (data.get("model_info") or {}).items():
+            if key.endswith(".context_length") and isinstance(value, int):
+                return value
+        return None
+
+    def ensure_local(self) -> None:
+        """On Ollama, refuse a model that is not stored on the server itself."""
+        if self._local_checked:
+            return
+        tags = self.ollama_tags()
+        if tags is not None:
+            names = {str(m.get("name", "")) for m in tags} | {str(m.get("model", "")) for m in tags}
+            wanted = self.config.model
+            match = next((m for m in tags if wanted in {m.get("name"), m.get("model")}
+                          or f"{wanted}:latest" in {m.get("name"), m.get("model")}), None)
+            if match is None:
+                raise EgressError(
+                    f"model `{wanted}` is not stored on the server ({len(names)} local tags). "
+                    "A model that is not local is refused; weights are installed by the "
+                    "administrator (docs/LLM.md).")
+            if any(str(key).startswith("remote") and match.get(key) for key in match) \
+                    or not match.get("size"):
+                raise EgressError(f"model `{wanted}` is a pointer to a remote model, not local weights")
+        self._local_checked = True

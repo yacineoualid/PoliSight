@@ -324,6 +324,18 @@ analysis:
     stopwords: stopwords/fr.txt
     official_nomenclature: famille_secteur
 
+llm:
+  # Words that name this policy and its instruments: a sentence that makes one of them the
+  # agent of a change is refused by the causal-wording linter.
+  policy_terms:
+    en: [label, labelling, fund, exemption, incubator, incubation]
+    fr: [label, labellisation, fonds, exonération, incubateur, incubation, ASF]
+    ar: [العلامة, الوسم, الصندوق, الإعفاء, الحاضنة]
+  unit_nouns:
+    en: [firm, firms, start-up, start-ups, startup, startups, company, companies, founder, founders]
+    fr: [entreprise, entreprises, start-up, start-ups, startup, startups, société, sociétés, fondatrice, fondatrices, fondateur, fondateurs]
+    ar: [شركة, شركات, مؤسسة, مؤسسات]
+
 replication:
   k: 5
   # Quirk P1: the original script keeps this block C indicator in space 1.

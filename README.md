@@ -14,11 +14,11 @@ administrative categories.
 
 ## Status
 
-Under construction. Milestone 3 of 7 (`docs/SPEC.md`, section 11): the data
+Under construction. Milestone 4 of 7 (`docs/SPEC.md`, section 11): the data
 preparation engine, a first study pack, a synthetic data generator, the
 analysis (segmentation, atypical cases, cohorts, topics) with its findings
-store, the disclosure gate and the reports in English and French (HTML, Word,
-PDF). The local LLM layer and the web application come next.
+store, the disclosure gate, the reports in English and French (HTML, Word,
+PDF) and an optional local language-model layer. The web application comes next.
 `docs/PROGRESS.md` says where the work stands.
 
 ## Try it on synthetic data
@@ -52,6 +52,30 @@ analysis store: tables that passed the disclosure gate, the findings, the
 reports and a manifest with the hash of every file. No figure there rests on
 fewer than five units. The vault holds the encrypted correspondence table and its key; keep
 it apart from the run directory.
+
+## Optional: drafts written by a local model
+
+Reports need no language model. If the organisation runs one on its own
+network (Ollama, llama.cpp server, vLLM), PoliSight can ask it to draft
+insights, implications, recommendations and questions for experts from the
+released findings. The model receives aggregates only. Its answers are checked
+(every figure against the evidence, every claim against a finding, causal and
+labelling wording) and stay drafts until a reviewer accepts them. A server
+outside the network, or a model tag that routes to a hosted service, is
+refused. `docs/LLM.md` explains the set-up, including how to install model
+weights without internet access.
+
+To try it without a model, start the stub server in one terminal:
+
+```bash
+polisight llm stub --port 11435
+```
+
+and in another:
+
+```bash
+polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run --base-url http://127.0.0.1:11435/v1 --model stub --include-candidates
+```
 
 ## Real data
 
