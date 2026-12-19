@@ -25,8 +25,11 @@ dependencies = [
 umap = ["umap-learn>=0.5.6"]
 # PDF reports. WeasyPrint needs Pango, which pip cannot install on every system.
 pdf = ["weasyprint>=62"]
+# Web application. The analytics library and the command line work without it.
+web = ["fastapi>=0.115", "uvicorn>=0.30", "sqlalchemy>=2.0"]
 # matplotlib and umap-learn are imported by the thesis scripts that the oracle tests run.
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "matplotlib>=3.8", "umap-learn>=0.5.6"]
+# httpx is the HTTP client of FastAPI's test client; it is used by tests only.
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "matplotlib>=3.8", "umap-learn>=0.5.6", "httpx>=0.27"]
 
 [project.scripts]
 polisight = "polisight.cli:main"
@@ -48,6 +51,7 @@ markers = [
     "determinism: runs the pipeline twice in separate processes and compares every artefact",
     "guardrails: egress guard, evidence packs and every check applied to generated text",
     "no_egress: the whole pipeline, language layer included, with outbound connections blocked",
+    "e2e: drives the built web application in a browser, in English and French",
 ]
 
 [tool.ruff]
@@ -61,6 +65,8 @@ ignore = ["S101", "S603", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+# FastAPI declares dependencies as argument defaults.
+"src/polisight/api/*" = ["B008"]
 "src/polisight/synth/*" = ["S311"]
 
 [tool.mypy]

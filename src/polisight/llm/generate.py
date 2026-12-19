@@ -19,6 +19,7 @@ from polisight.llm.evidence import build_evidence, render
 from polisight.llm.guardrails import Rules, Violation, check_answer, check_item
 from polisight.llm.schema import STATUS_NOTE, TASKS, Claim, InsightItem, LimitItem, _Item, item_model
 from polisight.llm.schema import output_schema as schema_of
+from polisight.validation.review import ReviewError, reviewed_findings
 
 PROMPT_DIR = Path(__file__).parent / "prompts"
 PROMPT_VERSION = "v1"
@@ -205,12 +206,12 @@ def _log(run_dir: Path, entry: dict[str, Any]) -> None:
 
 
 def released_findings(run_dir: Path) -> dict[str, Any]:
-    path = run_dir / "exports" / "findings.json"
-    if not path.is_file():
-        raise DraftError(f"{path} is missing: run `polisight report` on this run first. The language "
-                         "layer reads released findings only.")
-    doc: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return doc
+    """Released findings of a run, with the reviewer's decisions applied."""
+    try:
+        return reviewed_findings(run_dir)
+    except ReviewError as exc:
+        raise DraftError(f"{exc}. Run `polisight report` on this run first: the language layer "
+                         "reads released findings only.") from exc
 
 
 def draft_tasks(run_dir: Path, pack: Pack, client: Client, tasks: list[str] | None = None,

@@ -1,0 +1,639 @@
+import { useState } from "react";
+import {
+  api, waitForJob, type Draft, type Finding, type FindingsDoc, type Job, type Lang, type Me, type Overview,
+  type Row, type Table,
+} from "./api";
+import { BarChart, LineChart, StackedBars, type Stack } from "./charts";
+import { useI18n } from "./i18n";
+import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
+
+type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
+  | "reports" | "compare";
+
+/** Which view an exported table belongs to. Names come from the engine, not from a study. */
+const groupOf = (name: string): Tab => {
+  if (name.startsWith("data_quality") || name.startsWith("enrichment")) return "quality";
+  if (name.startsWith("atypical")) return "atypical";
+  if (name.startsWith("cohort") || name.startsWith("survival")) return "dynamics";
+  if (name.startsWith("topic")) return "text";
+  if (/^(k_selection|stability|agreement|segment_|profile_|selection_)/.test(name)) return "structure";
+  return "overview";
+};
+
+const tabsFor = (me: Me, overview: Overview): Tab[] => {
+  const has = (tab: Tab) => overview.tables.some((name) => groupOf(name) === tab);
+  const tabs: Tab[] = ["overview"];
+  if (me.role === "analyst") tabs.push("quality");
+  for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
+  tabs.push("findings", "insights");
+  if (me.role !== "decision_maker") tabs.push("reports", "compare");
+  return tabs;
+};
+
+function useTables(run: number, overview: Overview, tab: Tab) {
+  const names = overview.tables.filter((name) => groupOf(name) === tab);
+  return useLoad(async () => {
+    const tables = await Promise.all(names.map((name) => api.table(run, name)));
+    return Object.fromEntries(tables.map((table) => [table.name, table])) as Record<string, Table>;
+  }, [run, tab]);
+}
+
+function Tables({ tables, skip = [] }: { tables: Record<string, Table>; skip?: string[] }) {
+  return <>{Object.values(tables).filter((table) => !skip.includes(table.name))
+    .map((table) => <TableCard key={table.name} table={table} />)}</>;
+}
+
+function Note({ children }: { children: string }) {
+  return <p className="note">{children}</p>;
+}
+
+// ---- overview ------------------------------------------------------------------------
+
+function Tile({ label, value }: { label: string; value: string | number }) {
+  return <div className="tile"><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t, tk, lang, date } = useI18n();
+  const [tables] = useTables(run, overview, "overview");
+  const summary = overview.summary;
+  return (
+    <>
+      <div className="tiles">
+        <Tile label={t("units")} value={summary.units ?? "–"} />
+        <Tile label={t("segments")} value={summary.structure_retained === false ? "–" : summary.k ?? "–"} />
+        <Tile label={t("findings")} value={Object.values(overview.finding_counts).reduce((a, b) => a + b, 0)} />
+        <Tile label={t("withheldCells")} value={overview.withheld_cells} />
+      </div>
+      <Note>{t("minCellNote", { n: overview.min_cell })}</Note>
+      <div className="columns">
+        <section className="card">
+          <h2>{t("findingsByStatus")}</h2>
+          <ul className="plain" data-testid="finding-counts">
+            {Object.entries(overview.finding_counts).map(([status, count]) => (
+              <li key={status}><Badge tone={status}>{tk("st_", status)}</Badge> {count}</li>
+            ))}
+          </ul>
+          <p data-testid="signoff-state">{overview.signoff
+            ? t("signedOffBy", { who: overview.signoff.reviewer, when: date(overview.signoff.at) })
+            : t("notSignedOff")}</p>
+        </section>
+        <section className="card">
+          <h2>{t("runRecord")}</h2>
+          <dl>
+            <dt>{t("run")}</dt><dd><code>{overview.registry.run_id}</code></dd>
+            <dt>{t("seed").replace(/\s*\(.*\)/, "")}</dt><dd>{overview.registry.seed}</dd>
+            <dt>{t("mode")}</dt><dd>{overview.registry.mode}</dd>
+            <dt>{t("codeVersion")}</dt><dd><code>{overview.registry.code_version}</code></dd>
+            <dt>{t("createdAt")}</dt><dd>{date(overview.created_at)}</dd>
+          </dl>
+        </section>
+      </div>
+      <section className="card">
+        <h2>{t("limitsRegister")}</h2>
+        <ul className="limits">
+          {overview.limits.map((limit) => (
+            <li key={limit.id}><code>{limit.id}</code> {lang === "fr" && limit.limit_fr ? limit.limit_fr : limit.limit}</li>
+          ))}
+        </ul>
+      </section>
+      <Async value={tables}>{(found) => Object.keys(found).length > 0
+        ? <><h2>{t("otherTables")}</h2><Tables tables={found} /></> : null}</Async>
+    </>
+  );
+}
+
+// ---- analytic views ------------------------------------------------------------------
+
+function QualityTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t } = useI18n();
+  const [tables] = useTables(run, overview, "quality");
+  const [journal] = useLoad(() => api.quality(run), [run]);
+  return (
+    <>
+      <Async value={tables}>{(found) => <Tables tables={found} />}</Async>
+      <section className="card">
+        <h2>{t("journal")}</h2>
+        <Note>{t("journalNote")}</Note>
+        <Async value={journal}>{(data) => (
+          <DataTable columns={["seq", "step", "source", "operation", "message"]} rows={data.journal} limit={15} />
+        )}</Async>
+      </section>
+    </>
+  );
+}
+
+function StructureTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t } = useI18n();
+  const [tables] = useTables(run, overview, "structure");
+  return (
+    <>
+      <Note>{t("segmentsNotCategories")}</Note>
+      <Async value={tables}>{(found) => (
+        <>
+          <div className="columns">
+            {found.segment_stock && (
+              <BarChart title={t("segmentShares")} subtitle={t("segmentSharesSub")} unit=" %" max={100}
+                        bars={found.segment_stock.rows.map((row) => ({
+                          label: String(row.segment), value: numberOf(row, "stock_share_pct"),
+                          note: numberOf(row, "stock_n") === null ? undefined : `n = ${row.stock_n}` }))} />
+            )}
+            {found.k_selection && (
+              <LineChart title={t("kSelection")} subtitle={t("kSelectionSub")} xLabel="k"
+                         points={found.k_selection.rows.map((row) => ({ x: Number(row.k), y: numberOf(row, "silhouette") }))} />
+            )}
+            {found.stability && (
+              <BarChart title={t("stabilityChart")} subtitle={t("stabilityChartSub")} max={1.12} digits={3}
+                        bars={found.stability.rows.map((row) => ({ label: `k = ${row.k}`, value: numberOf(row, "ari_mean") }))} />
+            )}
+          </div>
+          <Tables tables={found} />
+        </>
+      )}</Async>
+    </>
+  );
+}
+
+function AtypicalTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t } = useI18n();
+  const [tables] = useTables(run, overview, "atypical");
+  return (
+    <>
+      <Note>{t("atypicalNote")}</Note>
+      <Async value={tables}>{(found) => (
+        <>{Object.values(found).map((table, index) => <TableCard key={table.name} table={table} open={index === 0} />)}</>
+      )}</Async>
+    </>
+  );
+}
+
+const stacksOf = (rows: Row[], by: string, part: string, value: string): { stacks: Stack[]; keys: string[] } => {
+  const keys = [...new Set(rows.map((row) => String(row[part])))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const labels = [...new Set(rows.map((row) => String(row[by])))];
+  return {
+    keys,
+    stacks: labels.map((label) => ({
+      label,
+      parts: rows.filter((row) => String(row[by]) === label)
+        .map((row) => ({ key: String(row[part]), value: numberOf(row, value) })),
+    })),
+  };
+};
+
+function DynamicsTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t } = useI18n();
+  const [tables] = useTables(run, overview, "dynamics");
+  return (
+    <>
+      <Note>{t("dynamicsNote")}</Note>
+      <Async value={tables}>{(found) => {
+        const composition = found.cohort_composition && stacksOf(found.cohort_composition.rows, "cohort", "segment", "share_pct");
+        return (
+          <>
+            <div className="columns">
+              {composition && (
+                <StackedBars title={t("cohortComposition")} subtitle={t("cohortCompositionSub")}
+                             stacks={composition.stacks} keys={composition.keys} keyLabel={(key) => key} />
+              )}
+              {found.survival_signal_by_cohort && (
+                <BarChart title={t("survivalSignal")} subtitle={t("survivalSignalSub")} unit=" %"
+                          bars={found.survival_signal_by_cohort.rows.map((row) => ({
+                            label: String(row.cohort), value: numberOf(row, "rate_pct"), hollow: row.at_term === false,
+                            text: row.at_term === false && !numberOf(row, "rate_pct") ? t("notAtTerm") : undefined,
+                            note: t(row.at_term === false ? "notAtTerm" : "atTerm") }))} />
+              )}
+            </div>
+            <Tables tables={found} />
+          </>
+        );
+      }}</Async>
+    </>
+  );
+}
+
+function TextTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t } = useI18n();
+  const [tables] = useTables(run, overview, "text");
+  return (
+    <Async value={tables}>{(found) => {
+      const byCohort = found.topics_by_cohort && stacksOf(found.topics_by_cohort.rows, "cohort", "topic", "share_pct");
+      const topics = found.topic_terms
+        ? [...new Set(found.topic_terms.rows.map((row) => String(row.topic)))] : [];
+      return (
+        <>
+          <div className="columns">
+            {byCohort && (
+              <StackedBars title={t("topicsByCohort")} subtitle={t("topicsByCohortSub")} stacks={byCohort.stacks}
+                           keys={byCohort.keys} keyLabel={(key) => `${t("topic")} ${key}`} />
+            )}
+            {found.topic_terms && (
+              <section className="card">
+                <h2>{t("topicTerms")}</h2>
+                <dl className="terms">
+                  {topics.map((topic) => (
+                    <div key={topic}>
+                      <dt>{t("topic")} {topic}</dt>
+                      <dd>{found.topic_terms.rows.filter((row) => String(row.topic) === topic).slice(0, 8)
+                        .map((row) => String(row.term)).join(" · ")}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+          </div>
+          <Tables tables={found} />
+        </>
+      );
+    }}</Async>
+  );
+}
+
+// ---- findings and expert review ------------------------------------------------------
+
+const FILTERS = ["statistical", "robustness", "interpretability", "expert"] as const;
+const toneOf = (status: string): string =>
+  ({ pass: "validated", accepted: "validated", amended: "validated", fail: "rejected", rejected: "rejected" }[status] ?? "candidate");
+
+function FindingCard({ finding, run, canReview, onChange }:
+  { finding: Finding; run: number; canReview: boolean; onChange: () => void }) {
+  const { t, tk, pick, num } = useI18n();
+  const [name, setName] = useState(finding.review?.name ?? "");
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState("");
+  const reviewable = finding.status !== "artefact" && !(finding.status === "rejected" && !finding.review);
+  const decide = async (decision: string) => {
+    setError("");
+    try {
+      await api.review(run, finding.id, decision, comment, decision === "rejected" ? "" : name);
+      setComment("");
+      onChange();
+    } catch (caught) { setError((caught as Error).message); }
+  };
+  return (
+    <article className="card finding" data-testid={`finding-${finding.id}`} data-status={finding.status}>
+      <header className="card-head">
+        <div>
+          <p className="eyebrow"><code>{finding.id}</code> · {humanise(finding.kind)}</p>
+          {finding.name && <h3 data-testid="finding-name">{finding.name}</h3>}
+        </div>
+        <Badge tone={finding.status}>{tk("st_", finding.status)}</Badge>
+      </header>
+      <p className="statement">{pick(finding.statement.text)}</p>
+      {finding.reason && <p className="muted">{t("reason")}: {finding.reason}</p>}
+      <ul className="filters">
+        {FILTERS.map((filter) => (
+          <li key={filter}><span>{t(`filter_${filter}`)}</span>
+            <Badge tone={toneOf(finding.filters[filter].status)}>{finding.filters[filter].status}</Badge></li>
+        ))}
+      </ul>
+      <details>
+        <summary>{t("details")}</summary>
+        <h4>{t("evidence")}</h4>
+        <ul>{FILTERS.flatMap((filter) => finding.filters[filter].evidence.map((line, i) =>
+          <li key={`${filter}${i}`}>{t(`filter_${filter}`)}: {line}</li>))}</ul>
+        <h4>{t("statistics")}</h4>
+        <ul className="stats">
+          {finding.statistics.map((stat) => (
+            <li key={stat.id}><code>{stat.id}</code> {stat.name}{stat.group ? ` (${stat.group})` : ""}: {" "}
+              {stat.suppressed || stat.value === null
+                ? <span className="withheld">{t("withheld")}</span>
+                : <>{num(stat.value, 3)}{stat.unit ? ` ${stat.unit}` : ""}{stat.denominator_n ? ` · n = ${stat.denominator_n}` : ""}</>}
+            </li>
+          ))}
+        </ul>
+        {finding.limits.length > 0 && <p><strong>{t("limits")}:</strong> {finding.limits.join(", ")}</p>}
+      </details>
+      {finding.review && (
+        <p className="decision" data-testid="last-decision">
+          {t("lastDecision", { decision: tk("dec_", finding.review.decision), who: finding.review.reviewer })}
+          {finding.review.comment && <> — {finding.review.comment}</>}
+        </p>
+      )}
+      {canReview && (reviewable ? (
+        <details className="review" open={!finding.review}>
+          <summary>{t("decision")}</summary>
+          {finding.expert_questions.length > 0 && (
+            <ul className="questions" aria-label={t("expertQuestions")}>
+              {finding.expert_questions.map((question) => <li key={question}>{question}</li>)}
+            </ul>
+          )}
+          <label>{t("nameIt")}
+            <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-testid="review-name" />
+          </label>
+          <label>{t("comment")}
+            <textarea value={comment} maxLength={2000} rows={2} onChange={(e) => setComment(e.target.value)}
+                      data-testid="review-comment" />
+          </label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="actions">
+            <button type="button" className="primary" data-testid="accept"
+                    onClick={() => decide(name.trim() || comment.trim() ? "amended" : "accepted")}>
+              {t(name.trim() || comment.trim() ? "amend" : "accept")}</button>
+            <button type="button" data-testid="reject" onClick={() => decide("rejected")}>{t("reject")}</button>
+          </div>
+        </details>
+      ) : <p className="muted">{t("notReviewable")}</p>)}
+    </article>
+  );
+}
+
+function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () => void }) {
+  const { t, tk, date } = useI18n();
+  const [doc, reload] = useLoad<FindingsDoc>(() => api.findings(run), [run]);
+  const [filter, setFilter] = useState("all");
+  const [error, setError] = useState("");
+  const changed = () => { reload(); onChange(); };
+  const sign = async () => {
+    setError("");
+    try { await api.signoff(run); changed(); } catch (caught) { setError((caught as Error).message); }
+  };
+  return (
+    <Async value={doc}>{(data) => {
+      const statuses = [...new Set(data.findings.map((finding) => finding.status))];
+      const pending = data.findings.filter((finding) => finding.status === "candidate").length;
+      const shown = data.findings.filter((finding) => filter === "all" || finding.status === filter);
+      return (
+        <>
+          <section className="card signoff" data-testid="signoff-panel">
+            <div>
+              <strong data-testid="pending">{data.signoff
+                ? t("signedOffBy", { who: data.signoff.reviewer, when: date(data.signoff.at) })
+                : pending > 0 ? t("awaiting", { n: pending }) : t("reviewComplete")}</strong>
+              {me.role === "reviewer" && <p className="muted">{t("signOffHelp")}</p>}
+              {error && <p className="error" role="alert">{error}</p>}
+            </div>
+            {me.role === "reviewer" && !data.signoff &&
+              <button type="button" className="primary" disabled={pending > 0} onClick={sign}
+                      data-testid="sign-off">{t("signOff")}</button>}
+          </section>
+          <div className="chips" role="group" aria-label={t("status")}>
+            {["all", ...statuses].map((status) => (
+              <button key={status} type="button" aria-pressed={filter === status} onClick={() => setFilter(status)}>
+                {status === "all" ? t("all") : tk("st_", status)}{" "}
+                <span className="count">{status === "all" ? data.findings.length
+                  : data.findings.filter((finding) => finding.status === status).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="findings">
+            {shown.map((finding) => (
+              <FindingCard key={`${finding.id}:${finding.review?.at ?? ""}`} finding={finding} run={run}
+                           canReview={me.role === "reviewer"} onChange={changed} />
+            ))}
+          </div>
+        </>
+      );
+    }}</Async>
+  );
+}
+
+// ---- insights and recommendations ----------------------------------------------------
+
+const DRAFT_TASKS = ["segment_naming", "narration", "contrast", "implications", "recommendations", "limits",
+  "expert_questions"];
+
+function DraftCard({ draft, run, canReview, onChange }:
+  { draft: Draft; run: number; canReview: boolean; onChange: () => void }) {
+  const { t, tk } = useI18n();
+  const claims = [...(draft.claims ?? []), ...(draft.question ? [draft.question] : [])];
+  const cites = [...new Set([...claims, draft.aggregate_view, draft.structural_view]
+    .flatMap((claim) => claim?.cites ?? []))];
+  const state = draft.review.state;
+  const decide = async (next: string) => { await api.reviewDraft(run, draft.id, next); onChange(); };
+  const rec = draft.recommendation;
+  return (
+    <article className="card draft" data-testid="draft" data-state={state} lang={draft.language}>
+      <header className="card-head">
+        <h3>{draft.title || draft.name || (draft.segment ?? draft.limit_id ?? "")}</h3>
+        <Badge tone={state === "draft" ? "candidate" : state === "rejected" ? "rejected" : "validated"}>
+          {tk("", state)}</Badge>
+      </header>
+      {draft.segment && draft.name && <p className="eyebrow">{t("segment")} {draft.segment}</p>}
+      {claims.map((claim, index) => <p key={index}>{claim.text}</p>)}
+      {draft.aggregate_view && <p><strong>{t("aggregateView")}.</strong> {draft.aggregate_view.text}</p>}
+      {draft.structural_view && <p><strong>{t("structuralView")}.</strong> {draft.structural_view.text}</p>}
+      {draft.readings && <><h4>{t("readings")}</h4><ul>{draft.readings.map((reading) => <li key={reading}>{reading}</li>)}</ul></>}
+      {rec && (
+        <dl>
+          <dt>{t("actor")}</dt><dd>{rec.actor}</dd>
+          <dt>{t("feasibility")}</dt><dd>{rec.cost_and_legal_feasibility}</dd>
+          <dt>{t("equity")}</dt><dd>{rec.equity_incidence}</dd>
+          <dt>{t("robustnessOf")}</dt><dd>{rec.robustness_of_finding}</dd>
+          <dt>{t("cites")}</dt><dd>{rec.rests_on.join(", ")}</dd>
+        </dl>
+      )}
+      {rec && <p className="note">{rec.status_note}</p>}
+      <p className="muted small">
+        {cites.length > 0 && <>{t("cites")}: {cites.join(", ")} · </>}
+        {draft.source === "model" ? `${t("model")} ${draft.generation.model}` : t("fallback")}
+      </p>
+      {canReview && state === "draft" && (
+        <div className="actions">
+          <button type="button" className="primary" data-testid="accept-draft" onClick={() => decide("accepted")}>{t("accept")}</button>
+          <button type="button" data-testid="reject-draft" onClick={() => decide("rejected")}>{t("reject")}</button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function InsightsTab({ run, me }: { run: number; me: Me }) {
+  const { t, tk, lang } = useI18n();
+  const [drafts, reload] = useLoad(() => api.drafts(run), [run]);
+  const [tasks, setTasks] = useState<string[]>(["narration", "recommendations"]);
+  const [language, setLanguage] = useState<Lang>(lang);
+  const [job, setJob] = useState<Job | null>(null);
+  const [error, setError] = useState("");
+  const generate = async () => {
+    setError("");
+    try {
+      const started = await api.generate(run, tasks, language);
+      const final = await waitForJob(started.job, setJob);
+      if (final.status === "failed") setError(final.error);
+    } catch (caught) { setError((caught as Error).message); }
+    setJob(null);
+    reload();
+  };
+  const toggle = (task: string) =>
+    setTasks((current) => current.includes(task) ? current.filter((x) => x !== task) : [...current, task]);
+  return (
+    <>
+      <p className="banner" data-testid="draft-banner">{t(me.role === "decision_maker" ? "acceptedBanner" : "draftBanner")}</p>
+      {me.role === "analyst" && (me.llm_configured ? (
+        <section className="card form">
+          <fieldset>
+            <legend>{t("tasks")}</legend>
+            <div className="checks">
+              {DRAFT_TASKS.map((task) => (
+                <label key={task}><input type="checkbox" checked={tasks.includes(task)} onChange={() => toggle(task)} />
+                  {tk("kind_", task)}</label>
+              ))}
+            </div>
+          </fieldset>
+          <label>{t("draftLanguage")}
+            <select value={language} onChange={(e) => setLanguage(e.target.value as Lang)}>
+              <option value="en">English</option><option value="fr">Français</option>
+            </select>
+          </label>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="actions">
+            <button type="button" className="primary" disabled={job !== null || tasks.length === 0} onClick={generate}
+                    data-testid="generate">{job ? `${t("generating")}…` : t("generate")}</button>
+          </div>
+        </section>
+      ) : <p className="note">{t("noLlm")}</p>)}
+      <Async value={drafts}>{(list) => {
+        if (list.length === 0) return <p className="empty" data-testid="no-drafts">{t("noDrafts")}</p>;
+        const kinds = [...new Set(list.map((draft) => draft.kind))];
+        return (
+          <>{kinds.map((kind) => {
+            const ofKind = list.filter((draft) => draft.kind === kind);
+            const card = (draft: Draft) =>
+              <DraftCard key={draft.id} draft={draft} run={run} canReview={me.role === "reviewer"} onChange={reload} />;
+            return (
+              <section key={kind}>
+                <h2>{tk("kind_", kind)}</h2>
+                {kind === "recommendations" ? (
+                  <div className="horizons">
+                    {([1, 2, 3] as const).map((horizon) => (
+                      <div key={horizon}>
+                        <h3>{t(`horizon${horizon}`)}</h3>
+                        {ofKind.filter((draft) => draft.recommendation?.horizon === horizon).map(card)}
+                      </div>
+                    ))}
+                  </div>
+                ) : <div className="findings">{ofKind.map(card)}</div>}
+              </section>
+            );
+          })}</>
+        );
+      }}</Async>
+    </>
+  );
+}
+
+// ---- reports and comparison ----------------------------------------------------------
+
+function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t } = useI18n();
+  return (
+    <section className="card">
+      <Note>{t("reportsNote")}</Note>
+      <ul className="plain reports">
+        {overview.reports.map((name) => (
+          <li key={name}><code>{name}</code>
+            <a className="button" href={`/api/runs/${run}/reports/${name}`} download>{t("download")}</a></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CompareTab({ run, overview }: { run: number; overview: Overview }) {
+  const { t, num } = useI18n();
+  const [studies] = useLoad(api.studies, []);
+  const [other, setOther] = useState<number | null>(null);
+  const [result] = useLoad(async () => {
+    if (other === null) return null;
+    const [a, b] = other < run ? [other, run] : [run, other];
+    return api.compare(a, b);
+  }, [run, other]);
+  const show = (value: number | null | undefined, digits = 3) => (value === null || value === undefined ? "–" : num(value, digits));
+  return (
+    <>
+      <Async value={studies}>{(list) => {
+        const runs = (list.find((study) => study.id === overview.study_id)?.runs ?? [])
+          .filter((candidate) => candidate.id !== run && candidate.status === "done");
+        if (runs.length === 0) return <p className="empty">{t("compareNone")}</p>;
+        return (
+          <label className="inline">{t("compareWith")}
+            <select value={other ?? ""} onChange={(e) => setOther(e.target.value ? Number(e.target.value) : null)}
+                    data-testid="compare-select">
+              <option value="">–</option>
+              {runs.map((candidate) => <option key={candidate.id} value={candidate.id}>{t("run")} {candidate.id}</option>)}
+            </select>
+          </label>
+        );
+      }}</Async>
+      <Async value={result}>{(data) => data === null ? null : (
+        <div data-testid="comparison">
+          <section className="card">
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th /><th>{t("earlier")}</th><th>{t("later")}</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">{t("run")}</th><td><code>{data.a.run_id}</code></td><td><code>{data.b.run_id}</code></td></tr>
+                  <tr><th scope="row">{t("units")}</th><td className="num">{show(data.a.units, 0)}</td><td className="num">{show(data.b.units, 0)}</td></tr>
+                  <tr><th scope="row">{t("segments")}</th><td className="num">{show(data.a.k, 0)}</td><td className="num">{show(data.b.k, 0)}</td></tr>
+                  <tr><th scope="row">{t("stability")}</th><td className="num">{show(data.a.stability)}</td><td className="num">{show(data.b.stability)}</td></tr>
+                  <tr><th scope="row">{t("silhouette")}</th><td className="num">{show(data.a.silhouette)}</td><td className="num">{show(data.b.silhouette)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>{t("sameData")}: {t(data.same_data ? "yes" : "no")} · {t("samePack")}: {t(data.same_pack_version ? "yes" : "no")}</p>
+          </section>
+          <section className="card">
+            <h2>{t("agreement")}</h2>
+            <Note>{t("agreementNote")}</Note>
+            {data.segment_agreement.available ? (
+              <div className="tiles">
+                <Tile label={t("commonUnits")} value={show(data.segment_agreement.common_units, 0)} />
+                <Tile label={t("ari")} value={show(data.segment_agreement.ari)} />
+                <Tile label={t("sameSegment")} value={show(data.segment_agreement.same_segment_share_pct, 1)} />
+              </div>
+            ) : <p className="muted">{t("agreementUnavailable")}: {data.segment_agreement.reason}</p>}
+            <Note>{data.note}</Note>
+          </section>
+          {([["cohort_composition", data.cohort_composition], ["survival_signal", data.survival_signal],
+            ["cohort_sizes", data.cohort_sizes]] as [string, Row[]][]).filter(([, rows]) => rows.length > 0)
+            .map(([name, rows]) => (
+              <details className="card table-card" key={name} open={name === "survival_signal"}>
+                <summary><span>{humanise(name)}</span></summary>
+                <DataTable columns={Object.keys(rows[0])} rows={rows} />
+              </details>
+            ))}
+        </div>
+      )}</Async>
+    </>
+  );
+}
+
+// ---- the run page --------------------------------------------------------------------
+
+export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) {
+  const { t, pick } = useI18n();
+  const [overview, reload] = useLoad(() => api.run(run), [run]);
+  return (
+    <Async value={overview}>{(data) => {
+      const tabs = tabsFor(me, data);
+      const current = (tabs.includes(tab as Tab) ? tab : "overview") as Tab;
+      return (
+        <>
+          <div className="page-head">
+            <div>
+              <p className="eyebrow"><a href="#/">{t("studies")}</a> / {pick(data.study.pack)}</p>
+              <h1>{data.study.title} · {t("run")} {data.id}</h1>
+            </div>
+            <Badge tone={data.signed_off ? "validated" : "candidate"}>{t(data.signed_off ? "signedOff" : "notSignedOff")}</Badge>
+          </div>
+          <nav className="tabs" aria-label={t("run")}>
+            {tabs.map((name) => (
+              <a key={name} href={`#/runs/${run}/${name}`} aria-current={name === current ? "page" : undefined}
+                 data-testid={`tab-${name}`}>{t(`tab_${name}`)}</a>
+            ))}
+          </nav>
+          {current === "overview" && <OverviewTab run={run} overview={data} />}
+          {current === "quality" && <QualityTab run={run} overview={data} />}
+          {current === "structure" && <StructureTab run={run} overview={data} />}
+          {current === "atypical" && <AtypicalTab run={run} overview={data} />}
+          {current === "dynamics" && <DynamicsTab run={run} overview={data} />}
+          {current === "text" && <TextTab run={run} overview={data} />}
+          {current === "findings" && <FindingsTab run={run} me={me} onChange={reload} />}
+          {current === "insights" && <InsightsTab run={run} me={me} />}
+          {current === "reports" && <ReportsTab run={run} overview={data} />}
+          {current === "compare" && <CompareTab run={run} overview={data} />}
+        </>
+      );
+    }}</Async>
+  );
+}

@@ -14,11 +14,12 @@ administrative categories.
 
 ## Status
 
-Under construction. Milestone 4 of 7 (`docs/SPEC.md`, section 11): the data
+Under construction. Milestone 5 of 7 (`docs/SPEC.md`, section 11): the data
 preparation engine, a first study pack, a synthetic data generator, the
 analysis (segmentation, atypical cases, cohorts, topics) with its findings
 store, the disclosure gate, the reports in English and French (HTML, Word,
-PDF) and an optional local language-model layer. The web application comes next.
+PDF), an optional local language-model layer, and the web application with
+roles, expert review, run comparison and an audit log. Packaging comes next.
 `docs/PROGRESS.md` says where the work stands.
 
 ## Try it on synthetic data
@@ -76,6 +77,40 @@ and in another:
 ```bash
 polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run --base-url http://127.0.0.1:11435/v1 --model stub --include-candidates
 ```
+
+## The web application
+
+It needs the `web` extra and Node 20 or later to build the interface once.
+
+```bash
+pip install -e ".[web]"
+```
+
+```bash
+cd web && npm ci && npm run build && cd ..
+```
+
+Create a first account (the password is prompted, 12 characters or more), then
+start the server. The instance directory holds the database, the runs and the
+vaults: keep it outside the repository.
+
+```bash
+polisight admin create-user --home /tmp/polisight-home --username admin --role administrator
+```
+
+```bash
+polisight serve --home /tmp/polisight-home --packs packs --data-root /tmp/polisight-demo
+```
+
+Open `http://127.0.0.1:8000`. The administrator creates the other accounts.
+An analyst creates a study from a pack and a directory of source files under a
+data root (here `/tmp/polisight-demo/data`), and starts a run. A reviewer
+names, accepts or rejects each finding and signs off. A decision-maker then
+sees the validated findings and the accepted texts, and nothing else.
+Every access is written to an append-only audit log.
+
+The server listens on this machine only unless `--host` says otherwise, and
+the interface loads nothing from another host.
 
 ## Real data
 

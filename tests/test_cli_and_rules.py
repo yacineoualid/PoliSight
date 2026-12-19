@@ -123,7 +123,9 @@ def test_engine_has_no_case_specific_strings() -> None:
 
 def test_library_layering_and_no_network_client() -> None:
     """The analytics library imports no web or database dependency, and one module owns the network."""
-    forbidden = {"fastapi", "starlette", "sqlalchemy", "requests", "httpx", "urllib3", "aiohttp",
+    web = {"fastapi", "starlette", "sqlalchemy", "uvicorn"}
+    web_layer = {"api", "jobs", "store"}           # the application around the library
+    forbidden = {"requests", "httpx", "urllib3", "aiohttp",
                  "openai", "ollama", "anthropic", "huggingface_hub", "transformers"}
     network = {"urllib", "socket", "http", "ssl", "ftplib", "smtplib", "asyncio", "socketserver"}
     # The egress guard opens connections; the stub is a loopback server used by tests.
@@ -140,6 +142,11 @@ def test_library_layering_and_no_network_client() -> None:
             for module in modules:
                 top = module.split(".")[0]
                 assert top not in forbidden, f"{path.name} imports {module}"
+                in_web = path.parent.name in web_layer or path.name == "cli.py"
+                if not in_web:
+                    assert top not in web, f"{path.name} imports {module}"
+                    assert not any(module.startswith(f"polisight.{layer}") for layer in web_layer), \
+                        f"{path.name} imports {module}"
                 assert top not in network - allowed, f"{path.name} imports {module}"
 
 

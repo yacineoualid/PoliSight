@@ -83,6 +83,8 @@ htmlcov/
 # --- Node -----------------------------------------------------------------
 node_modules/
 web/dist/
+# The built web interface (build product of web/, never committed).
+src/polisight/api/static/
 
 # --- Editors and OS -------------------------------------------------------
 .idea/

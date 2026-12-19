@@ -1,0 +1,164 @@
+// Charts drawn as SVG by the application itself: no chart library, no remote asset.
+// Every chart sits next to its table (see DataTable), so no value is carried by colour alone.
+import { useState, type ReactNode } from "react";
+import { useI18n } from "./i18n";
+
+export const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)",
+  "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"];
+
+interface Tip { x: number; y: number; text: string }
+
+function Frame({ title, subtitle, legend, children }:
+  { title: string; subtitle: string; legend?: ReactNode; children: ReactNode }) {
+  return (
+    <figure className="chart">
+      <figcaption><strong>{title}</strong><span>{subtitle}</span></figcaption>
+      {legend}
+      {children}
+    </figure>
+  );
+}
+
+function Tooltip({ tip }: { tip: Tip | null }) {
+  if (!tip) return null;
+  return <div className="tooltip" role="status" style={{ insetInlineStart: tip.x, insetBlockStart: tip.y }}>{tip.text}</div>;
+}
+
+function useTip(): [Tip | null, (event: React.MouseEvent, text: string) => void, () => void] {
+  const [tip, setTip] = useState<Tip | null>(null);
+  const show = (event: React.MouseEvent, text: string) => {
+    const box = (event.currentTarget as Element).closest(".plot")?.getBoundingClientRect();
+    if (box) setTip({ x: event.clientX - box.left + 12, y: event.clientY - box.top + 12, text });
+  };
+  return [tip, show, () => setTip(null)];
+}
+
+export interface Bar { label: string; value: number | null; hollow?: boolean; note?: string;
+  /** Shown in place of the value, when the value would mislead (a window still open). */
+  text?: string }
+
+/** Horizontal bars, one series: magnitude by category, value at the tip. */
+export function BarChart({ title, subtitle, bars, unit = "", max, digits = 1 }:
+  { title: string; subtitle: string; bars: Bar[]; unit?: string; max?: number; digits?: number }) {
+  const { num, t } = useI18n();
+  const [tip, show, hide] = useTip();
+  const top = max ?? Math.max(1, ...bars.map((b) => b.value ?? 0)) * 1.12;
+  const rowHeight = 30, labelWidth = 92, width = 640, plotWidth = width - labelWidth - 70;
+  return (
+    <Frame title={title} subtitle={subtitle}>
+      <div className="plot">
+        <svg viewBox={`0 0 ${width} ${bars.length * rowHeight + 8}`} role="img" aria-label={title}>
+          <line x1={labelWidth} x2={labelWidth} y1={0} y2={bars.length * rowHeight + 4} className="axis" />
+          {bars.map((bar, index) => {
+            const y = index * rowHeight + 7, length = bar.value === null ? 0 : (bar.value / top) * plotWidth;
+            const text = bar.text ?? (bar.value === null ? t("withheld") : `${num(bar.value, digits)}${unit}`);
+            return (
+              <g key={bar.label} onMouseMove={(e) => show(e, `${bar.label}: ${text}${bar.note ? ` · ${bar.note}` : ""}`)}
+                 onMouseLeave={hide}>
+                <rect x={0} y={y - 7} width={width} height={rowHeight} fill="transparent" />
+                <text x={labelWidth - 8} y={y + 12} textAnchor="end" className="tick">{bar.label}</text>
+                {bar.value !== null && length > 0 && (
+                  <path d={`M${labelWidth},${y} h${Math.max(0, length - 4)} a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h${-Math.max(0, length - 4)} z`}
+                        fill={bar.hollow ? "var(--surface)" : SERIES[0]} stroke={SERIES[0]}
+                        strokeWidth={bar.hollow ? 1.5 : 0} />
+                )}
+                <text x={labelWidth + length + 6} y={y + 13} className="value">{text}</text>
+              </g>
+            );
+          })}
+        </svg>
+        <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}
+
+export interface Point { x: number; y: number | null }
+
+/** One line over an ordered numeric axis. */
+export function LineChart({ title, subtitle, points, xLabel }:
+  { title: string; subtitle: string; points: Point[]; xLabel: string }) {
+  const { num } = useI18n();
+  const [tip, show, hide] = useTip();
+  const known = points.filter((p): p is { x: number; y: number } => p.y !== null);
+  if (known.length < 2) return null;
+  const width = 640, height = 220, left = 44, right = 20, topPad = 14, bottom = 34;
+  const xs = known.map((p) => p.x), ys = known.map((p) => p.y);
+  const yMax = Math.max(...ys) * 1.1, yMin = Math.min(0, ...ys);
+  const px = (x: number) => left + ((x - Math.min(...xs)) / (Math.max(...xs) - Math.min(...xs) || 1)) * (width - left - right);
+  const py = (y: number) => topPad + (1 - (y - yMin) / (yMax - yMin || 1)) * (height - topPad - bottom);
+  const ticks = [0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3);
+  return (
+    <Frame title={title} subtitle={subtitle}>
+      <div className="plot">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={left} x2={width - right} y1={py(tick)} y2={py(tick)} className="grid" />
+              <text x={left - 6} y={py(tick) + 4} textAnchor="end" className="tick">{num(tick, 2)}</text>
+            </g>
+          ))}
+          <polyline points={known.map((p) => `${px(p.x)},${py(p.y)}`).join(" ")} fill="none"
+                    stroke={SERIES[0]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {known.map((p) => (
+            <g key={p.x} onMouseMove={(e) => show(e, `${xLabel} ${p.x}: ${num(p.y, 3)}`)} onMouseLeave={hide}>
+              <circle cx={px(p.x)} cy={py(p.y)} r={12} fill="transparent" />
+              <circle cx={px(p.x)} cy={py(p.y)} r={4.5} fill={SERIES[0]} stroke="var(--surface)" strokeWidth={2} />
+              <text x={px(p.x)} y={height - 14} textAnchor="middle" className="tick">{p.x}</text>
+            </g>
+          ))}
+          <text x={(left + width - right) / 2} y={height - 1} textAnchor="middle" className="tick">{xLabel}</text>
+        </svg>
+        <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}
+
+export interface Stack { label: string; parts: { key: string; value: number | null }[] }
+
+/** Horizontal bars stacked to 100 %: composition of each row. Colour follows the part's
+    key in a fixed order, so a part keeps its colour in every chart of the run. */
+export function StackedBars({ title, subtitle, stacks, keys, keyLabel }:
+  { title: string; subtitle: string; stacks: Stack[]; keys: string[]; keyLabel: (key: string) => string }) {
+  const { num, t } = useI18n();
+  const [tip, show, hide] = useTip();
+  const shown = keys.slice(0, SERIES.length);
+  const rowHeight = 30, labelWidth = 92, width = 640, plotWidth = width - labelWidth - 12;
+  return (
+    <Frame title={title} subtitle={subtitle} legend={
+      <ul className="legend">
+        {shown.map((key, i) => <li key={key}><span className="swatch" style={{ background: SERIES[i] }} />{keyLabel(key)}</li>)}
+      </ul>}>
+      <div className="plot">
+        <svg viewBox={`0 0 ${width} ${stacks.length * rowHeight + 8}`} role="img" aria-label={title}>
+          {stacks.map((stack, row) => {
+            const y = row * rowHeight + 7;
+            let x = labelWidth;
+            return (
+              <g key={stack.label}>
+                <text x={labelWidth - 8} y={y + 12} textAnchor="end" className="tick">{stack.label}</text>
+                {shown.map((key, i) => {
+                  const part = stack.parts.find((p) => p.key === key);
+                  if (!part || part.value === null) return null;
+                  const w = (part.value / 100) * plotWidth, x0 = x;
+                  x += w;
+                  const label = `${stack.label} · ${keyLabel(key)}: ${num(part.value)} %`;
+                  return (
+                    <g key={key} onMouseMove={(e) => show(e, label)} onMouseLeave={hide}>
+                      <rect x={x0 + 1} y={y} width={Math.max(0, w - 2)} height={18} fill={SERIES[i]} />
+                      {w > 44 && <text x={x0 + w / 2} y={y + 13} textAnchor="middle" className="inside">{num(part.value, 0)} %</text>}
+                    </g>
+                  );
+                })}
+                {stack.parts.some((p) => p.value === null) &&
+                  <text x={Math.min(x + 6, width - 60)} y={y + 13} className="tick">{t("withheld")}</text>}
+              </g>
+            );
+          })}
+        </svg>
+        <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}

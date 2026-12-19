@@ -18,6 +18,10 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | weasyprint | 70.0 | BSD-3-Clause | optional (`pip install .[pdf]`): PDF reports; needs Pango on the system |
 | umap-learn | 0.6.0 | BSD-3-Clause | optional (`pip install .[umap]`), development |
 | matplotlib | 3.11.2 | PSF-based (BSD-compatible) | development: imported by the thesis scripts that the oracle tests run |
+| fastapi | 0.168.3 | MIT | optional (`pip install .[web]`): web application |
+| uvicorn | 0.58.0 | BSD-3-Clause | optional (`web`): the server process |
+| sqlalchemy | 2.1.10 | MIT | optional (`web`): accounts, studies, jobs and audit log (SQLite or PostgreSQL) |
+| httpx | 0.29.0 | BSD-3-Clause | development: client of the API tests; never used by the application |
 | pytest | 9.2.0 | MIT | development |
 | ruff | 0.17.8 | MIT | development |
 | mypy | 2.5.0 | MIT | development |
@@ -25,12 +29,26 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 The language-model layer adds no dependency: its client is the standard
 library's `http.client` behind the egress guard, and no vendor SDK is used.
 
+The web interface (`web/`) is built with Node and pinned by `web/package-lock.json`:
+
+| Package | Locked version | Licence | Use |
+|---|---|---|---|
+| react, react-dom | 19.3.1 | MIT | runtime of the interface (bundled into the build) |
+| vite | 6.4.6 | MIT | build |
+| @vitejs/plugin-react | 4.7.0 | MIT | build |
+| typescript | 5.9.3 | Apache-2.0 | build: type checking |
+| playwright | 1.63.0 | Apache-2.0 | development: end-to-end browser test (`web/e2e/package-lock.json`) |
+
+The interface uses no component, routing or chart library and no web font: charts
+are SVG drawn by the application, and the bundle contains no address of another
+host (`tests/test_web.py` scans it). The built bundle is not committed.
+
 Rules for adding a dependency: an open-source licence on the list above (MIT,
 BSD, Apache-2.0, or equivalent permissive terms); no network call at run time;
 an entry in this table; a regenerated lock file:
 
 ```bash
-uv pip compile pyproject.toml --extra dev --extra pdf --universal --python-version 3.11 --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --extra dev --extra pdf --extra web --universal --python-version 3.11 --generate-hashes -o requirements.lock
 ```
 
 A CI check on licences is planned with the packaging milestone; until then this

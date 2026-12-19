@@ -1,0 +1,221 @@
+"""SQLAlchemy models and session helpers (SQLite on one machine, PostgreSQL on a server)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import DDL, ForeignKey, String, Text, create_engine, event, select
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+
+ROLES = ("administrator", "analyst", "reviewer", "decision_maker")
+SESSION_HOURS = 8
+_SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
+
+
+def now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    role: Mapped[str] = mapped_column(String(20))
+    password: Mapped[str] = mapped_column(String(200))
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Login(Base):
+    """A browser session. Only the hash of its token is stored."""
+
+    __tablename__ = "logins"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column()
+
+
+class Study(Base):
+    __tablename__ = "studies"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    pack_path: Mapped[str] = mapped_column(Text)
+    pack_id: Mapped[str] = mapped_column(String(100))
+    data_dir: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Run(Base):
+    __tablename__ = "runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    study_id: Mapped[int] = mapped_column(ForeignKey("studies.id"))
+    run_id: Mapped[str] = mapped_column(String(32), default="")   # identifier of the run registry
+    directory: Mapped[str] = mapped_column(Text)
+    vault: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="queued")   # queued running done failed
+    summary: Mapped[str] = mapped_column(Text, default="{}")
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))            # run | draft
+    run_pk: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    params: Mapped[str] = mapped_column(Text, default="{}")
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    step: Mapped[str] = mapped_column(String(40), default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    result: Mapped[str] = mapped_column(Text, default="{}")
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(default=None)
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
+class AuditEvent(Base):
+    """Append-only: who, when, what, on which study and run. Never row-level content."""
+
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(default=now)
+    actor: Mapped[str] = mapped_column(String(64))
+    role: Mapped[str] = mapped_column(String(20))
+    action: Mapped[str] = mapped_column(String(40))
+    study_id: Mapped[int | None] = mapped_column(default=None)
+    run_pk: Mapped[int | None] = mapped_column(default=None)
+    detail: Mapped[str] = mapped_column(Text, default="{}")
+
+
+# The audit log cannot be rewritten through the application's own connection.
+for _operation in ("UPDATE", "DELETE"):
+    event.listen(AuditEvent.__table__, "after_create", DDL(
+        f"CREATE TRIGGER audit_log_no_{_operation.lower()} BEFORE {_operation} ON audit_log "
+        "BEGIN SELECT RAISE(ABORT, 'the audit log is append-only'); END"
+    ).execute_if(dialect="sqlite"))
+event.listen(AuditEvent.__table__, "after_create", DDL(
+    "CREATE FUNCTION audit_log_append_only() RETURNS trigger AS $$ BEGIN "
+    "RAISE EXCEPTION 'the audit log is append-only'; END $$ LANGUAGE plpgsql; "
+    "CREATE TRIGGER audit_log_guard BEFORE UPDATE OR DELETE ON audit_log "
+    "FOR EACH ROW EXECUTE FUNCTION audit_log_append_only()").execute_if(dialect="postgresql"))
+
+
+class Database:
+    def __init__(self, url: str) -> None:
+        connect = {"check_same_thread": False} if url.startswith("sqlite") else {}
+        self.engine: Engine = create_engine(url, connect_args=connect)
+        Base.metadata.create_all(self.engine)
+        self._factory = sessionmaker(self.engine, expire_on_commit=False)
+
+    @contextmanager
+    def session(self) -> Iterator[Session]:
+        with self._factory() as session:
+            try:
+                yield session
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+
+    def audit(self, actor: str, role: str, action: str, *, study_id: int | None = None,
+              run_pk: int | None = None, **detail: Any) -> None:
+        with self.session() as session:
+            session.add(AuditEvent(actor=actor, role=role, action=action, study_id=study_id,
+                                   run_pk=run_pk, detail=json.dumps(detail, sort_keys=True, default=str)))
+
+
+# ---- passwords and sessions ---------------------------------------------------------
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, **_SCRYPT)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        scheme, salt, digest = stored.split("$")
+        if scheme != "scrypt":
+            return False
+        candidate = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt),
+                                   **_SCRYPT)
+    except (ValueError, TypeError):
+        return False
+    return secrets.compare_digest(candidate.hex(), digest)
+
+
+def check_password_rules(password: str) -> None:
+    if len(password) < 12:
+        raise ValueError("a password has at least 12 characters")
+
+
+def create_user(db: Database, username: str, role: str, password: str) -> User:
+    if role not in ROLES:
+        raise ValueError(f"role must be one of {ROLES}")
+    username = username.strip()
+    if not username or len(username) > 64 or not username.replace("-", "").replace("_", "") \
+            .replace(".", "").isalnum():
+        raise ValueError("a user name is made of letters, digits, dots, hyphens and underscores")
+    check_password_rules(password)
+    with db.session() as session:
+        if session.scalar(select(User).where(User.username == username)):
+            raise ValueError(f"user `{username}` exists")
+        user = User(username=username, role=role, password=hash_password(password))
+        session.add(user)
+    return user
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("ascii", "ignore")).hexdigest()
+
+
+def open_login(db: Database, user: User) -> str:
+    token = secrets.token_urlsafe(32)
+    with db.session() as session:
+        session.add(Login(token_hash=_token_hash(token), user_id=user.id,
+                          expires_at=now() + timedelta(hours=SESSION_HOURS)))
+    return token
+
+
+def user_of_token(db: Database, token: str | None) -> User | None:
+    if not token:
+        return None
+    with db.session() as session:
+        login = session.get(Login, _token_hash(token))
+        if login is None or login.expires_at < now():
+            return None
+        user = session.get(User, login.user_id)
+        return user if user is not None and user.active else None
+
+
+def close_login(db: Database, token: str | None) -> None:
+    if token:
+        with db.session() as session:
+            login = session.get(Login, _token_hash(token))
+            if login is not None:
+                session.delete(login)
+
+
+def close_logins_of(db: Database, user_id: int) -> None:
+    with db.session() as session:
+        for login in session.scalars(select(Login).where(Login.user_id == user_id)):
+            session.delete(login)
