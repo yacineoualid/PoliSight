@@ -122,10 +122,14 @@ def test_engine_has_no_case_specific_strings() -> None:
 
 
 def test_library_layering_and_no_network_client() -> None:
-    """The analytics library imports no web, database or HTTP dependency."""
-    forbidden = {"fastapi", "starlette", "sqlalchemy", "requests", "httpx", "urllib", "socket",
-                 "http", "aiohttp", "openai"}
+    """The analytics library imports no web or database dependency, and one module owns the network."""
+    forbidden = {"fastapi", "starlette", "sqlalchemy", "requests", "httpx", "urllib3", "aiohttp",
+                 "openai", "ollama", "anthropic", "huggingface_hub", "transformers"}
+    network = {"urllib", "socket", "http", "ssl", "ftplib", "smtplib", "asyncio", "socketserver"}
+    # The egress guard opens connections; the stub is a loopback server used by tests.
+    owners = {"egress.py": network, "stub.py": {"http"}}
     for path in LIBRARY.rglob("*.py"):
+        allowed = owners.get(path.name, set()) if path.parent.name == "llm" else set()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             modules = []
@@ -134,7 +138,9 @@ def test_library_layering_and_no_network_client() -> None:
             elif isinstance(node, ast.ImportFrom) and node.module:
                 modules = [node.module]
             for module in modules:
-                assert module.split(".")[0] not in forbidden, f"{path.name} imports {module}"
+                top = module.split(".")[0]
+                assert top not in forbidden, f"{path.name} imports {module}"
+                assert top not in network - allowed, f"{path.name} imports {module}"
 
 
 def test_no_data_file_is_tracked() -> None:

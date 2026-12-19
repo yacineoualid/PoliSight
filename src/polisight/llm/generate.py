@@ -1,0 +1,286 @@
+"""Generation of drafts: prompt, call, guardrails, one repair, fallback, review.
+
+Whatever the model answers, nothing here is shown as a result: every text is a draft
+with the evidence pack it was written from, and only a reviewer's acceptance releases it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from polisight.core.pack import Pack
+from polisight.llm.client import Client, LLMError
+from polisight.llm.evidence import build_evidence, render
+from polisight.llm.guardrails import Rules, Violation, check_answer, check_item
+from polisight.llm.schema import STATUS_NOTE, TASKS, Claim, InsightItem, LimitItem, _Item, item_model
+from polisight.llm.schema import output_schema as schema_of
+
+PROMPT_DIR = Path(__file__).parent / "prompts"
+PROMPT_VERSION = "v1"
+LANGUAGE_NAMES = {"en": "English", "fr": "French", "ar": "Arabic"}
+MAX_ITEMS = 8
+REPAIR_MARKER = "REPAIR"
+REVIEW_STATES = ("draft", "accepted", "edited", "rejected")
+RELEASED_STATES = {"accepted", "edited"}
+
+
+class DraftError(ValueError):
+    """A draft cannot be generated, found or reviewed."""
+
+
+def prompt_version(task: str) -> str:
+    return f"{task}.{PROMPT_VERSION}"
+
+
+def _template(name: str) -> str:
+    path = PROMPT_DIR / f"{name}.{PROMPT_VERSION}.md"
+    if not path.is_file():
+        raise DraftError(f"no prompt file for `{name}` at version {PROMPT_VERSION}")
+    return path.read_text(encoding="utf-8").strip()
+
+
+def _fill(text: str, values: dict[str, str]) -> str:
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", value)
+    return text
+
+
+def render_messages(evidence: dict[str, Any]) -> tuple[list[dict[str, str]], str]:
+    """Messages of a task for an evidence pack, and the hash of the rendered prompt."""
+    task, language = evidence["task"], evidence["language"]
+    values = {
+        "language_name": LANGUAGE_NAMES.get(language, language),
+        "min_cell": str(evidence["rules"]["min_cell"]),
+        "max_items": str(MAX_ITEMS),
+        "segments": ", ".join(evidence.get("segments", [])),
+        "status_note": STATUS_NOTE.get(language, STATUS_NOTE["en"]),
+    }
+    system = _fill(_template("system"), values)
+    user = _fill(_template("user"), {
+        "task": _fill(_template(task), values),
+        "schema": json.dumps(schema_of(task), ensure_ascii=False),
+        "evidence": render(evidence),
+    })
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    digest = hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return messages, digest
+
+
+def repair_message(schema: list[Violation], per_item: list[list[Violation]]) -> str:
+    problems = [v.message for v in schema]
+    for position, violations in enumerate(per_item):
+        problems += [f"item {position}: [{v.check}] {v.message}" for v in violations]
+    listed = "\n".join(f"- {p}" for p in problems[:20])
+    return (f"{REPAIR_MARKER}. Your previous answer was rejected by automatic checks:\n{listed}\n"
+            "Answer again with the complete JSON object. Keep the items that had no problem, "
+            "correct or remove the others, and follow every rule.")
+
+
+def fallback_items(evidence: dict[str, Any]) -> list[_Item]:
+    """Deterministic text when the model gives nothing usable: the statements themselves."""
+    task = evidence["task"]
+    if task == "narration":
+        return [InsightItem(claims=[Claim(text=f["statement"], cites=[f["id"]])])
+                for f in evidence["findings"] if f["statement"]]
+    if task == "limits":
+        return [LimitItem(limit_id=limit["id"], claims=[Claim(text=limit["limit"], cites=[limit["id"]])])
+                for limit in evidence["limits"]]
+    return []   # no deterministic text exists for the other tasks: nothing is drafted
+
+
+@dataclass
+class Generation:
+    task: str
+    pack_id: str
+    part: str
+    outcome: str                      # accepted | repaired | partial | fallback
+    drafts: list[dict[str, Any]]
+    answers: list[str] = field(default_factory=list)
+    first: list[Violation] = field(default_factory=list)     # violations of the first answer
+    final: list[Violation] = field(default_factory=list)     # violations left after the repair
+    proposed: int = 0                 # items of the last answer
+    schema_valid_first: bool = False
+    error: str = ""
+    log: dict[str, Any] = field(default_factory=dict)
+
+
+def _envelope(item: _Item, number: int, evidence: dict[str, Any], generation: dict[str, Any],
+              source: str) -> dict[str, Any]:
+    return {
+        "id": f"D-{evidence['pack_id']}-{evidence['task']}-{number:02d}",
+        "kind": evidence["task"], "language": evidence["language"], "source": source,
+        **item.model_dump(),
+        "review": {"state": "draft", "reviewer": None, "at": None},
+        "generation": generation,
+    }
+
+
+def generate(client: Client, evidence: dict[str, Any], pack: Pack) -> Generation:
+    """One task on one evidence pack: at most two calls to the model, then the guardrails decide."""
+    task = evidence["task"]
+    rules = rules_of(evidence, pack)
+    messages, digest = render_messages(evidence)
+    schema = schema_of(task)
+    meta = {"model": client.config.model, "prompt_version": prompt_version(task), "prompt_hash": digest,
+            "evidence_pack": evidence["pack_id"], "temperature": client.config.temperature,
+            "seed": client.config.seed}
+    result = Generation(task=task, pack_id=evidence["pack_id"], part=evidence.get("part", "all"),
+                        outcome="fallback", drafts=[])
+    items: list[_Item] = []
+    per_item: list[list[Violation]] = []
+    try:
+        answer = client.chat(messages, schema, name=task).text
+        result.answers.append(answer)
+        items, per_item, broken = check_answer(answer, rules)
+        result.schema_valid_first = not broken
+        result.first = broken + [v for group in per_item for v in group]
+        result.final = list(result.first)
+        result.outcome = "accepted"
+        if result.first:
+            conversation = [*messages, {"role": "assistant", "content": answer},
+                            {"role": "user", "content": repair_message(broken, per_item)}]
+            answer = client.chat(conversation, schema, name=task).text
+            result.answers.append(answer)
+            items, per_item, broken = check_answer(answer, rules)
+            result.final = broken + [v for group in per_item for v in group]
+            result.outcome = "repaired" if not result.final else "partial"
+    except LLMError as exc:
+        result.error = str(exc)
+        items, per_item = [], []
+    result.proposed = len(items)
+    kept = [item for item, violations in zip(items, per_item, strict=True) if not violations]
+    source = "model"
+    if not kept:
+        result.outcome, source = "fallback", "template"
+        kept = fallback_items(evidence)
+        meta = {**meta, "model": None}
+    result.drafts = [_envelope(item, n, evidence, meta, source) for n, item in enumerate(kept, 1)]
+    result.log = {
+        "event": "generation", "task": task, "pack_id": evidence["pack_id"], "part": result.part,
+        **{k: meta[k] for k in ("prompt_version", "prompt_hash", "temperature", "seed")},
+        "model": client.config.model, "messages": messages, "answers": result.answers,
+        "violations_first": [[v.check, v.message] for v in result.first],
+        "violations_final": [[v.check, v.message] for v in result.final],
+        "outcome": result.outcome, "error": result.error, "drafts": [d["id"] for d in result.drafts],
+    }
+    return result
+
+
+def rules_of(evidence: dict[str, Any], pack: Pack) -> Rules:
+    terms = [t for group in pack.llm.policy_terms.values() for t in group]
+    nouns = [n for group in pack.llm.unit_nouns.values() for n in group]
+    return Rules.from_pack(evidence, terms, nouns)
+
+
+# ---- store of a run: evidence packs, drafts, log ------------------------------------
+
+
+def _llm_dir(run_dir: Path) -> Path:
+    return run_dir / "llm"
+
+
+def load_drafts(run_dir: Path) -> list[dict[str, Any]]:
+    path = _llm_dir(run_dir) / "drafts.json"
+    return json.loads(path.read_text(encoding="utf-8"))["drafts"] if path.is_file() else []
+
+
+def _save_drafts(run_dir: Path, drafts: list[dict[str, Any]]) -> None:
+    folder = _llm_dir(run_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "drafts.json").write_text(
+        json.dumps({"drafts": drafts}, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+        encoding="utf-8")
+
+
+def _log(run_dir: Path, entry: dict[str, Any]) -> None:
+    folder = _llm_dir(run_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "log.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def released_findings(run_dir: Path) -> dict[str, Any]:
+    path = run_dir / "exports" / "findings.json"
+    if not path.is_file():
+        raise DraftError(f"{path} is missing: run `polisight report` on this run first. The language "
+                         "layer reads released findings only.")
+    doc: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return doc
+
+
+def draft_tasks(run_dir: Path, pack: Pack, client: Client, tasks: list[str] | None = None,
+                language: str = "en", *, include_candidates: bool = False,
+                question: str | None = None) -> list[Generation]:
+    """Generate the drafts of a run. Reviewed drafts are never overwritten."""
+    doc = released_findings(run_dir)
+    existing = {d["id"]: d for d in load_drafts(run_dir)}
+    generations = []
+    for task in tasks or [t for t in TASKS if t != "qa"]:
+        if task not in TASKS:
+            raise DraftError(f"unknown task `{task}`")
+        if task == "qa" and not question:
+            raise DraftError("the `qa` task needs a question")
+        packs = build_evidence(doc, pack, task, language, include_candidates=include_candidates,
+                               question=question if task == "qa" else None,
+                               context_tokens=client.config.context_tokens)
+        for evidence in packs:
+            folder = _llm_dir(run_dir) / "evidence"
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{evidence['pack_id']}.json").write_text(
+                json.dumps(evidence, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                encoding="utf-8")
+            generation = generate(client, evidence, pack)
+            _log(run_dir, generation.log)
+            for draft in generation.drafts:
+                if existing.get(draft["id"], {}).get("review", {}).get("state", "draft") == "draft":
+                    existing[draft["id"]] = draft
+            generations.append(generation)
+    _save_drafts(run_dir, sorted(existing.values(), key=lambda d: d["id"]))
+    return generations
+
+
+def item_of(draft: dict[str, Any]) -> _Item:
+    model = item_model(draft["kind"])
+    return model.model_validate({k: draft[k] for k in model.model_fields if k in draft})
+
+
+def review(run_dir: Path, pack: Pack, draft_id: str, state: str, reviewer: str, *,
+           content: dict[str, Any] | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """Record a reviewer's decision. An edited text passes the guardrails again or is refused."""
+    if state not in REVIEW_STATES[1:]:
+        raise DraftError(f"state must be one of {REVIEW_STATES[1:]}")
+    if not reviewer.strip():
+        raise DraftError("a reviewer is required")
+    drafts = load_drafts(run_dir)
+    draft = next((d for d in drafts if d["id"] == draft_id), None)
+    if draft is None:
+        raise DraftError(f"no draft `{draft_id}` in this run")
+    if (state == "edited") != (content is not None):
+        raise DraftError("`edited` goes with new content, and only `edited` does")
+    if content is not None:
+        path = _llm_dir(run_dir) / "evidence" / f"{draft['generation']['evidence_pack']}.json"
+        evidence = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            item = item_model(draft["kind"]).model_validate(content)
+        except ValueError as exc:
+            raise DraftError(f"the edited content does not follow the schema: {exc}") from exc
+        violations = check_item(item, rules_of(evidence, pack))
+        if violations:
+            raise DraftError("the edited text is refused: " + "; ".join(
+                f"[{v.check}] {v.message}" for v in violations[:5]))
+        draft.update(item.model_dump())
+    at = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+    draft["review"] = {"state": state, "reviewer": reviewer, "at": at}
+    _save_drafts(run_dir, drafts)
+    _log(run_dir, {"event": "review", "draft": draft_id, "state": state, "reviewer": reviewer, "at": at})
+    return draft
+
+
+def released_drafts(run_dir: Path) -> list[dict[str, Any]]:
+    """Drafts that a reviewer accepted: the only generated text that may be shown as a result."""
+    return [d for d in load_drafts(run_dir) if d["review"]["state"] in RELEASED_STATES]

@@ -45,9 +45,23 @@ Milestone 3 (disclosure gate and reports)
 
 Known limits, stated in section 16: the gate protects each table and its named totals but does not search for combinations across different tables (M3-9); PDF output is not byte-identical across runs (M3-12); Word reports have no figures (M3-10); numbers use a decimal point in French too (M3-11).
 
+Milestone 4 (local language-model layer)
+
+- `src/polisight/llm`: egress guard (`egress`), client of OpenAI-compatible servers without SDK (`client`), evidence packs built from `exports/findings.json` (`evidence`), versioned prompts (`prompts/`), output schemas (`schema`), number reader (`numbers`), wording linter in English, French and Arabic (`lint`), guardrails (`guardrails`), generation with one repair then fallback, drafts and review (`generate`), stub server (`stub`), evaluation harness (`eval`), server check (`doctor`).
+- CLI: `polisight llm doctor | draft | review | eval | stub`. All print counts and identifiers, never generated text (except `eval --show-text`).
+- Pack: `llm.policy_terms` and `llm.unit_nouns` (vocabulary of the case for the wording rules).
+- `tools/build_gold_evidence.py` writes `reference/gold/dz_startup_label.evidence.yaml` from the public aggregate outputs and the published values, under the minimum cell rule.
+- Tests: 177 (25 new). `pytest -m guardrails` (18 tests), `pytest -m no_egress` (also run by CI inside a loopback-only network namespace), and evidence packs added to `pytest -m disclosure`.
+- No dependency added.
+- Administrator and reviewer notes: `docs/LLM.md`. Decisions: `docs/SPEC.md` section 17.
+
+Not delivered in milestone 4, with reasons in section 17: the start-up check that Ollama cloud features are disabled (no API exposes it; `llm doctor` prints the remedy, M4-3); the `setup_suggestion` task (needs the study set-up step of milestone 5, M4-8); accepted drafts are not yet inserted in reports (review screen and audit log are milestone 5, M4-16); generation in Arabic (M4-22).
+
+To decide (M4-18): the minimum cell rule withholds from the harness evidence four published figures, among them the +190 % median growth of the 7 atypical cases of the documented space, which gold points I10 and C4 expect. Either the rule stays as it is and those gold points drop the figure, or the author states that this figure may be shown.
+
 ## Waiting for the author
 
-Two commands on the real data. Neither prints anything at unit level.
+Two commands on the real data and one on the model server. None prints anything at unit level.
 
 1. Replication table (milestone 2, still to be pasted back):
 
@@ -80,6 +94,24 @@ Paste back the output of the last command, and say whether the report reads corr
 ## Next
 
 Milestone 4: local LLM layer (egress guard, client, evidence packs built from `exports/findings.json`, prompts, guardrails, stub server, evaluation harness, `polisight llm doctor`).
+
+3. Evaluation harness on real Gemma (milestone 4). No restricted data are involved: the evidence is the public aggregate file. On the machine of the model server, first:
+
+```bash
+polisight llm doctor --base-url http://localhost:11434/v1 --model <local gemma tag>
+```
+
+then, if it ends with `usable by PoliSight: YES`:
+
+```bash
+polisight llm eval --pack packs/dz_startup_label --gold reference/gold/dz_startup_label.gold.yaml --base-url http://localhost:11434/v1 --model <local gemma tag> --out <directory outside the repository>
+```
+
+Paste back both outputs. The second prints one table (coverage by family, schema validity, unverifiable figures, causal sentences, repairs, fallbacks) and the library versions; it prints no generated text. The texts are written to `<directory>/eval_texts.md` for reading, next to each gold point. Add `--context-tokens <n>` if the server runs with a window larger than 8,192 tokens (`OLLAMA_CONTEXT_LENGTH`), and `--lang fr` for a French run.
+
+## Next
+
+Milestone 5: web application, roles, audit log, expert review workspace (findings and drafts), run comparison.
 
 ## Open questions
 

@@ -22,6 +22,9 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | ruff | 0.17.8 | MIT | development |
 | mypy | 2.5.0 | MIT | development |
 
+The language-model layer adds no dependency: its client is the standard
+library's `http.client` behind the egress guard, and no vendor SDK is used.
+
 Rules for adding a dependency: an open-source licence on the list above (MIT,
 BSD, Apache-2.0, or equivalent permissive terms); no network call at run time;
 an entry in this table; a regenerated lock file:

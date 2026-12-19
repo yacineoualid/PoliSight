@@ -11,7 +11,9 @@ mypy
 pytest
 ```
 
-`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export for cells under the minimum cell size. All three are part of plain `pytest`.
+`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export and every LLM evidence pack for cells under the minimum cell size; `pytest -m guardrails` covers the egress guard and every check applied to generated text; `pytest -m no_egress` runs the whole pipeline against the stub model server with outbound connections blocked (CI repeats it inside a loopback-only network namespace). All are part of plain `pytest`.
+
+After a change to the public aggregate files or to `tools/build_gold_evidence.py`, run `python tools/build_gold_evidence.py`.
 
 Install: `pip install --require-hashes -r requirements.lock && pip install --no-deps -e .` (regenerate the lock with the command in `docs/DEPENDENCIES.md`).
 

@@ -263,6 +263,15 @@ class CohortSpec(_Model):
     term_years: int | None = None
 
 
+class LLMSpec(_Model):
+    """Vocabulary of the case that the wording rules of the language layer need."""
+
+    # Words that name the policy and its instruments, by language (causal-wording linter).
+    policy_terms: dict[str, list[str]] = {}
+    # Nouns that designate units, by language (a count under the minimum cell is refused).
+    unit_nouns: dict[str, list[str]] = {}
+
+
 class Pack(_Model):
     schema_version: int
     id: str
@@ -287,6 +296,7 @@ class Pack(_Model):
     seed: int = 42
     analysis: AnalysisSpec = AnalysisSpec()
     replication: ReplicationSpec | None = None
+    llm: LLMSpec = LLMSpec()
 
     # Set by `load_pack`.
     root: Path = Field(default=Path("."), exclude=True)
