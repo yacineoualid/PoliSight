@@ -18,14 +18,16 @@ des catégories administratives.
 
 ## État du projet
 
-En construction. Jalon 6 sur 7 (`docs/SPEC.md`, section 11) : le moteur de
-préparation des données, deux dossiers d'étude, des générateurs de données
-synthétiques, l'analyse (segmentation, cas atypiques, cohortes, thèmes) et son
-registre de constats, le contrôle de divulgation, les rapports en français et
-en anglais (HTML, Word, PDF), une couche facultative de modèle de langue
-local, l'application web avec rôles, revue d'expert, comparaison d'exécutions
-et journal d'audit, et le conditionnement : image de conteneur, fichier
-Compose, lot d'installation hors ligne. Aucune version n'est encore publiée.
+Les sept jalons de la spécification (`docs/SPEC.md`, section 11) sont
+construits : le moteur de préparation des données, deux dossiers d'étude, des
+générateurs de données synthétiques, l'analyse (segmentation, cas atypiques,
+cohortes, thèmes) et son registre de constats, le contrôle de divulgation,
+les rapports en français et en anglais (HTML, Word, PDF), une couche
+facultative de modèle de langue local, l'application web avec rôles, revue
+d'expert, comparaison d'exécutions et journal d'audit, le conditionnement
+(image de conteneur, fichier Compose, lot hors ligne), et un module séparé
+qui prépare une évaluation d'impact. Aucune version n'est encore publiée, et
+la réplication sur les données de la thèse reste à rapporter par l'auteur.
 
 ## Le voir en deux minutes
 
@@ -92,6 +94,27 @@ lui demander de rédiger des propositions à partir des constats validés. Le
 modèle ne reçoit que des agrégats. Ses réponses sont contrôlées et restent des
 brouillons tant qu'un relecteur ne les a pas acceptées. Un serveur situé hors
 du réseau est refusé. Voir `docs/LLM.md`.
+
+## Préparer une évaluation d'impact
+
+L'analyse de PoliSight ne formule aucune affirmation causale. Un module
+séparé indique ce qu'exigerait une évaluation d'impact ultérieure et ce dont
+l'étude dispose déjà : des segments pour stratifier, un calendrier de
+cohortes, un vivier de comparaison, un résultat observé après l'entrée.
+
+```bash
+polisight counterfactual --pack packs/training_jobseekers --run /tmp/polisight-training/run --data /tmp/polisight-training/data
+```
+
+Lorsqu'un dossier d'étude déclare un vivier de comparaison (des candidats non
+entrés, par exemple) et un résultat observé après l'entrée pour les deux
+groupes, le module calcule aussi une comparaison appariée et, si le même
+résultat est connu avant l'entrée, une différence de différences. Chaque
+chiffre est accompagné des hypothèses dont il dépend, qu'aucune de ces
+données ne permet de vérifier. La sortie est écrite à part, sous son propre
+libellé, et n'entre jamais dans les constats, les rapports ni les entrées
+d'un modèle de langue. Le cas de la thèse n'a pas de vivier de comparaison :
+le module y énumère ce qui manque et ne produit aucune estimation.
 
 ## Données réelles
 

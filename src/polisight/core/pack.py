@@ -272,6 +272,51 @@ class LLMSpec(_Model):
     unit_nouns: dict[str, list[str]] = {}
 
 
+class OutcomeSpec(_Model):
+    """An outcome measured after entry (`post`) and, for a before-after contrast, before it (`pre`)."""
+
+    id: str
+    post: str
+    pre: str | None = None
+    label: dict[str, str] = {}
+
+
+class MatchingSpec(_Model):
+    exact: list[str] = []
+    binned: dict[str, int] = {}  # numeric covariate -> number of quantile bins
+    within_entry_period: bool = True
+    min_group: int = 20  # fewer matched participants than this: no estimate for the group
+
+
+class ComparisonSpec(_Model):
+    """Units that applied and did not enter the programme. Read on request, never stored."""
+
+    label: dict[str, str]
+    source: SourceSpec
+    entry: str  # column of the comparison table that holds the entry period
+
+
+class CounterfactualSpec(_Model):
+    """Materials of a later impact evaluation (separate module; never part of the findings)."""
+
+    comparison: ComparisonSpec | None = None
+    covariates: list[str] = []  # measured before entry, present for both groups
+    outcomes: list[OutcomeSpec] = []
+    matching: MatchingSpec = MatchingSpec()
+
+    @model_validator(mode="after")
+    def _no_identifier(self) -> CounterfactualSpec:
+        if self.comparison is not None:
+            direct = [name for name, column in self.comparison.source.columns.items()
+                      if column.identifier == "direct"]
+            if direct:
+                raise ValueError(f"the comparison source must not read direct identifiers: {direct}")
+        unknown = sorted((set(self.matching.exact) | set(self.matching.binned)) - set(self.covariates))
+        if unknown:
+            raise ValueError(f"matching variables that are not declared covariates: {unknown}")
+        return self
+
+
 class Pack(_Model):
     schema_version: int
     id: str
@@ -297,6 +342,7 @@ class Pack(_Model):
     analysis: AnalysisSpec = AnalysisSpec()
     replication: ReplicationSpec | None = None
     llm: LLMSpec = LLMSpec()
+    counterfactual: CounterfactualSpec = CounterfactualSpec()
 
     # Set by `load_pack`.
     root: Path = Field(default=Path("."), exclude=True)
@@ -327,6 +373,13 @@ class Pack(_Model):
         missing = sorted(set(encoded + extra) - documented)
         if missing:
             raise ValueError(f"variables without a dictionary entry: {missing}")
+        kept = {self.study_table.rename.get(name, name) for name in self.study_table.keep}
+        needed = set(self.counterfactual.covariates)
+        for outcome in self.counterfactual.outcomes:
+            needed |= {outcome.post} | ({outcome.pre} if outcome.pre else set())
+        absent = sorted(needed - kept)
+        if absent:
+            raise ValueError(f"counterfactual variables that the study table does not keep: {absent}")
         return self
 
     def resolve(self, relative: str) -> Path:

@@ -95,6 +95,19 @@ sources:
       - {op: normalise_name, column: full_name, to: name_key, profile: person_name}
       - {op: deduplicate, key: name_key, order_by: months_to_job}
 
+  employment:
+    description: Social-insurance records, months in work before the application and after the course
+    file: {patterns: ["employment_records*.csv"]}
+    columns:
+      trainee_id: {source: "Trainee number", role: linkage_key, identifier: direct}
+      months_worked_before: {source: "Months in work, 12 months before application"}
+      months_worked_after: {source: "Months in work, 12 months after"}
+    transforms:
+      - {op: to_number, column: months_worked_before}
+      - {op: to_number, column: months_worked_after}
+      - {op: canonical_key, column: trainee_id, to: trainee_key}
+      - {op: deduplicate, key: trainee_key, order_by: months_worked_before}
+
 name_profiles:
   person_name:
     remove_tokens: [MR, MRS, MS, MISS, DR]
@@ -107,6 +120,13 @@ linkage:
     right_key: trainee_key
     take: [attendance_rate, certified]
     matched_when: attendance_rate
+  - id: enrolment_employment
+    right: employment
+    method: exact_key
+    left_key: trainee_key
+    right_key: trainee_key
+    take: [months_worked_before, months_worked_after]
+    matched_when: months_worked_before
   - id: enrolment_followup
     right: followup
     method: normalised_name
@@ -123,9 +143,10 @@ features:
   - {op: equals, column: territory, value: Capital, to: lives_in_capital}
 
 blocks:
-  A: [field, territory, lives_in_capital, gender, age_at_entry, education_ord, months_unemployed, cohort]
+  A: [field, territory, lives_in_capital, gender, age_at_entry, education_ord, months_unemployed, cohort,
+      months_worked_before]
   B: [allowance, hours]
-  C: [certified, attendance_rate, employed_6m, months_to_job]
+  C: [certified, attendance_rate, employed_6m, months_to_job, months_worked_after]
   D: [in_followup]
 
 cohort: {variable: cohort, partial: [2025], term_years: 1}
@@ -154,6 +175,8 @@ study_table:
     - in_followup
     - employed_6m
     - months_to_job
+    - months_worked_before
+    - months_worked_after
     - goal
 
 privacy:
@@ -213,6 +236,58 @@ analysis:
     stopwords: stopwords/en.txt
     n_topics: 5
     official_nomenclature: field
+
+# Materials of a later impact evaluation. Read by `polisight counterfactual` only; the two
+# employment variables are kept out of the analysis spaces, and nothing here reaches the findings.
+counterfactual:
+  comparison:
+    label:
+      en: applicants on the waiting list who did not enter the programme
+      fr: candidats sur liste d'attente qui ne sont pas entrés dans le programme
+    entry: cohort
+    source:
+      description: Waiting list of the employment service, extracted without names or numbers
+      file: {patterns: ["waiting_list*.csv"]}
+      columns:
+        application_year: {source: "Application year", role: cohort}
+        gender_raw: {source: "Gender", role: equity_dimension}
+        district_raw: {source: "District of residence", role: quasi_identifier, identifier: quasi}
+        birth_date_raw: {source: "Date of birth", role: quasi_identifier, identifier: quasi}
+        education_raw: {source: "Highest education level"}
+        months_unemployed_raw: {source: "Months registered as unemployed"}
+        months_worked_before: {source: "Months in work, 12 months before application"}
+        months_worked_after: {source: "Months in work, 12 months after"}
+      transforms:
+        - op: recode_rules
+          column: gender_raw
+          to: gender
+          rules:
+            - {value: woman, startswith: f}
+            - {value: woman, startswith: w}
+            - {value: man, startswith: m}
+        - {op: normalise_label, column: district_raw, to: district}
+        - {op: map_values, column: district, to: territory, table: mappings/territories.yaml, default: Other}
+        - {op: closed_list, column: education_raw, to: education_ord, list: reference_lists/education.yaml, flag: flag_shift}
+        - {op: to_number, column: months_unemployed_raw, to: months_unemployed}
+        - {op: to_number, column: application_year}
+        - {op: to_date, column: birth_date_raw, to: birth_date}
+        - {op: year_difference, year: application_year, date: birth_date, to: age_at_entry}
+        - {op: bounds, column: age_at_entry, min: 16, max: 64}
+        - {op: to_number, column: months_worked_before}
+        - {op: to_number, column: months_worked_after}
+        - {op: copy, column: application_year, to: cohort}
+  covariates: [gender, territory, age_at_entry, education_ord, months_unemployed]
+  outcomes:
+    - id: months_in_work
+      post: months_worked_after
+      pre: months_worked_before
+      label:
+        en: months in work during the twelve months after
+        fr: mois en emploi pendant les douze mois suivants
+  matching:
+    exact: [gender]
+    binned: {age_at_entry: 2, education_ord: 2, months_unemployed: 2}
+    within_entry_period: true
 
 llm:
   policy_terms:

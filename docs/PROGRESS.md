@@ -92,6 +92,20 @@ What was checked where:
 
 Not delivered in milestone 6 (section 19): French translation of the two guides; a Compose default that blocks outbound traffic of the application container (the guide says how to do it at the host firewall); an Ollama overlay; signed images.
 
+Milestone 7 (counterfactual-readiness module)
+
+- `src/polisight/counterfactual`: readiness for an impact evaluation (stratification by segment, cohort calendar, comparison pool, outcome after and before entry, overlap) and, only when a comparison pool and an outcome after entry exist, a matched comparison and a difference in differences with their assumptions, a balance table and figures by segment.
+- Separate by construction: its own package, its own directory in the run (`counterfactual/`), its own label, its own route and tab (analysts and reviewers). A test hashes the run directory before and after: nothing else changes. Nothing of it reaches findings, exports, reports or the language layer.
+- Pack section `counterfactual:`. The first pack declares nothing: the module lists what is missing and produces no estimate, which is the situation of the thesis. The second pack declares a waiting list and an employment outcome.
+- CLI: `polisight counterfactual --pack <pack> --run <run> [--data <directory>]`.
+- Synthetic demonstration (second pack, 900 units, planted gain 1.31 months among the units whose outcome is observed): raw difference +2.18, matched +1.74, difference in differences +1.26, matched difference in differences +1.24. The designs disagree because the generator plants a gap that no file records; the note says how to read that.
+- Tests: 220 (12 new): `pytest -m counterfactual` and two API tests. The browser test opens the new tab.
+- Decisions: `docs/SPEC.md` section 20.
+
+Not delivered in milestone 7 (section 20): several periods before entry and a pre-trend test, staggered-entry estimators, propensity-score or regression adjustment, sensitivity analysis, a review workflow for the design, the note as Word or PDF.
+
+Correction to milestone 6: the figures first written for the second pack (3 segments, stability 0.991, 25 atypical cases) came from an earlier state of its synthetic generator. The committed generator gives 4 segments, stability 0.985 and 28 atypical cases; the line above and pull request 7 were corrected.
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -140,9 +154,13 @@ Paste back both outputs. The second prints one table (coverage by family, schema
 
 ## Next
 
-Milestone 7: counterfactual-readiness module. Outputs separate and labelled; estimates only when a comparison group and post-treatment outcomes exist, with assumptions stated.
+The seven milestones of `docs/SPEC.md` section 11 are built. What remains is the author's:
 
-Before a first release, the author's to do: set the default branch to `main`, merge the stacked pull requests in order, try the Compose installation on a real server, tag.
+- paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
+- set the default branch to `main` and merge the stacked pull requests in order (1 to 8);
+- try the Compose installation on a real server, then tag a first release.
+
+Candidates for later work, none started: what sections 18 to 20 list as not delivered (browser upload and pack editing, unit-level views, single sign-on, French guides, several pre-periods for the counterfactual module).
 
 ## Open questions
 

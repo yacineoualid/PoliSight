@@ -16,13 +16,15 @@ administrative categories.
 
 ## Status
 
-Under construction. Milestone 6 of 7 (`docs/SPEC.md`, section 11): the data
-preparation engine, two study packs, synthetic data generators, the analysis
-(segmentation, atypical cases, cohorts, topics) with its findings store, the
-disclosure gate, the reports in English and French (HTML, Word, PDF), an
-optional local language-model layer, the web application with roles, expert
-review, run comparison and an audit log, and the packaging: a container image,
-a Compose file, an offline bundle. No version is released yet.
+The seven milestones of the specification (`docs/SPEC.md`, section 11) are
+built: the data preparation engine, two study packs, synthetic data
+generators, the analysis (segmentation, atypical cases, cohorts, topics) with
+its findings store, the disclosure gate, the reports in English and French
+(HTML, Word, PDF), an optional local language-model layer, the web application
+with roles, expert review, run comparison and an audit log, the packaging
+(container image, Compose file, offline bundle), and a separate module that
+prepares an impact evaluation. No version is released yet, and the
+replication on the data of the thesis is still to be reported by the author.
 `docs/PROGRESS.md` says where the work stands.
 
 ## See it in two minutes
@@ -157,6 +159,29 @@ Every access is written to an append-only audit log.
 The server listens on this machine only unless `--host` says otherwise, and
 the interface loads nothing from another host.
 
+## Preparing an impact evaluation
+
+PoliSight's analysis makes no causal claim. A separate module says what a
+later impact evaluation would need and what the study already has: segments
+to stratify on, a calendar of cohorts, a comparison pool, an outcome observed
+after entry.
+
+```bash
+polisight counterfactual --pack packs/training_jobseekers --run /tmp/polisight-training/run --data /tmp/polisight-training/data
+```
+
+When a study pack declares a comparison pool (applicants who did not enter,
+for example) and an outcome observed after entry for both groups, the module
+also computes a matched comparison and, with the same outcome before entry, a
+difference in differences. Each figure comes with the assumptions it needs,
+and none of them can be verified with the data. The output is written apart
+(`counterfactual/` in the run), under its own label, and never enters the
+findings, the reports or the input of a language model. In the web
+application it is a separate tab for analysts and reviewers.
+
+The case of the thesis has no comparison pool: for it, the module lists what
+is missing and produces no estimate.
+
 ## Real data
 
 Real data stay outside this repository, always. Pass their directory with
@@ -170,7 +195,7 @@ none of it. A pack is declarative and carries no code.
 
 Two packs are shipped. `dz_startup_label` is the case of the thesis: firms,
 four Excel registers, text in French and Arabic. `training_jobseekers` is a
-fictional second case: individuals, three CSV files, text in English. It
+fictional second case: individuals, CSV files, text in English. It
 exists to show, and to test, that a new case needs a new pack and no change to
 the engine.
 

@@ -11,7 +11,7 @@ mypy
 pytest
 ```
 
-`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export and every LLM evidence pack for cells under the minimum cell size; `pytest -m guardrails` covers the egress guard and every check applied to generated text; `pytest -m no_egress` runs the whole pipeline against the stub model server with outbound connections blocked (CI repeats it inside a loopback-only network namespace). `pytest tests/test_web.py` covers the web application (roles and zones, review, audit log). `pytest -m e2e` drives the built interface in a headless browser, in English and French; it is skipped unless the interface is built. `pytest -m generality` runs the second study pack end to end and scans the engine for vocabulary that belongs to a pack; `pytest -m packaging` covers `polisight demo`, the schema version, the Compose file and the open-source files. All are part of plain `pytest`.
+`pytest -m oracle` compares replication mode with the unchanged thesis script; `pytest -m determinism` runs the pipeline twice and compares every artefact, reports included; `pytest -m disclosure` scans every export and every LLM evidence pack for cells under the minimum cell size; `pytest -m guardrails` covers the egress guard and every check applied to generated text; `pytest -m no_egress` runs the whole pipeline against the stub model server with outbound connections blocked (CI repeats it inside a loopback-only network namespace). `pytest tests/test_web.py` covers the web application (roles and zones, review, audit log). `pytest -m e2e` drives the built interface in a headless browser, in English and French; it is skipped unless the interface is built. `pytest -m generality` runs the second study pack end to end and scans the engine for vocabulary that belongs to a pack; `pytest -m counterfactual` covers the impact-evaluation readiness module: nothing else in a run changes when it is written, every output is labelled and states its assumptions, and no estimate exists without a comparison pool and an outcome after entry; `pytest -m packaging` covers `polisight demo`, the schema version, the Compose file and the open-source files. All are part of plain `pytest`.
 
 After a change under `web/`: `cd web && npm run build` (type check and bundle), then `pytest -m e2e`.
 
@@ -37,6 +37,7 @@ Product
 - No data leaves the organisation's network: no hosted model, no telemetry, no CDN, no runtime download. Model weights are never bundled.
 - Minimum cell size of five on every table, chart, export and LLM input.
 - Never label a unit as fraudulent or as a failure. Segments are not administrative categories. No output is presented as a causal effect.
+- The counterfactual-readiness module is the only place that speaks of effects. It stays in `polisight.counterfactual`, writes to `<run>/counterfactual/` only, and its outputs never enter findings, exports, reports or LLM inputs.
 - The LLM receives validated aggregate findings only, and its text is a draft until a reviewer accepts it.
 - Nothing case-specific in the engine: it belongs in a study pack.
 - Reproduce the thesis scripts first, then refactor. Do not tune parameters to match published numbers; report differences.

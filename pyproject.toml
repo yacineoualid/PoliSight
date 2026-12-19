@@ -54,6 +54,7 @@ markers = [
     "guardrails: egress guard, evidence packs and every check applied to generated text",
     "no_egress: the whole pipeline, language layer included, with outbound connections blocked",
     "packaging: demonstration mode, schema version, Compose file and open-source files",
+    "counterfactual: the impact-evaluation readiness module stays separate, labelled and conditional",
     "generality: a second study pack runs end to end; the engine holds no case vocabulary",
     "e2e: drives the built web application in a browser, in English and French",
 ]

@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
+from polisight.counterfactual import write_design
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.generate import draft_tasks
 from polisight.prep.pipeline import prepare
@@ -62,9 +63,13 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
     analysed = analyse(run_dir, pack)
     _set(db, job_id, step="report")
     bundle = write_reports(run_dir, pack)
+    # Separate from the findings and the reports: its own directory, its own route, its own tab.
+    _set(db, job_id, step="impact design")
+    design = write_design(run_dir, pack, Path(study.data_dir))
     summary = {"units": prepared.summary["units"], "k": analysed.summary["k"],
                "findings": analysed.summary["findings"], "tables": len(bundle.tables),
-               "withheld_cells": bundle.withheld_cells, "structure_retained": bundle.structure_retained}
+               "withheld_cells": bundle.withheld_cells, "structure_retained": bundle.structure_retained,
+               "impact_estimates": design["estimates_produced"]}
     with db.session() as session:
         row = session.get(Run, run.id)
         assert row is not None

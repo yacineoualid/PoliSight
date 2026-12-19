@@ -17,6 +17,7 @@ from polisight import __version__
 from polisight.analysis.pipeline import AnalysisError, analyse
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
+from polisight.counterfactual import CounterfactualError
 from polisight.disclosure.export import DisclosureError
 from polisight.disclosure.scan import scan_exports
 from polisight.llm.client import Client, LLMConfig, LLMError
@@ -122,6 +123,29 @@ def _cmd_report(args: argparse.Namespace) -> int:
         print(f"  {problem}")  # positions and column names only, never a value
     print(f"written to {run / 'exports'}")
     return 0 if not problems else 1
+
+
+def _cmd_counterfactual(args: argparse.Namespace) -> int:
+    from polisight.counterfactual import DIRECTORY, write_design
+
+    pack = load_pack(args.pack)
+    design = write_design(Path(args.run), pack, Path(args.data) if args.data else None)
+    min_cell = pack.privacy.min_cell
+    print("Preparation of an impact evaluation. Separate from the findings of the analysis.")
+    for item in design["conditions"]:
+        print(f"  {item['status']:8s} {item['label']['en']}: {item['detail']['en']}")
+    if not design["estimates_produced"]:
+        print("no estimate produced: a comparison pool and an outcome observed after entry are both required")
+    for outcome in design["outcomes"]:
+        for row in outcome["estimates"]:
+            print(f"  {row['id']:15s} {row['estimate']:+.2f}  95 % interval [{row['ci_low']:+.2f} ; "
+                  f"{row['ci_high']:+.2f}]  participants {mask(row['n_participants'], min_cell)}, "
+                  f"comparison {mask(row['n_comparison'], min_cell)}")
+    if design["estimates_produced"]:
+        print("each estimate holds only under the assumptions listed in the design note; none is an "
+              "established effect")
+    print(f"written to {Path(args.run) / DIRECTORY}")
+    return 0
 
 
 def _llm_config(args: argparse.Namespace) -> LLMConfig:
@@ -468,6 +492,14 @@ def build_parser() -> argparse.ArgumentParser:
                         help="pdf needs WeasyPrint and its system libraries")
     report.set_defaults(run_command=_cmd_report)
 
+    cf = commands.add_parser(
+        "counterfactual",
+        help="prepare an impact evaluation from a finished run (separate from the findings)")
+    cf.add_argument("--pack", required=True)
+    cf.add_argument("--run", required=True, help="run directory written by `prepare` and `analyse`")
+    cf.add_argument("--data", help="data directory that holds the comparison pool, if the pack declares one")
+    cf.set_defaults(run_command=_cmd_counterfactual)
+
     rep = commands.add_parser(
         "replicate", help="compare published values with those obtained on the data (aggregates only)"
     )
@@ -487,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.run_command(args))
     except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
             DisclosureError, ReportError, EgressError, LLMError, DraftError, EvidenceError,
-            EvalError) as exc:
+            EvalError, CounterfactualError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)
         return 2

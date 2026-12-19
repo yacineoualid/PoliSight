@@ -107,6 +107,7 @@ export const api = {
     call<{ job: number }>("POST", `/api/runs/${run}/drafts/generate`, { tasks, language }),
   reviewDraft: (run: number, draft: string, state: string) =>
     call<Draft>("POST", `/api/runs/${run}/drafts/${draft}/review`, { state }),
+  impactDesign: (run: number) => call<ImpactDesign>("GET", `/api/runs/${run}/impact-design`),
   compare: (a: number, b: number) => call<Comparison>("GET", `/api/compare?a=${a}&b=${b}`),
   users: () => call<Account[]>("GET", "/api/admin/users"),
   addUser: (username: string, role: string, password: string) =>
@@ -133,3 +134,27 @@ export async function waitForJob(id: number, onStep: (job: Job) => void): Promis
 
 export const findingCount = (value: RunInfo["summary"]["findings"]): number | null =>
   value === undefined ? null : typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);
+
+type Text2 = Record<Lang, string>;
+export interface ImpactEstimate {
+  id: string; estimate: number; ci_low: number; ci_high: number;
+  n_participants: number; n_comparison: number; assumptions: string[];
+}
+export interface ImpactOutcome {
+  outcome: string; label: Partial<Text2>;
+  estimates: ImpactEstimate[];
+  by_segment: { segment: string; estimate: number | null; ci_low: number | null; ci_high: number | null;
+                n_participants: number | null }[];
+  balance: { variable: string; baseline_outcome: boolean; before: number | null; after: number | null }[];
+}
+export interface ImpactDesign {
+  label: Text2; comparison_pool: Text2 | null; estimates_produced: boolean;
+  conditions: { id: string; label: Text2; status: "met" | "partial" | "not_met"; detail: Text2 }[];
+  stratification: { segment: string; participants: number | null }[];
+  calendar: { cohort: number; window: "complete" | "open"; participants: number | null;
+              comparison: number | null; outcome_observed_participants: number | null;
+              outcome_observed_comparison: number | null }[];
+  outcomes: ImpactOutcome[];
+  assumptions: Record<string, Text2>;
+  estimators: Record<string, Text2>;
+}
