@@ -8,8 +8,10 @@ import pytest
 from polisight.analysis.pipeline import AnalysisResult, analyse
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack, load_pack
+from polisight.disclosure.export import ExportBundle
 from polisight.prep.ops import Context
 from polisight.prep.pipeline import PrepareResult, prepare
+from polisight.reports import write_reports
 from polisight.synth.dz_startup_label import SyntheticStudy, generate
 
 REPO = Path(__file__).resolve().parents[1]
@@ -63,3 +65,18 @@ def product_analysis(pack: Pack, product_run: Run) -> AnalysisResult:
 @pytest.fixture(scope="session")
 def replication_analysis(pack: Pack, replication_run: Run) -> AnalysisResult:
     return analyse(replication_run.out, pack)
+
+
+@pytest.fixture(scope="session")
+def product_exports(pack: Pack, product_run: Run, product_analysis: AnalysisResult) -> ExportBundle:
+    return write_reports(product_run.out, pack)
+
+
+@pytest.fixture(scope="session")
+def small_exports(pack: Pack, tmp_path_factory: pytest.TempPathFactory) -> ExportBundle:
+    """A population of 120 units: most cells are small, and no segmentation is stable."""
+    root = tmp_path_factory.mktemp("small")
+    study = generate(root / "data", n_units=120, seed=3)
+    prepare(pack, study.out_dir, root / "run", root / "vault", mode="product")
+    analyse(root / "run", pack)
+    return write_reports(root / "run", pack)

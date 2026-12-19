@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -103,7 +104,12 @@ def test_no_direct_identifier_in_store(pack: Pack, product_run: Run,
     files = [p for p in product_run.out.rglob("*") if p.is_file()]
     assert files
     for path in files:
-        content = path.read_text(encoding="utf-8")
+        if path.suffix == ".docx":  # a Word report: read the text of its parts
+            with zipfile.ZipFile(path) as archive:
+                content = "".join(archive.read(name).decode("utf-8", errors="ignore")
+                                  for name in archive.namelist() if name.endswith(".xml"))
+        else:
+            content = path.read_text(encoding="utf-8")
         assert "@exemple-synthetique" not in content, path.name
         assert "Prenom0" not in content and "rue Synthétique" not in content, path.name
         for name in names.head(60):

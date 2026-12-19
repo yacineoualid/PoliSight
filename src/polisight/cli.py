@@ -14,11 +14,15 @@ from polisight import __version__
 from polisight.analysis.pipeline import AnalysisError, analyse
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
+from polisight.disclosure.export import DisclosureError
+from polisight.disclosure.scan import scan_exports
 from polisight.prep.ingest import SourceError
 from polisight.prep.linkage import LinkageError
 from polisight.prep.pipeline import PipelineError, prepare
 from polisight.prep.privacy import VaultError
 from polisight.replicate import format_table, mask, replication_rows
+from polisight.reports import FORMATS, ReportError, write_reports
+from polisight.reports.strings import LANGUAGES
 from polisight.synth import generate as generate_synthetic
 from polisight.synth import generators
 
@@ -88,6 +92,27 @@ def _cmd_replicate(args: argparse.Namespace) -> int:
     return 0 if all(r.status != "FAIL" for r in rows) else 1
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    run = Path(args.run)
+    bundle = write_reports(run, pack, languages=args.lang, formats=args.format)
+    merged = sum(item.report.merged_categories for item in bundle.tables.values())
+    print(f"run {bundle.registry['run_id']}  minimum cell {bundle.min_cell}")
+    print(f"tables exported: {len(bundle.tables)}   cells withheld: {bundle.withheld_cells}   "
+          f"small categories merged: {merged}")
+    print(f"findings exported: {len(bundle.findings)}")
+    for name, digest in sorted(bundle.files.items()):
+        if not name.startswith("tables/"):
+            print(f"  {name}  sha256 {digest[:16]}")
+    problems = scan_exports(run / "exports")
+    print(f"disclosure scan of the exports: {'PASS' if not problems else 'FAIL'}"
+          + (f" ({len(problems)} problems)" if problems else ""))
+    for problem in problems[:20]:
+        print(f"  {problem}")  # positions and column names only, never a value
+    print(f"written to {run / 'exports'}")
+    return 0 if not problems else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="polisight", description=__doc__)
     parser.add_argument("--version", action="version", version=_versions())
@@ -119,6 +144,15 @@ def build_parser() -> argparse.ArgumentParser:
                      help="also compute a UMAP projection (needs umap-learn)")
     ana.set_defaults(run_command=_cmd_analyse)
 
+    report = commands.add_parser(
+        "report", help="export protected tables and write the reports of an analysed run")
+    report.add_argument("--pack", required=True)
+    report.add_argument("--run", required=True, help="run directory written by `analyse`")
+    report.add_argument("--lang", nargs="+", choices=LANGUAGES, default=list(LANGUAGES))
+    report.add_argument("--format", nargs="+", choices=FORMATS, default=["html", "docx"],
+                        help="pdf needs WeasyPrint and its system libraries")
+    report.set_defaults(run_command=_cmd_report)
+
     rep = commands.add_parser(
         "replicate", help="compare published values with those obtained on the data (aggregates only)"
     )
@@ -134,7 +168,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.run_command(args))
-    except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError) as exc:
+    except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
+            DisclosureError, ReportError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)
         return 2

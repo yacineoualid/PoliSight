@@ -37,7 +37,14 @@ from polisight.analysis.segmentation import (
 )
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack
-from polisight.findings.model import Filters, Finding, Function, StatisticBuilder, resolve_status
+from polisight.findings.model import (
+    Filters,
+    Finding,
+    Function,
+    Statistic,
+    StatisticBuilder,
+    resolve_status,
+)
 from polisight.validation.filters import descriptive_filters, segmentation_filters
 
 ID = "study_id"
@@ -80,17 +87,32 @@ class _FindingFactory:
     def add(self, kind: str, functions: list[Function], en: str, fr: str, stats: StatisticBuilder,
             filters: Filters, *, subject: dict[str, Any] | None = None,
             robustness: dict[str, Any] | None = None, reason: str = "",
-            limits: list[str] | None = None, questions: list[str] | None = None) -> Finding:
+            limits: list[str] | None = None, questions: list[str] | None = None,
+            quotes: list[Statistic] | None = None) -> Finding:
+        # `quotes`: the statistics whose numbers the sentence states. If one of them is
+        # withheld by the minimum cell rule, the sentence is withheld with it.
+        withheld = any(q.suppressed for q in quotes or [])
+        if withheld:
+            en, fr = WITHHELD_STATEMENT
         finding = Finding(
             id=stats.finding_id, study_id=self.pack.id, run_id=self.run_id, kind=kind,
             status=resolve_status(kind, filters), functions=functions,
-            statement={"template": f"{kind}.v1", "text": {"en": en, "fr": fr}},
+            statement={"template": f"{kind}.v1", "text": {"en": en, "fr": fr},
+                       "withheld": withheld},
             subject=subject or {}, statistics=stats.items, robustness=robustness or {},
             filters=filters, reason=reason, limits=limits or [], expert_questions=questions or [],
             disclosure=stats.disclosure(), provenance=self.provenance,
         )
         self.findings.append(finding)
         return finding
+
+
+WITHHELD_STATEMENT = (
+    "This result rests on a group of fewer units than the minimum cell size; its figures "
+    "are withheld.",
+    "Ce résultat repose sur un groupe plus petit que la taille minimale de cellule ; ses "
+    "chiffres ne sont pas communiqués.",
+)
 
 
 def _pct(value: float) -> str:
@@ -196,17 +218,23 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
     for name in sorted(sizes.index):
         stats.add("segment_share", 100 * sizes[name] / n, unit="%", group=name,
                   numerator_n=int(sizes[name]), denominator_n=n, digits=1)
+    stable = filters.robustness.status == "pass"
+    overlap = seg.silhouette < 0.25
     factory.add(
         "segment_structure", ["allocation", "steering"],
-        f"The {n} units divide into {k} segments. The partition is stable under resampling "
-        f"(adjusted Rand index {chosen['ari_mean']:.3f} ± {chosen['ari_sd']:.3f}). The mean "
-        f"silhouette is {seg.silhouette:.3f}: segments overlap. They are a reading grid of the "
+        f"The {n} units divide into {k} segments. The partition is "
+        f"{'stable' if stable else 'not stable enough'} under resampling (adjusted Rand index "
+        f"{chosen['ari_mean']:.3f} ± {chosen['ari_sd']:.3f}, threshold "
+        f"{spec.segmentation.min_stability:g}). The mean silhouette is {seg.silhouette:.3f}"
+        f"{': segments overlap' if overlap else ''}. Segments are a reading grid of the "
         "population, not categories with rights attached.",
-        f"Les {n} unités se répartissent en {k} segments. La partition est stable au "
-        f"rééchantillonnage (indice de Rand ajusté {chosen['ari_mean']:.3f} ± "
-        f"{chosen['ari_sd']:.3f}). La silhouette moyenne est de {seg.silhouette:.3f} : les "
-        "segments se recouvrent. Ils constituent une grille de lecture de la population, non "
-        "des catégories ouvrant des droits.",
+        f"Les {n} unités se répartissent en {k} segments. La partition "
+        f"{'est stable' if stable else 'n’est pas assez stable'} au rééchantillonnage (indice "
+        f"de Rand ajusté {chosen['ari_mean']:.3f} ± {chosen['ari_sd']:.3f}, seuil "
+        f"{spec.segmentation.min_stability:g}). La silhouette moyenne est de "
+        f"{seg.silhouette:.3f}{' : les segments se recouvrent' if overlap else ''}. Les "
+        "segments constituent une grille de lecture de la population, non des catégories "
+        "ouvrant des droits.",
         stats, filters, subject={"structure": "segmentation", "space": space_name, "k": k},
         robustness={"stability": chosen, "triangulation": seg.triangulation, "pca": seg.pca,
                     "gmm_full_covariance": seg.gmm_full, "cohort_diagnostic": diagnostic},
@@ -260,6 +288,8 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
         for name in sorted(sizes.index):
             stats = factory.stats()
             part = profiles[profiles["segment"] == name]
+            size = stats.add("size", 100 * sizes[name] / n, unit="%", group=name,
+                             numerator_n=int(sizes[name]), denominator_n=n, digits=1)
             for row in part.itertuples():
                 stats.add(f"{row.variable}:{row.statistic}", row.value,
                           unit="%" if row.statistic != "median" else "",
@@ -275,7 +305,8 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                 stats, descriptive_filters(n=int(sizes[name]), min_cell=min_cell,
                                            interpretable=bool(traits[name])),
                 subject={"structure": "segmentation", "segment": name, "traits": traits[name]},
-                questions=[f"Does the profile of {name} match firms or people you know?"])
+                questions=[f"Does the profile of {name} match firms or people you know?"],
+                quotes=[size])
 
         # ------------------------------------------------ exposure to instruments
         for variable in spec.instruments:
@@ -283,6 +314,7 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
             overall = stats.add("rate", 100 * table[variable].mean(), unit="%", group="all",
                                 numerator_n=int(table[variable].sum()), denominator_n=n, digits=1)
             shown = []
+            quoted = [overall]
             for name in sorted(sizes.index):
                 part_table = table[segments == name]
                 item = stats.add("rate", 100 * part_table[variable].mean(), unit="%", group=name,
@@ -313,7 +345,8 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                         subject={"structure": "segmentation", "variable": variable,
                                  "equity_dimensions": pack.equity_dimensions},
                         limits=["L-no-counterfactual"],
-                        questions=["Is this difference in exposure known, and is it intended?"])
+                        questions=["Is this difference in exposure known, and is it intended?"],
+                        quotes=quoted if len(shown) >= 2 else [])
 
     # --------------------------------------------------------------- anomalies
     flags, by_segment = an.detect_by_segment(x, segments, spec.anomalies, seed)
@@ -327,7 +360,7 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
         segments=len(by_segment), rates_tested=len(band))
     for artefact in an.artefacts(by_segment, spec.anomalies):
         stats = factory.stats()
-        stats.add("flagged_share", 100 * float(artefact["share"]), unit="%",  # type: ignore[arg-type]
+        flagged = stats.add("flagged_share", 100 * float(artefact["share"]), unit="%",  # type: ignore[arg-type]
                   group=str(artefact["segment"]), numerator_n=int(artefact["flagged"]),  # type: ignore[call-overload]
                   denominator_n=int(artefact["n"]), digits=1)  # type: ignore[call-overload]
         factory.add(
@@ -341,7 +374,7 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
             stats, descriptive_filters(n=int(artefact["n"]), min_cell=min_cell),  # type: ignore[call-overload]
             subject={"structure": "anomalies", "segment": artefact["segment"],
                      "detector": artefact["detector"]},
-            reason="method artefact: implausible share flagged by one detector")
+            reason="method artefact: implausible share flagged by one detector", quotes=[flagged])
 
     extra_anomalies: dict[str, dict[str, int]] = {}
     for extra_name, extra in spec.anomalies.extra_spaces.items():
@@ -354,12 +387,12 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
         flags[f"concordant_{extra_name}"] = pd.Series(concordant.astype(int), index=extra_x.index)
 
     stats = factory.stats()
-    stats.add("atypical_cases", total, numerator_n=total, denominator_n=n, digits=0)
+    quoted = [stats.add("atypical_cases", total, numerator_n=total, denominator_n=n, digits=0)]
     stats.add("atypical_share", 100 * total / n, unit="%", numerator_n=total, denominator_n=n,
               digits=1)
     for rate, value in band.items():
-        stats.add("atypical_cases_at_rate", value, group=f"contamination={rate:g}",
-                  numerator_n=value, denominator_n=n, digits=0)
+        quoted.append(stats.add("atypical_cases_at_rate", value, group=f"contamination={rate:g}",
+                                numerator_n=value, denominator_n=n, digits=0))
     for row in by_segment.itertuples():
         stats.add("atypical_cases", row.concordant, group=str(row.segment),
                   numerator_n=int(row.concordant), denominator_n=int(row.n), digits=0)
@@ -390,7 +423,8 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
         subject={"structure": "anomalies", "space": space_name,
                  "detectors": list(an.DETECTORS)},
         limits=["L-no-counterfactual", "L-expert-pending"],
-        questions=["Which of the traits of the atypical profile call for a file review?"])
+        questions=["Which of the traits of the atypical profile call for a file review?"],
+        quotes=quoted)
 
     # ---------------------------------------------------------------- dynamics
     composition = describe.cohort_composition(table, segments, pack)
@@ -399,15 +433,22 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
     if len(composition) and structure_ok:
         stock_flow = describe.stock_and_flow(composition, segments)
         stats = factory.stats()
+        by_cell: dict[tuple[str, int], Statistic] = {}
         for row in composition.itertuples():
-            stats.add("share_of_cohort", row.share_pct, unit="%",
-                      group=f"{row.segment}|{int(row.cohort)}" + ("|partial" if row.partial else ""),
-                      numerator_n=int(row.n), denominator_n=int(row.cohort_n), digits=1)
+            by_cell[(str(row.segment), int(row.cohort))] = stats.add(
+                "share_of_cohort", row.share_pct, unit="%",
+                group=f"{row.segment}|{int(row.cohort)}" + ("|partial" if row.partial else ""),
+                numerator_n=int(row.n), denominator_n=int(row.cohort_n), digits=1)
+        by_stock: dict[str, Statistic] = {}
         for row in stock_flow.itertuples():
-            stats.add("share_of_stock", row.stock_share_pct, unit="%", group=str(row.segment),
-                      numerator_n=int(row.stock_n), denominator_n=n, digits=1)
+            by_stock[str(row.segment)] = stats.add(
+                "share_of_stock", row.stock_share_pct, unit="%", group=str(row.segment),
+                numerator_n=int(row.stock_n), denominator_n=n, digits=1)
         moved = stock_flow.assign(change=stock_flow["last_share_pct"] - stock_flow["first_share_pct"])
         top = moved.loc[moved["change"].abs().idxmax()]
+        quoted = [by_stock[str(top["segment"])]] + [
+            by_cell[key] for key in ((str(top["segment"]), int(top["first_cohort"])),
+                                     (str(top["segment"]), int(top["last_cohort"]))) if key in by_cell]
         factory.add(
             "cohort_dynamic", ["steering"],
             f"The make-up of entry cohorts changes: segment {top['segment']} goes from "
@@ -427,12 +468,13 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                      },
             robustness={"cohort_diagnostic": diagnostic},
             limits=["L-partial-cohort", "L-cohort-in-space"],
-            questions=["Does this shift match a change in the applicants or in the selection?"])
+            questions=["Does this shift match a change in the applicants or in the selection?"],
+            quotes=quoted)
     if len(survival) and survival["at_term"].any():
         stats = factory.stats()
-        for row in survival[survival["at_term"]].itertuples():
-            stats.add("signal_rate", row.rate_pct, unit="%", group=f"cohort={int(row.cohort)}",
-                      numerator_n=int(row.signal_n), denominator_n=int(row.n), digits=1)
+        quoted = [stats.add("signal_rate", row.rate_pct, unit="%", group=f"cohort={int(row.cohort)}",
+                            numerator_n=int(row.signal_n), denominator_n=int(row.n), digits=1)
+                  for row in survival[survival["at_term"]].itertuples()]
         first_row = survival[survival["at_term"]].iloc[0]
         factory.add(
             "survival_signal", ["steering", "accountability"],
@@ -444,7 +486,7 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
             "Une absence de signal n'est pas une sortie : il peut s'agir d'un dossier non apparié.",
             stats, descriptive_filters(n=int(first_row["n"]), min_cell=min_cell),
             subject={"structure": "dynamics", "variable": spec.survival_signal},
-            limits=["L-linkage-incomplete"])
+            limits=["L-linkage-incomplete"], quotes=quoted[:1])
 
     # ------------------------------------------------------ selection contrast
     contrasts: dict[str, pd.DataFrame] = {}
@@ -459,6 +501,8 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                       numerator_n=int(row.inside_n), denominator_n=int(row.n), digits=1)
         inside = len(spaces[other_name])
         shown_rows = [(s.value, s.group) for s in stats.items if s.value is not None]
+        covered = stats.add("coverage", 100 * inside / n, unit="%", group="all",
+                            numerator_n=inside, denominator_n=n, digits=1)
         spread = (f"from {_pct(min(shown_rows)[0])} ({min(shown_rows)[1]}) to "
                   f"{_pct(max(shown_rows)[0])} ({max(shown_rows)[1]})") if len(shown_rows) >= 2 else ""
         factory.add(
@@ -471,7 +515,7 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
             "y est observé décrit ces unités, non la population.",
             stats, descriptive_filters(n=inside, min_cell=min_cell),
             subject={"structure": "selection", "space": other_name},
-            limits=["L-selection"])
+            limits=["L-selection"], quotes=[covered])
 
     # ------------------------------------------------------------------- text
     model = None
@@ -521,12 +565,13 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                        "Which topics does the official nomenclature fail to capture?"])
         for row in trends[trends["steady"]].itertuples() if len(trends) else []:
             stats = factory.stats()
-            stats.add("topic_share", row.first_share_pct, unit="%",
-                      group=f"T{row.topic}|{int(row.first_cohort)}", numerator_n=int(row.first_n),
-                      denominator_n=int(row.first_cohort_n), digits=1)
-            stats.add("topic_share", row.last_share_pct, unit="%",
-                      group=f"T{row.topic}|{int(row.last_cohort)}", numerator_n=int(row.last_n),
-                      denominator_n=int(row.last_cohort_n), digits=1)
+            quoted = [
+                stats.add("topic_share", row.first_share_pct, unit="%",
+                          group=f"T{row.topic}|{int(row.first_cohort)}", numerator_n=int(row.first_n),
+                          denominator_n=int(row.first_cohort_n), digits=1),
+                stats.add("topic_share", row.last_share_pct, unit="%",
+                          group=f"T{row.topic}|{int(row.last_cohort)}", numerator_n=int(row.last_n),
+                          denominator_n=int(row.last_cohort_n), digits=1)]
             direction = ("rises", "progresse") if row.change_points > 0 else ("falls", "recule")
             factory.add(
                 "topic_trend", ["steering"],
@@ -541,9 +586,12 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
                     robustness_evidence=[f"rank correlation with cohort {row.rank_correlation:.2f} "
                                          "over complete cohorts"]),
                 subject={"structure": "topics", "topic": int(row.topic)},
-                limits=["L-topic-model", "L-partial-cohort"])
+                limits=["L-topic-model", "L-partial-cohort"], quotes=quoted)
         stats = factory.stats()
         documents_n = model.counts["documents"]
+        modelled = stats.add("modelled_documents", 100 * model.counts["modelled"] / documents_n,
+                             unit="%", numerator_n=model.counts["modelled"],
+                             denominator_n=documents_n, digits=1)
         for language, count in model.languages.items():
             stats.add("documents", 100 * count / documents_n, unit="%", group=language,
                       numerator_n=count, denominator_n=documents_n, digits=1)
@@ -554,42 +602,57 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
             f"Les {documents_n} descriptions sont rédigées en plusieurs langues ; le modèle de "
             f"thèmes en couvre {model.counts['modelled']}.",
             stats, descriptive_filters(n=documents_n, min_cell=min_cell),
-            subject={"structure": "topics"}, limits=["L-topic-model"])
+            subject={"structure": "topics"}, limits=["L-topic-model"], quotes=[modelled])
 
     # ------------------------------------------------------------- limits register
     limits = [
         {"id": "L-no-counterfactual", "family": "method",
          "limit": "No comparison group: nothing here measures an effect of the policy.",
+         "limit_fr": "Pas de groupe de comparaison : rien ici ne mesure un effet de la politique.",
          "raised_by": "always"},
         {"id": "L-expert-pending", "family": "method",
          "limit": "Expert review has not taken place: every result is a candidate.",
+         "limit_fr": "L'examen expert n'a pas eu lieu : chaque résultat est un candidat.",
          "raised_by": "validation"},
         {"id": "L-overlap", "family": "method",
          "limit": f"Segments overlap (mean silhouette {seg.silhouette:.3f}); membership of "
-                  "borderline units is uncertain.", "raised_by": "segmentation"},
+                  "borderline units is uncertain.", "raised_by": "segmentation",
+         "limit_fr": f"Les segments se chevauchent (silhouette moyenne {seg.silhouette:.3f}) ; "
+                     "l'appartenance des unités frontalières est incertaine."},
     ]
     if pack.cohort and pack.cohort.partial:
         limits.append({"id": "L-partial-cohort", "family": "data",
                        "limit": "The last cohort is partial and is not compared with full years.",
+                       "limit_fr": "La dernière cohorte est partielle et n'est pas comparée aux "
+                                   "années complètes.",
                        "raised_by": "dynamics"})
     if diagnostic:
         limits.append({"id": "L-cohort-in-space", "family": "method",
                        "limit": "The cohort is a variable of the segmentation space; without it "
                                 "the partition agrees with the retained one at ARI "
                                 f"{diagnostic['ari_with_retained_partition']:.3f}.",
+                       "limit_fr": "La cohorte est une variable de l'espace de segmentation ; sans "
+                                   "elle, la partition concorde avec celle retenue à un ARI de "
+                                   f"{diagnostic['ari_with_retained_partition']:.3f}.",
                        "raised_by": "segmentation"})
     if contrasts:
         limits.append({"id": "L-selection", "family": "data",
                        "limit": "Enriched sub-populations are not random samples of the population.",
+                       "limit_fr": "Les sous-populations enrichies ne sont pas des échantillons "
+                                   "aléatoires de la population.",
                        "raised_by": "selection"})
     if len(survival):
         limits.append({"id": "L-linkage-incomplete", "family": "data",
                        "limit": "Signals obtained by record linkage undercount: an unlinked "
-                                "record looks like an absence.", "raised_by": "linkage"})
+                                "record looks like an absence.", "raised_by": "linkage",
+                       "limit_fr": "Les signaux obtenus par appariement sous-estiment : un dossier "
+                                   "non apparié ressemble à une absence."})
     if model is not None:
         limits.append({"id": "L-topic-model", "family": "method",
                        "limit": "Topics depend on the vocabulary thresholds and on the language "
-                                "handled; short texts carry little signal.", "raised_by": "text"})
+                                "handled; short texts carry little signal.", "raised_by": "text",
+                       "limit_fr": "Les thèmes dépendent des seuils de vocabulaire et de la langue "
+                                   "traitée ; les textes courts portent peu de signal."})
 
     # ----------------------------------------------------------------- writing
     store, results = run_dir / "store", run_dir / "results"

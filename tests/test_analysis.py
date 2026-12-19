@@ -204,7 +204,7 @@ def test_selection_contrast_finding(product_analysis: AnalysisResult) -> None:
     finding = next(f for f in product_analysis.findings if f.kind == "selection_contrast")
     assert finding.subject["space"] == "documented"
     assert "accountability" in finding.functions and "L-selection" in finding.limits
-    assert len(finding.statistics) == product_analysis.k
+    assert len(finding.statistics) == product_analysis.k + 1  # one per segment, and the whole
 
 
 def test_profiles_on_original_variables(pack: Pack, product_analysis: AnalysisResult) -> None:
