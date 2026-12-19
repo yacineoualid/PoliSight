@@ -1,0 +1,124 @@
+import { useState, type FormEvent } from "react";
+import { api, findingCount, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
+import { useI18n } from "./i18n";
+import { Async, Badge, useLoad } from "./ui";
+
+function NewStudy({ onDone }: { onDone: () => void }) {
+  const { t, pick } = useI18n();
+  const [packs] = useLoad(api.packs, []);
+  const [title, setTitle] = useState("");
+  const [pack, setPack] = useState("");
+  const [dataDir, setDataDir] = useState("");
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent, fallback: string) => {
+    event.preventDefault();
+    try {
+      await api.createStudy(title, pack || fallback, dataDir);
+      onDone();
+    } catch (caught) { setError((caught as Error).message); }
+  };
+  return (
+    <Async value={packs}>{(list) => (
+      <form className="card form" onSubmit={(e) => submit(e, list[0]?.id ?? "")} data-testid="new-study">
+        <h2>{t("newStudy")}</h2>
+        <label>{t("title")}
+          <input name="title" value={title} required maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label>{t("studyPack")}
+          <select name="pack" value={pack || list[0]?.id} onChange={(e) => setPack(e.target.value)}>
+            {list.map((p) => <option key={p.id} value={p.id}>{pick(p.title)} · {p.version}</option>)}
+          </select>
+        </label>
+        <label>{t("dataDirectory")}
+          <input name="data_dir" value={dataDir} required onChange={(e) => setDataDir(e.target.value)} dir="ltr" />
+          <small>{t("dataDirectoryHelp")}</small>
+        </label>
+        {error && <p className="error" role="alert">{t("errorPrefix")}: {error}</p>}
+        <div className="actions">
+          <button type="submit" className="primary">{t("create")}</button>
+          <button type="button" onClick={onDone}>{t("cancel")}</button>
+        </div>
+      </form>
+    )}</Async>
+  );
+}
+
+function RunRow({ run }: { run: RunInfo }) {
+  const { t, tk, date } = useI18n();
+  const done = run.status === "done";
+  return (
+    <tr data-testid={`run-${run.id}`}>
+      <td>{done ? <a href={`#/runs/${run.id}/overview`}>{t("run")} {run.id}</a> : <>{t("run")} {run.id}</>}</td>
+      <td><Badge tone={run.status}>{tk("", run.status)}</Badge></td>
+      <td className="num">{run.summary.units ?? "–"}</td>
+      <td className="num">{run.summary.structure_retained === false ? t("noStableStructure") : run.summary.k ?? "–"}</td>
+      <td className="num">{findingCount(run.summary.findings) ?? "–"}</td>
+      <td>{done && <Badge tone={run.signed_off ? "validated" : "candidate"}>{t(run.signed_off ? "signedOff" : "notSignedOff")}</Badge>}</td>
+      <td>{run.created_by} · {date(run.created_at)}</td>
+    </tr>
+  );
+}
+
+function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => void }) {
+  const { t, tk } = useI18n();
+  const [seed, setSeed] = useState("");
+  const [job, setJob] = useState<Job | null>(null);
+  const [error, setError] = useState("");
+  const start = async () => {
+    setError("");
+    try {
+      const started = await api.startRun(study.id, seed === "" ? null : Number(seed));
+      const final = await waitForJob(started.job, setJob);
+      if (final.status === "failed") setError(final.error);
+      setJob(null);
+      reload();
+    } catch (caught) { setError((caught as Error).message); setJob(null); }
+  };
+  return (
+    <section className="card" data-testid={`study-${study.id}`}>
+      <header className="card-head">
+        <div><h2>{study.title}</h2><p className="muted">{study.pack} · {study.created_by}</p></div>
+        {me.role === "analyst" && (
+          <div className="actions">
+            <input aria-label={t("seed")} placeholder={t("seed")} inputMode="numeric" value={seed} size={12}
+                   onChange={(e) => setSeed(e.target.value.replace(/\D/g, ""))} />
+            <button type="button" className="primary" disabled={job !== null} onClick={start}
+                    data-testid="start-run">{t("startRun")}</button>
+          </div>
+        )}
+      </header>
+      {job && <p className="progress" role="status" data-testid="job-progress">
+        <span className="spinner" aria-hidden="true" />{tk("step_", job.step)}…</p>}
+      {error && <p className="error" role="alert">{t("runFailed")}: {error}</p>}
+      {study.runs.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>{t("run")}</th><th>{t("status")}</th><th>{t("units")}</th><th>{t("segments")}</th>
+              <th>{t("findings")}</th><th /><th>{t("createdBy")}</th></tr></thead>
+            <tbody>{study.runs.map((run) => <RunRow key={run.id} run={run} />)}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Studies({ me }: { me: Me }) {
+  const { t } = useI18n();
+  const [studies, reload] = useLoad(api.studies, []);
+  const [creating, setCreating] = useState(false);
+  return (
+    <>
+      <div className="page-head">
+        <h1>{t("studies")}</h1>
+        {me.role === "analyst" && !creating &&
+          <button type="button" className="primary" onClick={() => setCreating(true)} data-testid="new-study-button">{t("newStudy")}</button>}
+      </div>
+      {creating && <NewStudy onDone={() => { setCreating(false); reload(); }} />}
+      <Async value={studies}>{(list) => list.length === 0
+        ? <p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p>
+        : <>{list.map((study) => <StudyCard key={study.id} study={study} me={me} reload={reload} />)}</>}
+      </Async>
+    </>
+  );
+}

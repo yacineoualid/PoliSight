@@ -59,6 +59,19 @@ Not delivered in milestone 4, with reasons in section 17: the start-up check tha
 
 To decide (M4-18): the minimum cell rule withholds from the harness evidence four published figures, among them the +190 % median growth of the 7 atypical cases of the documented space, which gold points I10 and C4 expect. Either the rule stays as it is and those gold points drop the figure, or the author states that this figure may be shown.
 
+Milestone 5 (web application)
+
+- `src/polisight/store` (accounts, sessions, studies, runs, jobs, settings, audit log; SQLite or PostgreSQL), `src/polisight/jobs` (queue and one worker thread), `src/polisight/api` (FastAPI). The library imports none of them.
+- Library: `validation/review.py` (decisions of the expert reviewer as an append-only history next to the immutable run, sign-off), `analysis/compare.py` (two runs side by side, agreement of their segmentations through both vaults). `llm.generate` now drafts from reviewed findings.
+- Roles: administrator (accounts, audit log, model server; no study content), analyst, reviewer, decision-maker (signed-off runs, validated findings and accepted texts only). No route serves unit-level data.
+- Interface in `web/` (React, TypeScript, Vite; no chart, router or component library): study set-up, data quality, structure, atypical cases, dynamics, text, findings and review, insights and recommendations on three horizons, reports, run comparison, administration. English and French.
+- CLI: `polisight serve`, `polisight admin create-user`.
+- Tests: 194 (17 new). `tests/test_web.py` (roles and zones, review, drafts, comparison, `test_audit_log_complete`, append-only triggers, no foreign address in the interface) and `pytest -m e2e` (`web/e2e/demo.cjs`: the demonstration study in a headless browser, 40 expectations, in English and French, zero request to another origin). CI has a second job that builds the interface and runs the browser test.
+- Dependencies added: fastapi, uvicorn, sqlalchemy (optional extra `web`), httpx (tests); react, react-dom, vite, typescript, playwright on the Node side.
+- Decisions: `docs/SPEC.md` section 18.
+
+Not delivered in milestone 5, with reasons in section 18: source upload and pack editing in the browser, and the `setup_suggestion` task that depends on them (M5-6); unit-level views in the browser, among them the linkage review queue and scatter plots (M5-5); reports regenerated from reviewed findings with accepted drafts inserted, so reports are not offered to decision-makers (M5-10); editing a draft in the browser (accept and reject only; `polisight llm review` edits); single sign-on (M5-4); database migrations and the interface inside the wheel (M5-2, M5-16, milestone 6). Engine-side wording (questions for the reviewer, reasons of rejection, table and column names) is shown in English in the French interface (M5-14).
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -91,10 +104,6 @@ polisight report --pack packs/dz_startup_label --run <run directory>
 
 Paste back the output of the last command, and say whether the report reads correctly.
 
-## Next
-
-Milestone 4: local LLM layer (egress guard, client, evidence packs built from `exports/findings.json`, prompts, guardrails, stub server, evaluation harness, `polisight llm doctor`).
-
 3. Evaluation harness on real Gemma (milestone 4). No restricted data are involved: the evidence is the public aggregate file. On the machine of the model server, first:
 
 ```bash
@@ -111,7 +120,7 @@ Paste back both outputs. The second prints one table (coverage by family, schema
 
 ## Next
 
-Milestone 5: web application, roles, audit log, expert review workspace (findings and drafts), run comparison.
+Milestone 6: Docker Compose, offline bundle, single-machine mode, administrator and user documentation, second study pack, open-source files. It should also carry what milestone 5 left: reports regenerated from reviewed findings, the interface inside the wheel and the image, database migrations.
 
 ## Open questions
 

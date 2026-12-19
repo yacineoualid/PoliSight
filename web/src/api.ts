@@ -1,0 +1,135 @@
+// The only place that talks to the server. Requests go to the application's own origin.
+
+export type Role = "administrator" | "analyst" | "reviewer" | "decision_maker";
+export type Lang = "en" | "fr";
+export type Localised = Partial<Record<Lang, string>>;
+
+export interface Me { id: number; username: string; role: Role; version: string; llm_configured: boolean }
+export interface RunInfo {
+  id: number; study_id: number; run_id: string; status: string; created_by: string; created_at: string;
+  summary: { units?: number; k?: number; findings?: number | Record<string, number>; tables?: number; withheld_cells?: number;
+             structure_retained?: boolean };
+  signed_off: boolean;
+}
+export interface Study { id: number; title: string; pack: string; created_by: string; runs: RunInfo[] }
+export interface PackInfo { id: string; title: Localised; version: string; min_cell: number; sources: string[] }
+export interface Job { id: number; kind: string; run: number; status: string; step: string; error: string;
+                       result: Record<string, number> }
+export interface Limit { id: string; family: string; limit: string; limit_fr?: string }
+export interface Signoff { reviewer: string; at: string }
+export interface Overview extends RunInfo {
+  study: { id: number; title: string; pack: Localised; unit: Localised };
+  min_cell: number; tables: string[]; withheld_cells: number; reports: string[];
+  finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
+  registry: { run_id?: string; seed?: number; mode?: string; code_version?: string; created_at?: string };
+}
+export type Cell = string | number | boolean | null;
+export type Row = Record<string, Cell>;
+export interface Table { name: string; columns: string[]; rows: Row[]; counts: string[]; withheld_cells: number }
+export interface FilterState { status: string; decided_by: string; evidence: string[] }
+export interface Statistic { id: string; name: string; group: string; value: number | null; unit: string;
+                             numerator_n: number | null; denominator_n: number | null; suppressed: boolean }
+export interface Review { decision: string; reviewer: string; comment: string; name: string; at: string }
+export interface Finding {
+  id: string; kind: string; status: string; reason: string; name?: string;
+  statement: { text: Localised }; statistics: Statistic[]; limits: string[]; functions: string[];
+  filters: Record<"statistical" | "robustness" | "interpretability" | "expert", FilterState>;
+  expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
+}
+export interface FindingsDoc { findings: Finding[]; limits: Limit[]; signoff: Signoff | null; min_cell: number }
+export interface Claim { text: string; cites: string[]; figures: string[] }
+export interface Draft {
+  id: string; kind: string; language: Lang; source: string; title?: string; claims?: Claim[];
+  segment?: string; name?: string; aggregate_view?: Claim; structural_view?: Claim; limit_id?: string;
+  question?: Claim; readings?: string[];
+  recommendation?: { horizon: 1 | 2 | 3; actor: string; rests_on: string[]; cost_and_legal_feasibility: string;
+                     dependencies: string[]; robustness_of_finding: string; equity_incidence: string;
+                     status_note: string };
+  review: { state: string; reviewer: string | null; at: string | null };
+  generation: { model: string; prompt_version: string };
+}
+export type Paired = Row;
+export interface RunSide { run_id: string; created_at: string; k: number | null; stability: number | null;
+                           units: number | null; silhouette: number | null }
+export interface Comparison {
+  a: RunSide; b: RunSide; same_data: boolean; same_pack_version: boolean; note: string;
+  cohort_composition: Paired[]; survival_signal: Paired[]; cohort_sizes: Paired[];
+  segment_agreement: { available: boolean; reason?: string; common_units?: number; only_in_a?: number;
+                       only_in_b?: number; ari?: number; same_segment_share_pct?: number };
+}
+export interface Account { id: number; username: string; role: Role; active: boolean }
+export interface AuditEvent { id: number; at: string; actor: string; role: string; action: string;
+                              study: number | null; run: number | null; detail: Record<string, unknown> }
+export interface LLMSettings { base_url?: string; model?: string; context_tokens?: number }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: { "X-Requested-With": "polisight", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const data = await response.json();
+      detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+    } catch { /* not JSON */ }
+    throw new ApiError(response.status, detail);
+  }
+  return (await response.json()) as T;
+}
+
+export const api = {
+  me: () => call<Me>("GET", "/api/me"),
+  login: (username: string, password: string) => call<Account>("POST", "/api/auth/login", { username, password }),
+  logout: () => call<{ ok: boolean }>("POST", "/api/auth/logout"),
+  packs: () => call<PackInfo[]>("GET", "/api/packs"),
+  studies: () => call<Study[]>("GET", "/api/studies"),
+  createStudy: (title: string, pack: string, data_dir: string) =>
+    call<{ id: number }>("POST", "/api/studies", { title, pack, data_dir }),
+  startRun: (study: number, seed: number | null) =>
+    call<{ run: number; job: number }>("POST", `/api/studies/${study}/runs`, { seed }),
+  job: (id: number) => call<Job>("GET", `/api/jobs/${id}`),
+  run: (id: number) => call<Overview>("GET", `/api/runs/${id}`),
+  table: (run: number, name: string) => call<Table>("GET", `/api/runs/${run}/tables/${name}`),
+  findings: (run: number) => call<FindingsDoc>("GET", `/api/runs/${run}/findings`),
+  quality: (run: number) => call<{ journal: Row[] }>("GET", `/api/runs/${run}/quality`),
+  review: (run: number, finding: string, decision: string, comment: string, name: string) =>
+    call<Review>("POST", `/api/runs/${run}/findings/${finding}/review`, { decision, comment, name }),
+  signoff: (run: number) => call<Signoff>("POST", `/api/runs/${run}/signoff`),
+  drafts: (run: number) => call<Draft[]>("GET", `/api/runs/${run}/drafts`),
+  generate: (run: number, tasks: string[], language: Lang) =>
+    call<{ job: number }>("POST", `/api/runs/${run}/drafts/generate`, { tasks, language }),
+  reviewDraft: (run: number, draft: string, state: string) =>
+    call<Draft>("POST", `/api/runs/${run}/drafts/${draft}/review`, { state }),
+  compare: (a: number, b: number) => call<Comparison>("GET", `/api/compare?a=${a}&b=${b}`),
+  users: () => call<Account[]>("GET", "/api/admin/users"),
+  addUser: (username: string, role: string, password: string) =>
+    call<Account>("POST", "/api/admin/users", { username, role, password }),
+  patchUser: (id: number, change: { role?: string; active?: boolean; password?: string }) =>
+    call<Account>("PATCH", `/api/admin/users/${id}`, change),
+  audit: (limit: number, offset: number) =>
+    call<{ total: number; events: AuditEvent[] }>("GET", `/api/admin/audit?limit=${limit}&offset=${offset}`),
+  llm: () => call<LLMSettings>("GET", "/api/admin/llm"),
+  setLlm: (base_url: string, model: string) => call<LLMSettings>("PUT", "/api/admin/llm", { base_url, model }),
+  clearLlm: () => call<{ ok: boolean }>("DELETE", "/api/admin/llm"),
+  checkLlm: () => call<{ usable: boolean; lines: string[] }>("POST", "/api/admin/llm/check"),
+};
+
+/** Poll a job until it ends; `onStep` receives each state. */
+export async function waitForJob(id: number, onStep: (job: Job) => void): Promise<Job> {
+  for (;;) {
+    const job = await api.job(id);
+    onStep(job);
+    if (job.status === "done" || job.status === "failed") return job;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+}
+
+export const findingCount = (value: RunInfo["summary"]["findings"]): number | null =>
+  value === undefined ? null : typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);

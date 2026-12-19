@@ -1,0 +1,152 @@
+"""Job queue stored in the database, with one worker (docs/SPEC.md, section 12).
+
+A job is a row. The worker claims the oldest queued row, runs it and records the
+outcome. Error messages of the pipeline never contain values taken from a data row.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+
+from polisight.analysis.pipeline import analyse
+from polisight.core.pack import load_pack
+from polisight.llm.client import Client, LLMConfig
+from polisight.llm.generate import draft_tasks
+from polisight.prep.pipeline import prepare
+from polisight.reports import write_reports
+from polisight.store.db import Database, Job, Run, Setting, Study, now
+
+LLM_SETTING = "llm"
+
+
+def enqueue(db: Database, kind: str, run_pk: int, actor: str, **params: Any) -> int:
+    with db.session() as session:
+        job = Job(kind=kind, run_pk=run_pk, params=json.dumps(params), created_by=actor)
+        session.add(job)
+        session.flush()
+        return job.id
+
+
+def llm_config(db: Database) -> LLMConfig | None:
+    with db.session() as session:
+        row = session.get(Setting, LLM_SETTING)
+    if row is None:
+        return None
+    value = json.loads(row.value)
+    if not value.get("base_url") or not value.get("model"):
+        return None
+    return LLMConfig(base_url=value["base_url"], model=value["model"],
+                     context_tokens=int(value.get("context_tokens", 8192)))
+
+
+def _set(db: Database, job_id: int, **fields: Any) -> None:
+    with db.session() as session:
+        job = session.get(Job, job_id)
+        assert job is not None
+        for key, value in fields.items():
+            setattr(job, key, value)
+
+
+def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
+    pack = load_pack(study.pack_path)
+    run_dir, vault = Path(run.directory), Path(run.vault)
+    _set(db, job_id, step="prepare")
+    prepared = prepare(pack, Path(study.data_dir), run_dir, vault, mode="product",
+                       seed=params.get("seed"))
+    _set(db, job_id, step="analyse")
+    analysed = analyse(run_dir, pack)
+    _set(db, job_id, step="report")
+    bundle = write_reports(run_dir, pack)
+    summary = {"units": prepared.summary["units"], "k": analysed.summary["k"],
+               "findings": analysed.summary["findings"], "tables": len(bundle.tables),
+               "withheld_cells": bundle.withheld_cells, "structure_retained": bundle.structure_retained}
+    with db.session() as session:
+        row = session.get(Run, run.id)
+        assert row is not None
+        row.run_id, row.summary = prepared.summary["run_id"], json.dumps(summary)
+    return summary
+
+
+def _draft(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
+    config = llm_config(db)
+    if config is None:
+        raise RuntimeError("no model server is configured (administration, language model)")
+    pack = load_pack(study.pack_path)
+    _set(db, job_id, step="draft")
+    generations = draft_tasks(Path(run.directory), pack, Client(config), params.get("tasks"),
+                              params.get("language", "en"),
+                              include_candidates=bool(params.get("include_candidates")))
+    return {"calls": len(generations), "drafts": sum(len(g.drafts) for g in generations),
+            "fallbacks": sum(g.outcome == "fallback" for g in generations)}
+
+
+def run_next(db: Database) -> bool:
+    """Claim and run the oldest queued job. Returns False when the queue is empty."""
+    with db.session() as session:
+        job = session.scalar(select(Job).where(Job.status == "queued").order_by(Job.id).limit(1))
+        if job is None:
+            return False
+        job.status = "running"
+        job_id, kind, params = job.id, job.kind, json.loads(job.params)
+        run = session.get(Run, job.run_pk)
+        assert run is not None
+        study = session.get(Study, run.study_id)
+        assert study is not None
+        if kind == "run":
+            run.status = "running"
+    try:
+        result = (_run_study if kind == "run" else _draft)(db, job_id, run, study, params)
+        status, error = "done", ""
+    except Exception as exc:
+        # Pipeline errors carry counts and names of columns, never values of a row.
+        result, status, error = {}, "failed", f"{type(exc).__name__}: {exc}"[:1000]
+    with db.session() as session:
+        row = session.get(Job, job_id)
+        assert row is not None
+        row.status, row.error, row.result, row.finished_at = status, error, json.dumps(result), now()
+        if kind == "run":
+            target = session.get(Run, run.id)
+            assert target is not None
+            target.status = status
+    db.audit(job_created_by(db, job_id), "system", f"job_{status}", study_id=study.id, run_pk=run.id,
+             kind=kind, job=job_id)
+    return True
+
+
+def job_created_by(db: Database, job_id: int) -> str:
+    with db.session() as session:
+        job = session.get(Job, job_id)
+        return job.created_by if job else "system"
+
+
+class Worker:
+    """One background thread that empties the queue; started with the server."""
+
+    def __init__(self, db: Database, poll_seconds: float = 0.5) -> None:
+        self.db, self.poll = db, poll_seconds
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True, name="polisight-worker")
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            if not run_next(self.db):
+                self._stop.wait(self.poll)
+
+    def start(self) -> None:
+        # Jobs left running by a stopped server are marked failed, never silently re-run.
+        with self.db.session() as session:
+            for job in session.scalars(select(Job).where(Job.status == "running")):
+                job.status, job.error, job.finished_at = "failed", "interrupted by a restart", now()
+                run = session.get(Run, job.run_pk)
+                if run is not None and job.kind == "run":
+                    run.status = "failed"
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=10)

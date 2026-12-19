@@ -1,0 +1,9 @@
+{
+  "name": "polisight-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Browser test of the demonstration study. Run through `pytest -m e2e`.",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

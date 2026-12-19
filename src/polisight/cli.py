@@ -7,6 +7,8 @@ shapes, pass or fail. No row, name or free text is ever printed.
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -259,6 +261,77 @@ def _add_llm_commands(commands: Any) -> None:
     stub.set_defaults(run_command=_cmd_llm_stub)
 
 
+def _web_missing() -> int:
+    print("error: the web application needs the `web` extra: pip install 'polisight[web]'",
+          file=sys.stderr)
+    return 2
+
+
+def _database_url(args: argparse.Namespace) -> str:
+    # A PostgreSQL address holds a password: it comes from the environment, never from an argument.
+    return os.environ.get("POLISIGHT_DATABASE_URL") or f"sqlite:///{Path(args.home) / 'polisight.db'}"
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+
+        from polisight.api.app import Settings, create_app
+    except ImportError:
+        return _web_missing()
+    settings = Settings(home=Path(args.home), packs_dirs=[Path(p) for p in args.packs],
+                        data_roots=[Path(p) for p in args.data_root],
+                        database_url=_database_url(args), secure_cookies=args.secure_cookies)
+    print(f"PoliSight {__version__}  http://{args.host}:{args.port}  home={args.home}")
+    # No access log: request lines would repeat what the audit log already holds.
+    uvicorn.run(create_app(settings), host=args.host, port=args.port, access_log=False,
+                log_level="warning")
+    return 0
+
+
+def _cmd_create_user(args: argparse.Namespace) -> int:
+    try:
+        from polisight.store.db import Database, create_user
+    except ImportError:
+        return _web_missing()
+    Path(args.home).mkdir(parents=True, exist_ok=True)
+    # The password is never an argument: it would stay in the shell history.
+    password = os.environ.get("POLISIGHT_PASSWORD") or getpass.getpass("Password (12 characters or more): ")
+    db = Database(_database_url(args))
+    try:
+        user = create_user(db, args.username, args.role, password)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    db.audit("command line", "system", "user_created", target=user.username, target_role=user.role)
+    print(f"user created: {user.username} ({user.role})")
+    return 0
+
+
+def _add_web_commands(commands: Any) -> None:
+    serve = commands.add_parser("serve", help="run the web application (needs the `web` extra)")
+    serve.add_argument("--home", required=True,
+                       help="directory of this instance: database, runs and vaults (outside the repository)")
+    serve.add_argument("--packs", nargs="+", required=True, help="directories that hold study packs")
+    serve.add_argument("--data-root", nargs="+", required=True,
+                       help="directories under which analysts may point a study at source files")
+    serve.add_argument("--host", default="127.0.0.1",
+                       help="address to listen on (default: this machine only)")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--secure-cookies", action="store_true",
+                       help="mark the session cookie Secure (when served over HTTPS)")
+    serve.set_defaults(run_command=_cmd_serve)
+
+    admin = commands.add_parser("admin", help="administration of a web instance")
+    actions = admin.add_subparsers(dest="admin_command", required=True)
+    user = actions.add_parser("create-user", help="create an account (the password is prompted)")
+    user.add_argument("--home", required=True)
+    user.add_argument("--username", required=True)
+    user.add_argument("--role", required=True,
+                      choices=("administrator", "analyst", "reviewer", "decision_maker"))
+    user.set_defaults(run_command=_cmd_create_user)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="polisight", description=__doc__)
     parser.add_argument("--version", action="version", version=_versions())
@@ -308,6 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="compare the preparation targets only (faster)")
     rep.set_defaults(run_command=_cmd_replicate)
     _add_llm_commands(commands)
+    _add_web_commands(commands)
     return parser
 
 

@@ -1,0 +1,100 @@
+// Small shared pieces: data loading, tables, badges.
+import { useEffect, useState, type ReactNode } from "react";
+import type { Cell, Row, Table } from "./api";
+import { useI18n } from "./i18n";
+
+export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
+
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): [Loaded<T>, () => void] {
+  const [value, setValue] = useState<Loaded<T>>({ state: "loading" });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    load().then((data) => { if (live) setValue({ state: "ready", data }); })
+      .catch((error: Error) => { if (live) setValue({ state: "error", message: error.message }); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+  return [value, () => setTick((n) => n + 1)];
+}
+
+export function Async<T>({ value, children }: { value: Loaded<T>; children: (data: T) => ReactNode }) {
+  const { t } = useI18n();
+  if (value.state === "loading") return <p className="muted" aria-busy="true">{t("loading")}…</p>;
+  if (value.state === "error") return <p className="error" role="alert">{t("errorPrefix")}: {value.message}</p>;
+  return <>{children(value.data)}</>;
+}
+
+export function Badge({ tone, children }: { tone: string; children: ReactNode }) {
+  return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export const humanise = (name: string): string => {
+  const words = name.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** The cells the disclosure gate withheld in a row (the `withheld` column lists them). */
+export const withheldIn = (row: Row): Set<string> =>
+  new Set(String(row.withheld ?? "").split(";").map((name) => name.trim()).filter(Boolean));
+
+export const numberOf = (row: Row, column: string): number | null => {
+  const value = row[column];
+  return typeof value === "number" && !withheldIn(row).has(column) ? value : null;
+};
+
+function CellView({ value, hidden }: { value: Cell; hidden: boolean }) {
+  const { t, num } = useI18n();
+  if (hidden) return <span className="withheld">{t("withheld")}</span>;
+  if (value === null || value === "") return <span className="muted">–</span>;
+  if (typeof value === "number") return <>{num(value, Math.abs(value) < 10 ? 3 : 1)}</>;
+  if (typeof value === "boolean") return <>{t(value ? "yes" : "no")}</>;
+  return <>{value}</>;
+}
+
+export function DataTable({ columns, rows, caption, limit = 12 }:
+  { columns: string[]; rows: Row[]; caption?: string; limit?: number }) {
+  const { t } = useI18n();
+  const [all, setAll] = useState(false);
+  const shown = columns.filter((column) => column !== "withheld");
+  const visible = all ? rows : rows.slice(0, limit);
+  if (!rows.length) return <p className="muted">{t("noData")}</p>;
+  return (
+    <div className="table-wrap">
+      <table>
+        {caption && <caption>{caption}</caption>}
+        <thead><tr>{shown.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>
+          {visible.map((row, index) => {
+            const hidden = withheldIn(row);
+            return (
+              <tr key={index}>
+                {shown.map((column) => (
+                  <td key={column} className={typeof row[column] === "number" ? "num" : undefined}>
+                    <CellView value={row[column] ?? null} hidden={hidden.has(column)} />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {rows.length > limit && !all &&
+        <button type="button" className="link" onClick={() => setAll(true)}>{t("showAll", { n: rows.length })}</button>}
+    </div>
+  );
+}
+
+export function TableCard({ table, open = false }: { table: Table; open?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <details className="card table-card" open={open}>
+      <summary>
+        <span>{humanise(table.name)}</span>
+        <span className="muted">{t("rows", { n: table.rows.length })}
+          {table.withheld_cells > 0 && <> · {table.withheld_cells} {t("withheld")}</>}</span>
+      </summary>
+      <DataTable columns={table.columns} rows={table.rows} />
+    </details>
+  );
+}
