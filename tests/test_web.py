@@ -451,3 +451,55 @@ def test_interface_strings_exist_in_both_languages() -> None:
     for prefix, words in (("st_", ("candidate", "validated", "rejected", "artefact")),
                           ("role_", ROLES), ("step_", ("prepare", "analyse", "report", "draft"))):
         assert all(f"{prefix}{word}" in keys(english) for word in words)
+
+
+# ---- preparation of an impact evaluation (milestone 7) -----------------------------------
+
+
+def test_impact_design_is_separate_and_not_for_decision_makers(web: Instance) -> None:
+    run = web.runs[0]
+    design = web["analyst"].get(f"/api/runs/{run}/impact-design")
+    assert design.status_code == 200
+    body = design.json()
+    assert body["kind"] == "counterfactual_design" and body["separate_from_findings"] is True
+    # The first pack has no comparison pool and no outcome after entry: readiness, no estimate.
+    assert body["estimates_produced"] is False and body["outcomes"] == []
+    assert {c["id"]: c["status"] for c in body["conditions"]}["comparison"] == "not_met"
+    assert web["reviewer"].get(f"/api/runs/{run}/impact-design").status_code == 200
+    for role in ("decision_maker", "administrator"):
+        assert web[role].get(f"/api/runs/{run}/impact-design").status_code == 403, role
+    assert any(action == "view" and detail.get("resource") == "impact_design"
+               for _, action, detail in _actions(web))
+    # Nothing of it in what the other routes serve.
+    for path in ("", "/findings"):
+        assert "counterfactual" not in web["analyst"].get(f"/api/runs/{run}{path}").text.replace(
+            "L-no-counterfactual", "")
+    overview = web["analyst"].get(f"/api/runs/{run}").json()
+    assert not any("design" in name for name in overview["reports"] + overview["tables"])
+
+
+def test_impact_estimates_are_served_when_their_conditions_are_met(
+        tmp_path_factory: pytest.TempPathFactory) -> None:
+    from polisight.synth import generate
+
+    home = tmp_path_factory.mktemp("impact")
+    study = generate("training_jobseekers", home / "data", n_units=700, seed=4)
+    app = create_app(Settings(home=home / "home", packs_dirs=[PACK_DIR.parent], data_roots=[study.out_dir],
+                              start_worker=False, static_dir=home / "no-static"))
+    db: Database = app.state.db
+    create_user(db, "analyst", "analyst", PASSWORD)
+    analyst = _login(app, "analyst")
+    created = analyst.post("/api/studies", json={"title": "Training", "pack": "training_jobseekers",
+                                                 "data_dir": str(study.out_dir)}).json()
+    started = analyst.post(f"/api/studies/{created['id']}/runs", json={"seed": None}).json()
+    assert run_next(db)
+    job = analyst.get(f"/api/jobs/{started['job']}").json()
+    assert job["status"] == "done", job["error"]
+    body = analyst.get(f"/api/runs/{started['run']}/impact-design").json()
+    assert body["estimates_produced"] is True
+    rows = body["outcomes"][0]["estimates"]
+    assert {row["id"] for row in rows} == {"raw_difference", "matched", "did", "matched_did"}
+    assert all(row["assumptions"] for row in rows) and body["assumptions"]
+    # The findings of the same run know nothing of the outcome used here.
+    assert "months_worked" not in analyst.get(f"/api/runs/{started['run']}/findings").text
+    db.engine.dispose()

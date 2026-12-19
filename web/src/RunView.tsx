@@ -8,6 +8,7 @@ import { useI18n } from "./i18n";
 import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
+  | "impact"
   | "reports" | "compare";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
@@ -27,7 +28,7 @@ const tabsFor = (me: Me, overview: Overview): Tab[] => {
   for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
   tabs.push("findings", "insights");
   if (me.role !== "decision_maker" || overview.reviewed_reports.length > 0) tabs.push("reports");
-  if (me.role !== "decision_maker") tabs.push("compare");
+  if (me.role !== "decision_maker") tabs.push("compare", "impact");
   return tabs;
 };
 
@@ -617,6 +618,117 @@ function CompareTab({ run, overview }: { run: number; overview: Overview }) {
 
 // ---- the run page --------------------------------------------------------------------
 
+/** Preparation of an impact evaluation. Its own tab, under its own label: nothing here is a finding. */
+function ImpactTab({ run }: { run: number }) {
+  const { t, lang } = useI18n();
+  const [design] = useLoad(() => api.impactDesign(run), [run]);
+  const count = (value: number | null) => (value === null ? <em className="muted">{t("withheld")}</em> : value);
+  const signed = (value: number | null) =>
+    value === null ? <em className="muted">{t("withheld")}</em>
+      : `${value > 0 ? "+" : ""}${value.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return (
+    <Async value={design}>{(data) => {
+      const numbered = Object.keys(data.assumptions).sort();
+      return (
+        <>
+          <p className="banner" data-testid="impact-label">{data.label[lang]}</p>
+          <section className="card" data-testid="impact-conditions">
+            <h2>{t("impactConditions")}</h2>
+            <table className="data">
+              <thead><tr><th>{t("impactCondition")}</th><th>{t("status")}</th><th>{t("impactDetail")}</th></tr></thead>
+              <tbody>{data.conditions.map((item) => (
+                <tr key={item.id} data-status={item.status}>
+                  <td>{item.label[lang]}</td>
+                  <td><Badge tone={item.status === "met" ? "ok" : item.status === "partial" ? "warn" : "muted"}>
+                    {t(`impact_${item.status}`)}</Badge></td>
+                  <td>{item.detail[lang]}</td>
+                </tr>))}</tbody>
+            </table>
+            {data.comparison_pool && <p className="muted">{t("impactPool")}: {data.comparison_pool[lang]}.</p>}
+          </section>
+          {data.stratification.length > 0 && (
+            <section className="card">
+              <h2>{t("impactStrata")}</h2>
+              <table className="data">
+                <thead><tr><th>{t("segment")}</th><th className="num">{t("impactParticipants")}</th></tr></thead>
+                <tbody>{data.stratification.map((row) => (
+                  <tr key={row.segment}><td>{row.segment}</td><td className="num">{count(row.participants)}</td></tr>))}
+                </tbody>
+              </table>
+            </section>)}
+          {data.calendar.length > 0 && (
+            <section className="card">
+              <h2>{t("impactCalendar")}</h2>
+              <table className="data">
+                <thead><tr><th>{t("cohort")}</th><th className="num">{t("impactParticipants")}</th>
+                  <th className="num">{t("impactComparison")}</th><th className="num">{t("impactObservedP")}</th>
+                  <th className="num">{t("impactObservedC")}</th><th>{t("impactWindow")}</th></tr></thead>
+                <tbody>{data.calendar.map((row) => (
+                  <tr key={row.cohort}><td>{row.cohort}</td><td className="num">{count(row.participants)}</td>
+                    <td className="num">{count(row.comparison)}</td>
+                    <td className="num">{count(row.outcome_observed_participants)}</td>
+                    <td className="num">{count(row.outcome_observed_comparison)}</td>
+                    <td>{t(`impact_${row.window}`)}</td></tr>))}
+                </tbody>
+              </table>
+            </section>)}
+          {!data.estimates_produced && (
+            <section className="card" data-testid="impact-none">
+              <h2>{t("impactEstimates")}</h2><p>{t("impactNone")}</p>
+            </section>)}
+          {data.outcomes.filter((outcome) => outcome.estimates.length > 0).map((outcome) => (
+            <section className="card" key={outcome.outcome} data-testid="impact-estimates">
+              <h2>{t("impactEstimates")}</h2>
+              <p>{t("impactOutcome")}: {outcome.label[lang] ?? outcome.outcome}.</p>
+              <p className="banner">{t("impactEstimatesNote")}</p>
+              <table className="data">
+                <thead><tr><th>{t("impactDesign")}</th><th className="num">{t("impactEstimate")}</th>
+                  <th className="num">{t("impactInterval")}</th><th className="num">{t("impactParticipants")}</th>
+                  <th className="num">{t("impactComparison")}</th><th>{t("impactNeeds")}</th></tr></thead>
+                <tbody>{outcome.estimates.map((row) => (
+                  <tr key={row.id} data-estimate={row.id}><td>{data.estimators[row.id][lang]}</td>
+                    <td className="num">{signed(row.estimate)}</td>
+                    <td className="num">[{signed(row.ci_low)} ; {signed(row.ci_high)}]</td>
+                    <td className="num">{row.n_participants}</td><td className="num">{row.n_comparison}</td>
+                    <td>{row.assumptions.map((name) => numbered.indexOf(name) + 1).sort((a, b) => a - b).join(", ")}</td></tr>))}
+                </tbody>
+              </table>
+              <h3>{t("impactBalance")}</h3>
+              <p className="muted">{t("impactBalanceNote")}</p>
+              <table className="data">
+                <thead><tr><th>{t("impactVariable")}</th><th className="num">{t("impactBefore")}</th>
+                  <th className="num">{t("impactAfter")}</th></tr></thead>
+                <tbody>{outcome.balance.map((row) => (
+                  <tr key={row.variable}><td>{row.baseline_outcome ? t("impactBaseline") : humanise(row.variable)}</td>
+                    <td className="num">{signed(row.before)}</td><td className="num">{signed(row.after)}</td></tr>))}
+                </tbody>
+              </table>
+              {outcome.by_segment.length > 0 && (
+                <>
+                  <h3>{t("impactSegments")}</h3>
+                  <table className="data">
+                    <thead><tr><th>{t("segment")}</th><th className="num">{t("impactEstimate")}</th>
+                      <th className="num">{t("impactInterval")}</th>
+                      <th className="num">{t("impactParticipants")}</th></tr></thead>
+                    <tbody>{outcome.by_segment.map((row) => (
+                      <tr key={row.segment}><td>{row.segment}</td><td className="num">{signed(row.estimate)}</td>
+                        <td className="num">{row.estimate === null ? "" : <>[{signed(row.ci_low)} ; {signed(row.ci_high)}]</>}</td>
+                        <td className="num">{count(row.n_participants)}</td></tr>))}
+                    </tbody>
+                  </table>
+                </>)}
+            </section>))}
+          {numbered.length > 0 && (
+            <section className="card" data-testid="impact-assumptions">
+              <h2>{t("impactAssumptions")}</h2>
+              <ol>{numbered.map((name) => <li key={name}>{data.assumptions[name][lang]}</li>)}</ol>
+            </section>)}
+        </>
+      );
+    }}</Async>
+  );
+}
+
 export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) {
   const { t, pick } = useI18n();
   const [overview, reload] = useLoad(() => api.run(run), [run]);
@@ -649,6 +761,7 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           {current === "insights" && <InsightsTab run={run} me={me} />}
           {current === "reports" && <ReportsTab run={run} overview={data} />}
           {current === "compare" && <CompareTab run={run} overview={data} />}
+          {current === "impact" && <ImpactTab run={run} />}
         </>
       );
     }}</Async>

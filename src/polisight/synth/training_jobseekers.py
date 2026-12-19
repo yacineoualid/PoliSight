@@ -1,8 +1,11 @@
 """Synthetic data for the pack `training_jobseekers` (a fictional programme).
 
-Individuals as units, three CSV files. Four latent profiles are planted so that a
-segmentation has something to find; the files carry the defects a register usually
-has (spelling variants, values out of list, duplicated numbers, partial follow-up).
+Individuals as units, three CSV files, plus two files for the counterfactual-readiness
+module: employment records of the trainees and a waiting list of applicants who did not
+enter. The effect of the course on months in work is planted and returned with the truth.
+Four latent profiles are planted so that a segmentation has something to find; the files
+carry the defects a register usually has (spelling variants, values out of list,
+duplicated numbers, partial follow-up).
 Every name is generated from syllables: no real person is described.
 """
 
@@ -52,6 +55,31 @@ PROFILES: list[dict[str, Any]] = [
                   "bookkeeping", "reception", "schedule"],
     },
 ]
+# Counterfactual materials (drawn from a separate random stream, so that the three files
+# above do not depend on them). Planted gain in months in work, by profile:
+EFFECT = [1.2, 0.6, 2.4, 1.4]
+TIME_GAIN = 1.5                      # common to everyone, trained or not
+OUTCOME_COHORTS = [2021, 2022, 2023]  # the twelve months after are observed for these
+# (age range, months unemployed gamma, education weights, share of women, share in the capital)
+ENTRY_PROFILES: list[tuple[tuple[int, int], tuple[float, float], list[float], float, float]] = [
+    ((17, 24), (2, 2), [0.3, 0.5, 0.2, 0.0], 0.30, 0.25),
+    ((38, 58), (6, 7), [0.35, 0.45, 0.2, 0.0], 0.50, 0.15),
+    ((23, 34), (2, 3), [0.0, 0.0, 0.2, 0.8], 0.40, 0.65),
+    ((30, 46), (3, 5), [0.0, 0.2, 0.5, 0.3], 0.78, 0.30),
+]
+WAITING_MIX = [0.22, 0.38, 0.14, 0.26]   # the waiting list holds more long-term unemployed
+UNOBSERVED_GAP = 0.4                     # trainees are, on average, closer to work in ways no file records
+
+
+def _months_in_work(rng: np.random.Generator, education: int, months: float, age: float,
+                    profile: int, trained: bool, year: int) -> tuple[float, float | None]:
+    level = 5.0 + 0.8 * education - 0.04 * min(months, 60) - 0.03 * (age - 35)
+    unit = rng.normal(0, 1.0) + (UNOBSERVED_GAP if trained else 0.0)
+    before = float(np.clip(level - TIME_GAIN + unit + rng.normal(0, 0.8), 0, 12))
+    after = float(np.clip(level + unit + (EFFECT[profile] if trained else 0.0) + rng.normal(0, 0.8), 0, 12))
+    return round(before, 1), (round(after, 1) if year in OUTCOME_COHORTS else None)
+
+
 CONNECTORS = ["I want to", "My goal is to", "I would like to", "The aim is to", "I am looking for"]
 
 
@@ -94,7 +122,8 @@ def generate(out_dir: Path, *, n_units: int = 900, seed: int = 42) -> SyntheticS
     rng = np.random.default_rng(seed)
     used: set[str] = set()
     cohort = rng.choice(COHORTS, size=n_units, p=COHORT_WEIGHTS / COHORT_WEIGHTS.sum())
-    rows, attendance, followup, truth = [], [], [], []
+    rows, attendance, followup = [], [], []
+    truth: list[dict[str, Any]] = []
     numbers = rng.permutation(np.arange(10000, 10000 + 4 * n_units))[:n_units]
     for i in range(n_units):
         year = int(cohort[i])
@@ -156,7 +185,8 @@ def generate(out_dir: Path, *, n_units: int = 900, seed: int = 42) -> SyntheticS
                              "In employment six months after the course (1/0)": got_job,
                              "Months before the first job": round(float(rng.gamma(2, 1.6)), 1)
                              if got_job else None})
-        truth.append({"number": number, "profile": p, "cohort": year})
+        truth.append({"number": number, "profile": p, "cohort": year, "education": int(edu),
+                      "months": float(max(0.0, months)), "age": int(age)})
 
     register = pd.DataFrame(rows)
     # Defects of a register: values out of list, a non-numeric duration, duplicated numbers,
@@ -179,10 +209,47 @@ def generate(out_dir: Path, *, n_units: int = 900, seed: int = 42) -> SyntheticS
         else:
             register.loc[i, "Months registered as unemployed"] = int(rng.integers(90, 160))
 
+    # Employment records of the trainees and the waiting list, from their own random stream.
+    side = np.random.default_rng([seed, 7])
+    employment = []
+    for record in truth:
+        before, after = _months_in_work(side, record["education"], record["months"], record["age"],
+                                        record["profile"], True, record["cohort"])
+        record["effect"] = EFFECT[record["profile"]]
+        record["outcome_observed"] = after is not None
+        employment.append({"Trainee number": record["number"],
+                           "Months in work, 12 months before application": before,
+                           "Months in work, 12 months after": after})
+    waiting = []
+    for _ in range(n_units):
+        w_year = int(side.choice(COHORTS, p=COHORT_WEIGHTS / COHORT_WEIGHTS.sum()))
+        w_p = int(side.choice(4, p=WAITING_MIX))
+        (low, high), (shape, scale), edu_weights, woman, capital = ENTRY_PROFILES[w_p]
+        w_age, w_months = int(side.integers(low, high)), float(side.gamma(shape, scale))
+        w_edu = int(side.choice(4, p=edu_weights))
+        w_territory = "Capital" if side.random() < capital else str(side.choice(["North", "South", "Coast"]))
+        before, after = _months_in_work(side, w_edu, w_months, w_age, w_p, False, w_year)
+        waiting.append({
+            "Application year": w_year,
+            "Gender": "F" if side.random() < woman else "M",
+            "District of residence": str(side.choice(DISTRICTS[w_territory])),
+            "Date of birth": f"{w_year - w_age}-{int(side.integers(1, 13)):02d}-"
+                             f"{int(side.integers(1, 28)):02d}",
+            "Highest education level": EDUCATION[w_edu],
+            "Months registered as unemployed": round(w_months),
+            "Months in work, 12 months before application": before,
+            "Months in work, 12 months after": after,
+        })
+
     files = {"enrolment": out_dir / "enrolment_register.csv",
              "attendance": out_dir / "attendance_certification.csv",
-             "followup": out_dir / "placement_followup.csv"}
+             "followup": out_dir / "placement_followup.csv",
+             "employment": out_dir / "employment_records.csv",
+             "waiting_list": out_dir / "waiting_list.csv"}
+    pd.DataFrame(employment).to_csv(files["employment"], index=False)
+    pd.DataFrame(waiting).to_csv(files["waiting_list"], index=False)
     register.to_csv(files["enrolment"], index=False)
     pd.DataFrame(attendance).to_csv(files["attendance"], index=False)
     pd.DataFrame(followup).to_csv(files["followup"], index=False)
-    return SyntheticStudy(out_dir=out_dir, truth=pd.DataFrame(truth), files=files)
+    planted = pd.DataFrame(truth).drop(columns=["education", "months", "age"])
+    return SyntheticStudy(out_dir=out_dir, truth=planted, files=files)

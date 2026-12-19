@@ -159,6 +159,19 @@ async function openTab(page, name) {
   await page.waitForSelector('[data-testid="comparison"] .tiles');
   expect(true, "two runs are compared, with the agreement of their segmentations");
   await shot(page, "fr-compare");
+
+  // Preparation of an impact evaluation: its own tab, labelled, and no estimate without
+  // a comparison pool and an outcome after entry (this study has neither).
+  await openTab(page, "impact");
+  await page.waitForSelector('[data-testid="impact-conditions"]');
+  const impactLabel = await page.innerText('[data-testid="impact-label"]');
+  expect(impactLabel.includes("Séparée des constats exploratoires"), "the impact tab opens under its label");
+  expect(await page.locator('[data-testid="impact-none"]').count() === 1
+    && await page.locator('[data-testid="impact-estimates"]').count() === 0,
+  "no estimate is shown without a comparison pool and an outcome after entry");
+  expect(await page.locator('[data-testid="impact-conditions"] tr[data-status="not_met"]').count() >= 3,
+    "the missing conditions are listed");
+  await shot(page, "fr-impact");
   await signOut(page);
 
   // ---- reviewer: a draft is accepted, another rejected -----------------------------
@@ -178,7 +191,7 @@ async function openTab(page, name) {
   expect(await page.locator('[data-testid="run-2"]').count() === 0, "a run without sign-off stays hidden");
   await page.click('[data-testid="run-1"] a');
   await page.waitForSelector(".tiles");
-  for (const hidden of ["quality", "compare"]) {
+  for (const hidden of ["quality", "compare", "impact"]) {
     expect(await page.locator(`[data-testid="tab-${hidden}"]`).count() === 0, `no ${hidden} view for a decision-maker`);
   }
   await openTab(page, "findings");

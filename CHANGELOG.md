@@ -6,6 +6,19 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 7: counterfactual-readiness module
+
+- `polisight counterfactual` and a separate tab: what an impact evaluation
+  needs and what the study has (stratification by segment, cohort calendar,
+  comparison pool, outcomes).
+- When a pack declares a comparison pool and an outcome after entry: matched
+  comparison and difference in differences, each with its stated assumptions,
+  a balance table and figures by segment.
+- Outputs are written apart, labelled, and never enter findings, exports,
+  reports or the input of a language model.
+- The second study pack declares a waiting list and an employment outcome;
+  its synthetic generator plants a known gain.
+
 ### Milestone 6: packaging and a second study pack
 
 - Second study pack, `training_jobseekers` (individuals, CSV sources, English
