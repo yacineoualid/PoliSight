@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from polisight import __version__
+from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import AnalysisError, analyse
 from polisight.core.migrate import upgrade_pack
 from polisight.core.pack import PackError, load_pack
@@ -79,12 +80,16 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
         # Places of a public aggregate are not units: their count is not a protected cell.
         public = item["disclosure"] == "public_aggregate"
         treated = item["treated_places"] if public else mask(item["treated_places"], pack.privacy.min_cell)
+        entity = item.get("entity", "place")
         print(f"dataset `{name}`: {item['shape']}, {item['disclosure']}, {item['rows']} rows, "
-              f"{item['places']} places, {item['periods']} periods "
+              f"{item['places']} {entity}s, {item['periods']} periods "
               f"({item['first_period']} to {item['last_period']}), "
-              f"missing periods {item['missing_periods']}, treated places {treated}")
+              f"missing periods {item['missing_periods']}, treated {entity}s {treated}")
     if not pack.has_registry:
-        print("no unit registry in this study: no study table, no vault")
+        units = any(item.get("entity") == "unit" for item in summary.get("datasets", {}).values())
+        print("no unit registry in this study: no study table"
+              + ("; unit identifiers are pseudonymised, their correspondence is in the vault" if units
+                 else ", no vault"))
         print(f"journal entries: {summary['journal_entries']}   audit checkpoints: "
               f"{summary['audit_checkpoints']}")
         return 0
@@ -243,6 +248,52 @@ def _cmd_pack_upgrade(args: argparse.Namespace) -> int:
     print(f"pack {pack.id}: schema version {pack.file_schema_version} -> {again.file_schema_version}; "
           f"datasets {', '.join(again.datasets)}; the original directory is unchanged")
     print("the upgraded pack has another content hash: its runs are new runs")
+    return 0
+
+
+def _cmd_advise(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    run = Path(args.run)
+    if not (run / "registry.json").exists():
+        raise MethodError("not a prepared run directory")
+    advice = write_advice(pack, run, Path(args.data) if args.data else None, methods=load_registry())
+    lang = args.lang
+    print(f"pack {pack.id} {pack.version}  advice written to evaluation/advice.json")
+    if advice["intake_undeclared"]:
+        print(f"intake fields left undeclared (read as unknown): {', '.join(advice['intake_undeclared'])}")
+    for condition in advice["readiness"]:
+        print(f"readiness  {condition['id']}: {condition['status']}  ({condition['detail'][lang]})")
+    for entry in advice["designs"]:
+        where = f" on `{entry['dataset']}`" if entry["dataset"] else ""
+        pending = entry["verdict"] != "N" and not entry["method_registered"]
+        print(f"{entry['verdict']}  {entry['design']}{where}  row {entry['row']}: {entry['reason'][lang]}"
+              + ("  [method not yet available]" if pending else ""))
+        if entry["verdict"] == "N" and entry["remedy"]:
+            print(f"     would change it: {entry['remedy'][lang]}")
+        for condition in entry["conditions"]:
+            print(f"     {condition['row']}: {condition['text'][lang]}")
+        mde = entry.get("minimum_detectable_effect")
+        if mde and mde["in_standard_deviations"] is not None:
+            units = mde["in_outcome_units"]
+            print(f"     smallest detectable effect: {mde['in_standard_deviations']} standard deviations"
+                  + (f" = {units} in the unit of the outcome" if units else "")
+                  + f" (variance from: {mde['variance_from']}; {mde['note']})")
+        elif mde:
+            print(f"     smallest detectable effect: {mde['note']}")
+    for question in advice["questions"]:
+        if question["answerable"]:
+            designs = ", ".join(f"{d['design']} ({d['verdict']})" for d in question["feasible"])
+            print(f"question {question['question']} ({question['criterion']}): {designs}; "
+                  f"preferred {question['preferred']}")
+        else:
+            print(f"question {question['question']} ({question['criterion']}): cannot be answered with the "
+                  f"data declared")
+            for blocked in question["not_feasible"]:
+                extra = f" Would change it: {blocked['remedy'][lang]}" if blocked["remedy"] else ""
+                print(f"     {blocked['design']} row {blocked['row']}: {blocked['reason'][lang]}{extra}")
+    print(f"questions that cannot be answered with the data declared: "
+          f"{', '.join(advice['unanswerable']) or 'none'}")
+    print(advice["note"])
     return 0
 
 
@@ -674,6 +725,14 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("old")
     diff.add_argument("new")
     plan.set_defaults(run_command=_cmd_plan)
+
+    adv = commands.add_parser(
+        "advise", help="which designs the policy and the data allow, and which questions cannot be answered")
+    adv.add_argument("--pack", required=True)
+    adv.add_argument("--run", required=True, help="run directory written by `prepare`")
+    adv.add_argument("--data", help="data directory that holds a declared comparison pool, if any")
+    adv.add_argument("--lang", choices=LANGUAGES, default="en")
+    adv.set_defaults(run_command=_cmd_advise)
 
     intake = commands.add_parser("intake", help="policy intake and evaluation framework of a pack")
     intake.add_argument("action", choices=("check",))

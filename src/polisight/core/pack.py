@@ -337,6 +337,7 @@ class Pack(_Model):
     datasets: dict[str, DatasetSpec] = {}
     evaluation: EvaluationSpec = EvaluationSpec()
     designs: list[dict[str, Any]] = []
+    advisor: dict[str, Any] = {}          # `thresholds`: overrides of the advisor's conventions
     name_profiles: dict[str, NameProfile] = {}
     linkage: list[LinkSpec] = []
     features: list[dict[str, Any]] = []

@@ -60,6 +60,7 @@ markers = [
     "migration: version 1 packs and the oracle baseline are unchanged by phase 2",
     "registry: method declarations, plug-in discovery, the exploratory analysis as the first method",
     "plan: the analysis plan is locked before outcomes are analysed; deviations are recorded",
+    "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]
 
 [tool.ruff]

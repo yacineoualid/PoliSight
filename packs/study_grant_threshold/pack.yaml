@@ -1,0 +1,176 @@
+# Study pack: a study grant for households under an income threshold (fictional).
+# A fourth case: a rule with an eligibility threshold. Applicants on both sides of the
+# threshold are recorded, and take-up is partial. There are no real data behind it;
+# `polisight synth` writes them.
+
+schema_version: 2
+id: study_grant_threshold
+version: 1.0.0
+title:
+  en: Study grant under an income threshold (fictional)
+  fr: Bourse d'études sous condition de revenu (fictif)
+unit:
+  id: applicant
+  label: {en: applicant, fr: candidat}
+seed: 42
+
+policy:
+  title: {en: Study grant for first-year students of low-income households}
+  summary:
+    en: >-
+      Applicants whose household income is at or below 12,000 a year are entitled to a grant for
+      their first year of study. The grant must be claimed; not every entitled applicant claims it.
+  kind: tax_or_transfer
+  applies_to:
+    level: unit
+    entity: {id: applicant, label: {en: applicant}}
+    eligibility:
+      text: {en: "Household income at or below 12,000 a year"}
+      rule: {all: [{var: household_income, op: "<=", value: 12000}]}
+  timing:
+    start: 2022-09-01
+  assignment:
+    mechanism: threshold
+    threshold: {running_variable: household_income, cutoff: 12000, side: below, compliance: partial}
+  objectives:
+    - {id: O1, text: {en: Keep students of low-income households in higher education}}
+  intended_outcomes:
+    - {id: Y1, text: {en: More grant holders enrol in a second year}, direction: increase, objective: O1}
+  costs:
+    currency: fictional unit
+    price_year: 2022
+    items:
+      - {id: c_grant, label: {en: Grants paid}, kind: budget, by_year: {2022: 2400000, 2023: 2500000},
+         source: {text: Budget of the grant agency (fictional)}}
+  jurisdiction: none (fictional)
+
+population: applications
+
+sources:
+  applications:
+    description: Applications to the grant agency, entitled or not
+    file: {patterns: ["grant_applications*.csv"]}
+    columns:
+      applicant_number: {source: "Application number", role: linkage_key, identifier: direct}
+      applicant_name: {source: "Applicant name", role: linkage_key, identifier: direct}
+      call_year_raw: {source: "Year of the call", role: cohort}
+      sex_raw: {source: "Sex", role: equity_dimension}
+      province_raw: {source: "Province", role: quasi_identifier, identifier: quasi}
+      age_raw: {source: "Age at application"}
+      household_income_raw: {source: "Household income (yearly)"}
+      household_size_raw: {source: "Household size"}
+      prior_grade_raw: {source: "Upper-secondary final grade"}
+      grant_paid_raw: {source: "Grant paid (1/0)"}
+      enrolled_next_year_raw: {source: "Enrolled in second year (1/0)"}
+      credits_earned_raw: {source: "Credits earned in first year"}
+    transforms:
+      - {op: to_number, column: call_year_raw, to: call_year}
+      - {op: normalise_label, column: sex_raw, to: sex}
+      - {op: normalise_label, column: province_raw, to: province}
+      - {op: to_number, column: age_raw, to: age_at_application}
+      - {op: to_number, column: household_income_raw, to: household_income, checkpoint: true}
+      - {op: to_number, column: household_size_raw, to: household_size}
+      - {op: to_number, column: prior_grade_raw, to: prior_grade}
+      - {op: to_number, column: grant_paid_raw, to: grant_paid}
+      - {op: to_number, column: enrolled_next_year_raw, to: enrolled_next_year}
+      - {op: to_number, column: credits_earned_raw, to: credits_earned}
+      - {op: flag_duplicates, key: applicant_number, flag: flag_duplicate_application}
+
+blocks:
+  A: [sex, province, age_at_application, household_income, household_size, prior_grade, call_year]
+  B: [grant_paid]
+  C: [enrolled_next_year, credits_earned]
+  D: []
+
+cohort: {variable: call_year}
+equity_dimensions: [sex, province]
+
+study_table:
+  keep:
+    - call_year
+    - sex
+    - province
+    - age_at_application
+    - household_income
+    - household_size
+    - prior_grade
+    - grant_paid
+    - enrolled_next_year
+    - credits_earned
+    - flag_duplicate_application
+
+datasets:
+  study:
+    shape: unit_cross_section
+    registry: true
+    roles:
+      entry_period: call_year
+      equity_dimension: [sex, province]
+      treatment: grant_paid
+      running_variable: household_income
+      covariate: [age_at_application, household_size, prior_grade]
+      outcome: [enrolled_next_year, credits_earned]
+    measured_after: [enrolled_next_year, credits_earned]
+
+privacy:
+  profile: generic_minimum_cell
+  min_cell: 5
+  pseudonym: {prefix: AP, width: 5}
+  correspondence: [applicant_name, applicant_number]
+
+representation:
+  encoder: robust_onehot
+  log1p_then_robust: [household_income]
+  robust: [age_at_application, household_size, prior_grade, call_year]
+  binary: [grant_paid]
+  one_hot: [sex, province]
+
+spaces:
+  at_application:
+    description: Profile of the applicants at application, and whether the grant was paid
+
+dictionary:
+  - {variable: sex, block: A, source: applications, transformation: label normalised}
+  - {variable: province, block: A, source: applications, transformation: label normalised}
+  - {variable: age_at_application, block: A, source: applications, transformation: number}
+  - {variable: household_income, block: A, source: applications, transformation: "number; log then robust scale",
+     note: the score that the eligibility rule compares with its threshold}
+  - {variable: household_size, block: A, source: applications, transformation: number}
+  - {variable: prior_grade, block: A, source: applications, transformation: number}
+  - {variable: call_year, block: A, source: applications, transformation: number}
+  - {variable: grant_paid, block: B, source: applications, transformation: number}
+
+evaluation:
+  theory_of_change:
+    nodes:
+      - {id: A1, level: activity, text: {en: Grant paid to entitled applicants who claim it}}
+      - {id: P1, level: output, text: {en: Lower cost of the first year for the household}}
+      - {id: R1, level: outcome, text: {en: More students enrol in a second year}, indicator: IND1}
+    links:
+      - {source: A1, target: P1}
+      - {source: P1, target: R1, assumption: {en: Cost is a main reason for dropping out}}
+  indicators:
+    - {id: IND1, label: {en: Enrolled in second year}, dataset: study, variable: enrolled_next_year,
+       unit: share, direction: increase}
+    - {id: IND2, label: {en: Credits earned in first year}, dataset: study, variable: credits_earned,
+       unit: credits, direction: increase}
+  questions:
+    - id: EQ1
+      criterion: relevance
+      type: reach_and_structure
+      text: {en: "Who applies for the grant, and how do applicants group?"}
+    - id: EQ2
+      criterion: effectiveness
+      type: effect_on_outcome
+      text: {en: "Does the grant raise enrolment in a second year?"}
+      nodes: [R1]
+      primary_outcome: IND1
+      secondary_outcomes: [IND2]
+    - id: EQ3
+      criterion: efficiency
+      type: rule_change
+      text: {en: "Who would enter and who would leave if the threshold moved?"}
+    - id: EQ4
+      criterion: efficiency
+      type: value_for_money
+      text: {en: "What does one more student kept in higher education cost?"}

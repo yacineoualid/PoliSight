@@ -19,6 +19,7 @@ import pandas as pd
 from polisight.core.datasets import AGGREGATE_SHAPES, CORPUS_SHAPES, DatasetSpec
 from polisight.core.pack import Pack
 from polisight.prep.ops import Context
+from polisight.prep.privacy import Vault, study_identifiers
 
 DIRECTORY = "datasets"
 _FREQ = {"year": "Y", "quarter": "Q", "month": "M", "week": "W", "day": "D"}
@@ -62,7 +63,7 @@ def check_dataset(
             f"dataset `{name}`: variables with a role that the source does not provide: {missing}"
         )
     table = table[spec.variables()].copy()
-    period_var, place_var = spec.one("period"), spec.one("place_id")
+    period_var, place_var = spec.one("period"), spec.one("place_id") or spec.one("unit_id")
     assert period_var is not None and spec.period is not None
     keys = [k for k in (place_var, period_var) if k]
     empty = int(table[keys].isna().any(axis=1).sum())
@@ -76,6 +77,7 @@ def check_dataset(
         raise DatasetError(f"dataset `{name}`: {duplicates} rows repeat a place and period")
 
     summary: dict[str, Any] = {
+        "entity": "unit" if spec.one("unit_id") else "place",
         "shape": spec.shape,
         "disclosure": spec.disclosure,
         "rows_read": len(table),
@@ -173,7 +175,12 @@ def corpus_files(spec: DatasetSpec, data_dir: Path) -> list[Path]:
 
 
 def prepare_datasets(
-    pack: Pack, tables: dict[str, pd.DataFrame], data_dir: Path, out_dir: Path, ctx: Context
+    pack: Pack,
+    tables: dict[str, pd.DataFrame],
+    data_dir: Path,
+    out_dir: Path,
+    ctx: Context,
+    vault: Vault | None = None,
 ) -> dict[str, Any]:
     """Check and write every dataset other than the registry. Returns the summary by dataset."""
     summaries: dict[str, Any] = {}
@@ -197,12 +204,34 @@ def prepare_datasets(
                 files=len(files),
             )
             continue
-        if spec.shape not in AGGREGATE_SHAPES:
+        if spec.shape not in (*AGGREGATE_SHAPES, "unit_panel"):
             raise DatasetError(f"dataset `{name}`: preparing a `{spec.shape}` dataset is not available yet")
         assert spec.source is not None
         table, summary = check_dataset(name, spec, tables[spec.source], pack, ctx)
-        target.mkdir(parents=True, exist_ok=True)
-        table.to_csv(target / f"{name}.csv", index=False)
+        where = target
+        if spec.shape == "unit_panel":
+            # Unit records: identifiers are replaced by pseudonyms, the correspondence goes to the
+            # vault, and the table is written in the analysis store (zone A), never with results.
+            if vault is None:
+                raise DatasetError(f"dataset `{name}` holds unit records: a vault directory is needed")
+            unit_var = str(spec.one("unit_id"))
+            units = sorted(table[unit_var].astype(str).unique())
+            pseudonym = pack.privacy.pseudonym
+            seed = vault.identifier_seed(f"{pack.id}|{name}")
+            ids = study_identifiers(len(units), pseudonym.prefix, pseudonym.width, seed, False)
+            vault.write_table(f"correspondence_{name}", pd.DataFrame({"study_id": ids, unit_var: units}))
+            table[unit_var] = table[unit_var].astype(str).map(dict(zip(units, ids, strict=True)))
+            table = table.sort_values([unit_var, str(spec.one("period"))], kind="mergesort")
+            table = table.reset_index(drop=True)
+            ctx.log(
+                "privacy",
+                "pseudonymise",
+                "unit identifiers replaced by pseudonyms; correspondence written to the encrypted vault",
+                units=len(units),
+            )
+            where = out_dir / "store" / DIRECTORY
+        where.mkdir(parents=True, exist_ok=True)
+        table.to_csv(where / f"{name}.csv", index=False)
         summaries[name] = {**summary, "prepared": True}
     if summaries:
         target.mkdir(parents=True, exist_ok=True)
