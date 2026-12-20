@@ -45,6 +45,44 @@ def _evidence(messages: list[dict[str, str]]) -> tuple[str, str]:
     return "", ""
 
 
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september",
+           "october", "november", "december")
+
+
+def _assist(messages: list[dict[str, str]], fault: str) -> str | None:
+    """Answers of the two advisor tasks, written from the material between their tags."""
+    for message in messages:
+        content = message.get("content", "")
+        found = re.search(r"TASK: advisor_explanation.*?<advice>\n(.*?)\n</advice>", content, flags=re.DOTALL)
+        if found:
+            paragraphs = [{"text": f"{e['design']}: {e['verdict']}. {e['reason']}",
+                           "rows": [] if fault == "uncited" else [e["row"]]}
+                          for e in json.loads(found.group(1))]
+            return json.dumps({"paragraphs": paragraphs}, ensure_ascii=False)
+        found = re.search(r"TASK: intake_extraction.*?<policy_text>\n(.*?)\n</policy_text>", content,
+                          flags=re.DOTALL)
+        if found:
+            text, fields = found.group(1), []
+            day = re.search(r"(\d{1,2}) (" + "|".join(_MONTHS) + r") (\d{4})", text, flags=re.IGNORECASE)
+            if day:
+                month = _MONTHS.index(day.group(2).lower()) + 1
+                iso = f"{int(day.group(3)):04d}-{month:02d}-{int(day.group(1)):02d}"
+                fields.append({"field": "timing.start", "value": iso, "span": day.group(0)})
+            for field, value, pattern in (
+                    ("kind", "regulation", r"may not [a-z]+"),
+                    ("assignment.mechanism", "place_based", r"in the [a-z]+ listed in the annex"),
+                    ("assignment.mechanism", "randomised", r"drawn by lot"),
+                    ("assignment.mechanism", "threshold", r"at or below [\d, ]+\d")):
+                hit = re.search(pattern, text, flags=re.IGNORECASE)
+                if hit and not any(f["field"] == field for f in fields):
+                    fields.append({"field": field, "value": value, "span": hit.group(0)})
+            if fault == "uncited":
+                fields.append({"field": "timing.end", "value": "2030-01-01",
+                               "span": "words that are not there"})
+            return json.dumps({"fields": fields}, ensure_ascii=False)
+    return None
+
+
 def synthesise(messages: list[dict[str, str]]) -> dict[str, Any]:
     """A compliant answer written from the evidence block alone: statements, cited."""
     task, block = _evidence(messages)
@@ -116,6 +154,9 @@ def answer(payload: dict[str, Any], recorded: dict[str, str] | None = None) -> s
     once = mode.endswith("-once")
     fault = mode.removesuffix("-once")
     repairing = any(REPAIR_MARKER in m.get("content", "") for m in messages if m.get("role") == "user")
+    assisted = _assist(messages, fault)
+    if assisted is not None:
+        return "Here is my answer: {fields: [" if fault == "invalid-json" else assisted
     if not _evidence(messages)[0]:
         return json.dumps({"ok": True, "n": 5})          # round trip of `llm doctor`
     data = synthesise(messages)

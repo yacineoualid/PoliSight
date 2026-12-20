@@ -40,21 +40,29 @@ def _validated_impact(run_dir: Path) -> bool:
     return any(f.get("family") == "impact" and f["status"] == "validated" for f in findings)
 
 
+def needs_readiness(pack: Pack, run_dir: Path) -> bool:
+    """Whether the study declares a comparison pool whose readiness has to be assessed."""
+    return bool(
+        pack.registry_dataset()
+        and (run_dir / "store" / "study_table.csv").exists()
+        and (pack.counterfactual.comparison is not None or pack.counterfactual.outcomes)
+    )
+
+
 def collect_facts(
-    pack: Pack, run_dir: Path, data_dir: Path | None = None
+    pack: Pack, run_dir: Path, readiness_design: dict[str, Any] | None = None
 ) -> tuple[dict[str, Facts], list[dict[str, Any]]]:
-    """Facts by dataset, and the readiness conditions of a declared comparison pool."""
+    """Facts by dataset, and the readiness conditions of a declared comparison pool.
+
+    `readiness_design` is the readiness assessment of the comparison pool, computed by the
+    caller: the module that reads the pool stays apart from this one. Without it, nothing
+    is assumed about a pool.
+    """
     facts = {name: dataset_facts(pack, run_dir, name) for name in pack.datasets}
     readiness: list[dict[str, Any]] = []
     registry = pack.registry_dataset()
-    if (
-        registry
-        and (run_dir / "store" / "study_table.csv").exists()
-        and (pack.counterfactual.comparison is not None or pack.counterfactual.outcomes)
-    ):
-        from polisight.counterfactual import assess
-
-        design = assess(run_dir, pack, data_dir)
+    if registry and readiness_design is not None:
+        design = readiness_design
         readiness = [
             {"id": c["id"], "status": c["status"], "detail": c["detail"]} for c in design["conditions"]
         ]
@@ -93,7 +101,7 @@ def _judgement(design: Design, facts: dict[str, Facts], base: Facts, limits: Thr
 def advise(
     pack: Pack,
     run_dir: Path,
-    data_dir: Path | None = None,
+    readiness_design: dict[str, Any] | None = None,
     *,
     methods: Any = None,
     thresholds: Thresholds | None = None,
@@ -101,7 +109,7 @@ def advise(
     """Build the advice of a prepared run. Pure function of the facts once they are counted."""
     run_dir = run_dir.resolve()
     limits = thresholds or Thresholds.model_validate(pack.advisor.get("thresholds", {}))
-    facts, readiness = collect_facts(pack, run_dir, data_dir)
+    facts, readiness = collect_facts(pack, run_dir, readiness_design)
     base = intake_facts(pack)
     designs: dict[str, dict[str, Any]] = {}
     for design in DESIGNS:
@@ -167,12 +175,17 @@ def advise(
 
 
 def write_advice(
-    pack: Pack, run_dir: Path, data_dir: Path | None = None, *, methods: Any = None
+    pack: Pack, run_dir: Path, readiness_design: dict[str, Any] | None = None, *, methods: Any = None
 ) -> dict[str, Any]:
-    advice = advise(pack, run_dir, data_dir, methods=methods)
+    advice = advise(pack, run_dir, readiness_design, methods=methods)
     target = run_dir / "evaluation"
     target.mkdir(parents=True, exist_ok=True)
     (target / FILE).write_text(
         json.dumps(advice, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
     )
+    # The evaluation matrix reads the verdicts: write it again with them.
+    from polisight.evaluation.matrix import write_matrix
+    from polisight.methods.registry import load_registry
+
+    write_matrix(run_dir, pack, methods if methods is not None else load_registry())
     return advice

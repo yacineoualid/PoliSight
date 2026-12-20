@@ -8,7 +8,7 @@ import { useI18n } from "./i18n";
 import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
-  | "impact"
+  | "impact" | "advisor"
   | "reports" | "compare";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
@@ -28,7 +28,7 @@ const tabsFor = (me: Me, overview: Overview): Tab[] => {
   for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
   tabs.push("findings", "insights");
   if (me.role !== "decision_maker" || overview.reviewed_reports.length > 0) tabs.push("reports");
-  if (me.role !== "decision_maker") tabs.push("compare", "impact");
+  if (me.role !== "decision_maker") tabs.push("compare", "advisor", "impact");
   return tabs;
 };
 
@@ -618,6 +618,66 @@ function CompareTab({ run, overview }: { run: number; overview: Overview }) {
 
 // ---- the run page --------------------------------------------------------------------
 
+/** Which designs the policy and the data allow. A table of rules: no effect is estimated here. */
+function AdvisorTab({ run }: { run: number }) {
+  const { t, lang } = useI18n();
+  const [advice] = useLoad(() => api.advice(run), [run]);
+  const tone = { F: "validated", C: "candidate", N: "rejected" } as const;
+  return (
+    <Async value={advice}>{(data) => (
+      <>
+        <p className="banner" data-testid="advisor-note">{t("advisorNote")}</p>
+        {data.intake_undeclared.length > 0 && (
+          <p className="muted" data-testid="advisor-undeclared">
+            {t("advisorUndeclared")}: {data.intake_undeclared.join(", ")}.
+          </p>)}
+        <section className="card" data-testid="advisor-designs">
+          <h2>{t("advisorDesigns")}</h2>
+          <table className="data">
+            <thead><tr><th>{t("advisorDesign")}</th><th>{t("advisorVerdict")}</th><th>{t("advisorReason")}</th>
+              <th className="num">{t("advisorSmallest")}</th></tr></thead>
+            <tbody>
+              {data.designs.map((item) => (
+                <tr key={item.design} data-verdict={item.verdict} data-design={item.design}>
+                  <td>{item.title[lang]}</td>
+                  <td><Badge tone={tone[item.verdict]}>{t(`advisor_${item.verdict}`)}</Badge></td>
+                  <td>
+                    {item.reason[lang]}
+                    {item.conditions.map((condition) => (
+                      <div className="muted" key={condition.row}>{condition.text[lang]}</div>))}
+                    {item.verdict === "N" && item.remedy[lang] && (
+                      <div className="muted">{t("advisorRemedy")}: {item.remedy[lang]}</div>)}
+                  </td>
+                  <td className="num">
+                    {item.minimum_detectable_effect?.in_standard_deviations != null
+                      ? item.minimum_detectable_effect.in_standard_deviations.toLocaleString(lang) : ""}
+                  </td>
+                </tr>))}
+            </tbody>
+          </table>
+          <p className="muted">{t("advisorSmallestNote")}</p>
+        </section>
+        {data.questions.length > 0 && (
+          <section className="card" data-testid="advisor-questions">
+            <h2>{t("advisorQuestions")}</h2>
+            <table className="data">
+              <thead><tr><th>{t("advisorQuestion")}</th><th>{t("advisorAnswer")}</th></tr></thead>
+              <tbody>
+                {data.questions.map((item) => (
+                  <tr key={item.question} data-answerable={item.answerable}>
+                    <td>{item.text[lang] ?? item.text.en ?? item.question}</td>
+                    <td>{item.answerable
+                      ? item.feasible.map((d) => data.designs.find((x) => x.design === d.design)?.title[lang]).join(", ")
+                      : t("advisorUnanswerable")}</td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </section>)}
+      </>
+    )}</Async>
+  );
+}
+
 /** Preparation of an impact evaluation. Its own tab, under its own label: nothing here is a finding. */
 function ImpactTab({ run }: { run: number }) {
   const { t, lang } = useI18n();
@@ -762,6 +822,7 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           {current === "reports" && <ReportsTab run={run} overview={data} />}
           {current === "compare" && <CompareTab run={run} overview={data} />}
           {current === "impact" && <ImpactTab run={run} />}
+          {current === "advisor" && <AdvisorTab run={run} />}
         </>
       );
     }}</Async>

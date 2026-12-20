@@ -6,6 +6,20 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 9: design advisor
+
+- `polisight advise`: every evaluation design judged feasible, feasible on
+  conditions or not feasible from the declared policy and counted data, with
+  the reason, the data that would change it, and the questions that cannot be
+  answered. A decision table of 65 rows, in English and French.
+- Smallest detectable effect per feasible design.
+- A "Design advisor" tab for analysts and reviewers.
+- Two optional language tasks: proposals for the intake from a pasted policy
+  text, and a plain-language explanation that cannot change a verdict.
+- Unit panels are prepared with pseudonymised identifiers.
+- Two more fictional study packs: `study_grant_threshold`,
+  `school_meals_rollout`.
+
 ### Milestone 8: foundations of phase 2
 
 - Pack schema version 2: policy intake, declared datasets (eight shapes, roles,

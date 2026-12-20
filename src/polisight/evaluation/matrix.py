@@ -18,6 +18,7 @@ from polisight.evaluation.plan import DIRECTORY, run_lock
 
 UNANSWERABLE = "cannot be answered with the data declared"
 NO_METHOD = "no registered method answers this type of question"
+PENDING = "a design is feasible; its method is not available in this version"
 COLUMNS = (
     "criterion",
     "question",
@@ -26,6 +27,7 @@ COLUMNS = (
     "role",
     "dataset",
     "variable",
+    "designs_feasible",
     "methods_possible",
     "method_planned",
     "status",
@@ -47,6 +49,10 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
         record = run_dir / "results" / "methods.json"
         if record.exists():
             ran = {r["id"]: r["status"] for r in json.loads(record.read_text(encoding="utf-8"))}
+    advice: dict[str, Any] = {}
+    if run_dir is not None and (run_dir / DIRECTORY / "advice.json").exists():
+        doc = json.loads((run_dir / DIRECTORY / "advice.json").read_text(encoding="utf-8"))
+        advice = {q["question"]: q for q in doc["questions"]}
     rows = []
     order = {name: i for i, name in enumerate(CRITERIA)}
     for question in sorted(pack.evaluation.questions, key=lambda q: (order[q.criterion], q.id)):
@@ -65,7 +71,15 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
         # The exploratory analysis of phase 1 does not name questions: it answers the
         # questions of its types as a whole.
         whole = [m for m in possible if ran.get(m) == "run" and m == "structure.exploratory"]
-        if not answering:
+        advised = advice.get(question.id)
+        feasible = [f"{d['design']} ({d['verdict']})" for d in advised["feasible"]] if advised else []
+        if advised is not None and not advised["answerable"] and not possible:
+            # The advisor judged every design that could answer it, and none is feasible.
+            status = UNANSWERABLE
+            reasons = [f"{b['design']} row {b['row']}: {b['reason']['en']}" for b in advised["not_feasible"]]
+        elif not possible and feasible:
+            status = PENDING
+        elif not answering:
             status = NO_METHOD
         elif not possible:
             status = UNANSWERABLE
@@ -90,6 +104,7 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
                     "role": role,
                     "dataset": indicator.dataset if indicator else "",
                     "variable": indicator.variable if indicator else "",
+                    "designs_feasible": "; ".join(feasible),
                     "methods_possible": "; ".join(possible),
                     "method_planned": "; ".join(planned),
                     "status": status,

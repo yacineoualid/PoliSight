@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
 from polisight.counterfactual import write_design
@@ -66,10 +67,14 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
     # Separate from the findings and the reports: its own directory, its own route, its own tab.
     _set(db, job_id, step="impact design")
     design = write_design(run_dir, pack, Path(study.data_dir))
+    _set(db, job_id, step="advise")
+    advice = write_advice(pack, run_dir, design)
     summary = {"units": prepared.summary["units"], "k": analysed.summary["k"],
                "findings": analysed.summary["findings"], "tables": len(bundle.tables),
                "withheld_cells": bundle.withheld_cells, "structure_retained": bundle.structure_retained,
-               "impact_estimates": design["estimates_produced"]}
+               "impact_estimates": design["estimates_produced"],
+               "designs_feasible": sum(entry["verdict"] != "N" and entry["rank"] > 0
+                                       for entry in advice["designs"])}
     with db.session() as session:
         row = session.get(Run, run.id)
         assert row is not None

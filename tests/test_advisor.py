@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from polisight.advisor.advise import advise, write_advice
+from polisight.advisor.advise import advise, needs_readiness, write_advice
 from polisight.advisor.facts import Facts, dataset_facts
 from polisight.advisor.mde import design_effect, intra_cluster_correlation, multiplier, two_groups
 from polisight.advisor.table import DESIGNS, judge, rows
@@ -225,7 +225,8 @@ def studies(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any
             analyse(run, pack)
         out[name] = {"pack": pack, "run": run, "data": study.out_dir, "study": study,
                      "vault": root / name / "vault",
-                     "advice": advise(pack, run, study.out_dir)}
+                     "advice": advise(pack, run, assess(run, pack, study.out_dir)
+                                      if needs_readiness(pack, run) else None)}
     return out
 
 
@@ -315,6 +316,7 @@ def test_second_pack_reproduces_the_readiness_conditions(studies: dict[str, dict
     assert advice["questions"] == [] and "assignment.mechanism" in advice["intake_undeclared"]
     # Without the data directory the pool cannot be read: nothing is assumed about it.
     alone = _verdicts(advise(study["pack"], study["run"], None))
+    assert needs_readiness(study["pack"], study["run"])
     assert alone["impact.matching"] == "N M1" and alone["impact.did"] == "N D1"
 
 
@@ -367,3 +369,97 @@ def test_unit_panel_is_pseudonymised(studies: dict[str, dict[str, Any]], tmp_pat
         prepare(pack, study["data"], tmp_path / "run", None)
     facts = dataset_facts(pack, run, "schools_by_year")
     assert facts.shape == "unit_panel" and facts.reversals == 0
+
+
+# ------------------------------------------------- the language model in the advisor
+
+
+def _client(server: Any, model: str = "stub") -> Any:
+    from polisight.llm.client import Client, LLMConfig
+
+    return Client(LLMConfig(base_url=server.base_url, model=model))
+
+
+@pytest.mark.guardrails
+def test_intake_proposals_must_quote_the_text(studies: dict[str, dict[str, Any]]) -> None:
+    from polisight.llm.assist import extract_intake
+    from polisight.llm.stub import StubServer
+
+    text = (studies["clean_air_regulation"]["data"] / "decree_2021_14.txt").read_text(encoding="utf-8")
+    with StubServer() as server:
+        result = extract_intake(_client(server), text)
+        proposals = {p["field"]: p for p in result["proposals"]}
+        assert result["source"] == "model" and result["rejected"] == 0
+        assert proposals["timing.start"]["value"] == "2021-01-01"
+        assert proposals["timing.start"]["span"] == "1 January 2021"
+        assert proposals["kind"]["value"] == "regulation"
+        assert proposals["assignment.mechanism"]["value"] == "place_based"
+        assert all(" ".join(p["span"].split()) in " ".join(text.split()) for p in result["proposals"])
+        # A proposal whose words are not in the text is dropped, and counted.
+        faulty = extract_intake(_client(server, "stub:uncited"), text)
+        assert faulty["rejected"] == 1 and "timing.end" not in {p["field"] for p in faulty["proposals"]}
+        assert len(faulty["proposals"]) == len(result["proposals"])
+        broken = extract_intake(_client(server, "stub:invalid-json"), text)
+        assert broken == {"source": "none", "proposals": [], "rejected": 0,
+                          "reason": "the answer was not valid"}
+    # The intake of the pack is what its author declared: the proposals change nothing by themselves.
+    assert studies["clean_air_regulation"]["pack"].policy.timing.start.isoformat() == "2021-01-01"
+
+
+@pytest.mark.guardrails
+def test_explanation_cannot_change_a_verdict(studies: dict[str, dict[str, Any]]) -> None:
+    from polisight.llm.assist import explain_advice, explanation_problems, table_text
+    from polisight.llm.stub import StubServer
+
+    advice = studies["school_meals_rollout"]["advice"]
+    with StubServer() as server:
+        for language in ("en", "fr"):
+            result = explain_advice(_client(server), advice, language)
+            assert result["source"] == "model" and result["problems"] == []
+            assert len(result["paragraphs"]) == len(advice["designs"])
+        # An answer that cites no row is replaced by the text of the table.
+        uncited = explain_advice(_client(server, "stub:uncited"), advice)
+        assert uncited["source"] == "table" and "no row of the table is cited" in uncited["problems"][0]
+        assert uncited["paragraphs"] == table_text(advice, "en")
+        assert explain_advice(_client(server, "stub:invalid-json"), advice)["source"] == "table"
+    staggered = next(e for e in advice["designs"] if e["design"] == "impact.staggered")
+    did = next(e for e in advice["designs"] if e["design"] == "impact.did")
+    assert staggered["verdict"] == "C" and did["verdict"] == "N"
+    good = [{"text": "Staggered entry is feasible on conditions: the order was not random.", "rows": ["G7"]}]
+    assert explanation_problems(good, advice, "en") == []
+    for paragraphs, message in [
+        ([{"text": "Staggered entry is feasible.", "rows": ["G7"]}], "verdict of the table"),
+        ([{"text": "Difference in differences is feasible on conditions.", "rows": ["D4"]}], "verdict"),
+        ([{"text": "Staggered entry is feasible on conditions.", "rows": ["Z9"]}], "does not hold"),
+        ([{"text": "Staggered entry looks fine.", "rows": ["G7"]}], "verdict of the table"),
+        ([], "no paragraph"),
+    ]:
+        assert message in explanation_problems(paragraphs, advice, "en")[0]
+    text = table_text(advice, "fr")
+    assert text[0]["text"].startswith("Expérience randomisée: impossible.") and text[0]["rows"][0] == "E1"
+    assert any("impossible" in paragraph["text"] for paragraph in text)
+
+
+@pytest.mark.no_egress
+def test_advisor_tasks_go_through_the_egress_guard() -> None:
+    """Both tasks take a `Client`, and a client for an address outside the network cannot be built."""
+    from polisight.llm.client import Client, LLMConfig
+    from polisight.llm.egress import EgressError
+
+    with pytest.raises(EgressError):
+        Client(LLMConfig(base_url="https://8.8.8.8/v1", model="any")).models()
+
+
+def test_evaluation_matrix_carries_the_verdicts(studies: dict[str, dict[str, Any]]) -> None:
+    from polisight.evaluation.matrix import PENDING, UNANSWERABLE
+
+    study = studies["clean_air_regulation"]
+    write_advice(study["pack"], study["run"])
+    matrix = json.loads((study["run"] / "evaluation" / "matrix.json").read_text(encoding="utf-8"))
+    rows = {row["question"]: row for row in matrix["rows"]}
+    # Designs are feasible and their estimators are not built yet: said as such, not as a data problem.
+    assert rows["EQ2"]["status"] == PENDING
+    assert rows["EQ2"]["designs_feasible"] == "impact.did (C); impact.synthetic_control (C); impact.its (C)"
+    assert rows["EQ1"]["status"] == PENDING and rows["EQ1"]["designs_feasible"] == "library.documents (F)"
+    assert rows["EQ3"]["status"] == UNANSWERABLE and "row X1n" in rows["EQ3"]["reason"]
+    assert matrix["unanswerable"] == ["EQ3"] and matrix["without_method"] == []

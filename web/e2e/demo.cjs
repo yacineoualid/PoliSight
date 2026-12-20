@@ -172,6 +172,19 @@ async function openTab(page, name) {
   expect(await page.locator('[data-testid="impact-conditions"] tr[data-status="not_met"]').count() >= 3,
     "the missing conditions are listed");
   await shot(page, "fr-impact");
+
+  // Design advisor: verdicts from a table of rules, with what is missing; no effect is estimated.
+  await openTab(page, "advisor");
+  await page.waitForSelector('[data-testid="advisor-designs"]');
+  const advisorNote = await page.innerText('[data-testid="advisor-note"]');
+  expect(advisorNote.includes("Aucun effet n'est estimé ici"), "the advisor says that it estimates nothing");
+  expect(await page.locator('[data-testid="advisor-designs"] tr[data-design="structure.exploratory"][data-verdict="F"]').count() === 1,
+    "the exploratory structure is feasible on a unit registry");
+  expect(await page.locator('[data-testid="advisor-designs"] tr[data-design="impact.matching"][data-verdict="N"]').count() === 1,
+    "matching is not feasible without a comparison pool, and the advisor says what would change it");
+  expect(await page.locator('[data-testid="advisor-undeclared"]').count() === 1,
+    "fields left undeclared in the intake are listed as unknown");
+  await shot(page, "fr-advisor");
   await signOut(page);
 
   // ---- reviewer: a draft is accepted, another rejected -----------------------------
@@ -191,7 +204,7 @@ async function openTab(page, name) {
   expect(await page.locator('[data-testid="run-2"]').count() === 0, "a run without sign-off stays hidden");
   await page.click('[data-testid="run-1"] a');
   await page.waitForSelector(".tiles");
-  for (const hidden of ["quality", "compare", "impact"]) {
+  for (const hidden of ["quality", "compare", "impact", "advisor"]) {
     expect(await page.locator(`[data-testid="tab-${hidden}"]`).count() === 0, `no ${hidden} view for a decision-maker`);
   }
   await openTab(page, "findings");

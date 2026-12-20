@@ -503,3 +503,25 @@ def test_impact_estimates_are_served_when_their_conditions_are_met(
     # The findings of the same run know nothing of the outcome used here.
     assert "months_worked" not in analyst.get(f"/api/runs/{started['run']}/findings").text
     db.engine.dispose()
+
+
+# ---- design advisor (milestone 9) --------------------------------------------------------
+
+
+def test_design_advice_is_served_to_analysts_and_reviewers(web: Instance) -> None:
+    run = web.runs[0]
+    response = web["analyst"].get(f"/api/runs/{run}/advice")
+    assert response.status_code == 200
+    body = response.json()
+    verdicts = {entry["design"]: entry["verdict"] for entry in body["designs"]}
+    # The first pack has a unit registry and no comparison: structure is feasible, no impact design is.
+    assert verdicts["structure.exploratory"] == "F"
+    assert all(verdict == "N" for design, verdict in verdicts.items() if design.startswith("impact."))
+    matching = next(entry for entry in body["designs"] if entry["design"] == "impact.matching")
+    assert matching["row"] == "M1" and matching["reason"]["fr"] and matching["remedy"]["fr"]
+    assert "assignment.mechanism" in body["intake_undeclared"] and "conventions" in body["note"]
+    assert "facts" not in body                          # the counts behind the verdicts are not served
+    assert web["reviewer"].get(f"/api/runs/{run}/advice").status_code == 200
+    for role in ("decision_maker", "administrator"):
+        assert web[role].get(f"/api/runs/{run}/advice").status_code == 403, role
+    assert any(action == "view" and detail.get("resource") == "advice" for _, action, detail in _actions(web))

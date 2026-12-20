@@ -107,6 +107,13 @@ pour être décrit.
 
 ## Préparer une évaluation d'impact (analyste, expert relecteur)
 
+L'onglet *Conseil sur les plans d'évaluation* énumère tous les plans
+d'évaluation que PoliSight connaît et indique, pour cette étude, si chacun
+est possible, possible sous conditions ou impossible, avec la raison et les
+données qui changeraient la réponse. Les verdicts viennent d'une table de
+règles, non d'un modèle ; leurs seuils sont des conventions. Aucun effet n'y
+est estimé.
+
 L'onglet *Évaluation d'impact : préparation* ne fait pas partie de l'analyse.
 Il répond à une question : si l'organisation veut mesurer ce que le programme
 change, que faut-il, et qu'a-t-on déjà ?
