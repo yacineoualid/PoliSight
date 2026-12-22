@@ -238,7 +238,7 @@ again with the words of the documents.
 3. *Coding of a sample by a person*. 100 contributions, drawn at random, are shown one after the
    other. At least 50 are needed. Until the sample is finished, the application shows nothing of
    what the model gave.
-4. *Agreement*. Kappa is 1 when both codings always agree and 0 when they agree no more than
+4. *Agreement between the two*. Kappa is 1 when both codings always agree and 0 when they agree no more than
    chance would. Under 0.60 the theme is not credible. Then write the themes as findings.
 
 If agreement is low, the definition is usually unclear. Correct the codebook, approve it,

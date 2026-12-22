@@ -266,7 +266,7 @@ tab_questions: "Questions", tab_policy: "Policy", recommendations: "Recommendati
   removeAnalysis: "Remove this analysis", checkPlan: "Check the plan", planHolds: "The plan can be locked.",
   amendsPlan: "Amends the plan of another run", amendReason: "Reason for the change",
   keptAsDeclared: "(kept as declared)",
-  noPlanPossible: "The study declares no evaluation question: there is nothing to plan.", centralValue: "Figure",
+  centralValue: "Figure",
   lowest: "At least (optional)", highest: "At most (optional)",
   assumedEffect: "an assumed figure (the result is a scenario)", take_up_observed: "as observed in the data",
   take_up_assumed: "an assumed share", take_up_full: "everyone entitled takes part",
@@ -608,7 +608,7 @@ const fr: Record<Key, string> = {
   removeAnalysis: "Retirer cette analyse", checkPlan: "Vérifier le plan", planHolds: "Le plan peut être verrouillé.",
   amendsPlan: "Modifie le plan d'une autre exécution", amendReason: "Raison de la modification",
   keptAsDeclared: "(gardé tel que déclaré)",
-  noPlanPossible: "L'étude ne déclare aucune question d'évaluation : il n'y a rien à planifier.",
+  
   centralValue: "Chiffre", lowest: "Au moins (facultatif)", highest: "Au plus (facultatif)",
   assumedEffect: "un chiffre supposé (le résultat est un scénario)",
   take_up_observed: "celui observé dans les données", take_up_assumed: "une part supposée",

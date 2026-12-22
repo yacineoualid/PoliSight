@@ -374,7 +374,7 @@ function CostsFields({ content, set }: Common) {
 
 // ---- 5. the check --------------------------------------------------------------------
 
-function CheckStep({ draft, onCreated, saved }: { draft: number; onCreated: () => void; saved: boolean }) {
+function CheckStep({ draft, onCreated }: { draft: number; onCreated: () => void }) {
   const { t, tk } = useI18n();
   const [found, setFound] = useState<Awaited<ReturnType<typeof api.checkDraft>> | null>(null);
   const [error, setError] = useState("");
@@ -383,7 +383,7 @@ function CheckStep({ draft, onCreated, saved }: { draft: number; onCreated: () =
   return (
     <section className="card" data-testid="step-check">
       <h2>{t("step_check")}</h2><p className="muted">{t("checkHelp")}</p>
-      <div className="actions"><button type="button" disabled={busy || !saved} className={found ? "" : "primary"} data-testid="check-draft" onClick={() => work(async () => { setFound(null); setFound(await api.checkDraft(draft)); })}>{t(busy ? "checking" : "checkOnData")}</button>
+      <div className="actions"><button type="button" disabled={busy} className={found ? "" : "primary"} data-testid="check-draft" onClick={() => work(async () => { setFound(null); setFound(await api.checkDraft(draft)); })}>{t(busy ? "checking" : "checkOnData")}</button>
         {found && <button type="button" className="primary" disabled={busy} data-testid="create-study" onClick={() => work(async () => { await api.createFromDraft(draft); onCreated(); })}>{t("createStudy")}</button>}</div>
       {error && <p className="error" role="alert" data-testid="check-error">{error}</p>}
       {found && <div data-testid="check-result">
@@ -421,7 +421,7 @@ export function Builder({ draft }: { draft: number }) {
             {step === "files" && <FilesStep {...common} />}
             {step === "columns" && <ColumnsStep {...common} />}
             {step === "questions" && <QuestionsStep {...common} />}
-            {step === "check" && <CheckStep draft={draft} saved={true} onCreated={() => { window.location.hash = "#/"; }} />}
+            {step === "check" && <CheckStep draft={draft} onCreated={() => { window.location.hash = "#/"; }} />}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="actions">{at > 0 && <button type="button" onClick={() => void go(STEPS[at - 1] ?? "policy")}>{t("back")}</button>}
               {at < STEPS.length - 1 && <button type="button" className="primary" data-testid="next-step" onClick={() => void go(STEPS[at + 1] ?? "check")}>{t("saveAndContinue")}</button>}</div>

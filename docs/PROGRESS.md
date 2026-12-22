@@ -227,7 +227,8 @@ Milestone 14b (work in the browser)
 - A pack written from the screen gives the same units and the same effect as the hand-written pack `reminder_letter_trial` (`tests/test_builder.py`).
 - Correction of milestone 13: nothing shows what the model coded while a person codes the sample (M14-25).
 - Decisions and limits: `docs/SPEC_PHASE2.md` section 26. No new dependency.
-- Tests: @@TESTS@@ (`tests/test_builder.py` and `tests/test_workbench.py` are new).
+- The thesis pack gives the same 87 files as before this milestone, compared in one environment with the same vault key.
+- Tests: 514 (`tests/test_builder.py` and `tests/test_workbench.py` are new).
 
 ## Waiting for the author
 

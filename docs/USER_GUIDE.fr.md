@@ -255,7 +255,7 @@ et reposez la question avec les mots des documents.
 3. *Codage d'un échantillon par une personne*. 100 contributions tirées au sort sont montrées l'une
    après l'autre. Il en faut au moins 50. Tant que l'échantillon n'est pas terminé, l'application ne
    montre rien de ce que le modèle a donné.
-4. *Accord*. Le kappa vaut 1 quand les deux codages s'accordent toujours, et 0 quand ils ne
+4. *Accord entre les deux*. Le kappa vaut 1 quand les deux codages s'accordent toujours, et 0 quand ils ne
    s'accordent pas plus que par hasard. Sous 0,60, le thème est non crédible. Écrivez ensuite les
    thèmes comme constats.
 
