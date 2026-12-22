@@ -15,11 +15,22 @@ from typing import Any
 
 from polisight import __version__
 from polisight.analysis.pipeline import AnalysisError, analyse
+from polisight.core.migrate import upgrade_pack
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
 from polisight.counterfactual import CounterfactualError
 from polisight.disclosure.export import DisclosureError
 from polisight.disclosure.scan import scan_exports
+from polisight.evaluation.matrix import unanswerable, without_method
+from polisight.evaluation.plan import (
+    PlanError,
+    check_plan,
+    diff_plans,
+    load_plan,
+    lock_plan,
+    read_lock,
+    write_lock,
+)
 from polisight.llm.client import Client, LLMConfig, LLMError
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError
@@ -28,6 +39,10 @@ from polisight.llm.eval import format_table as format_eval_table
 from polisight.llm.evidence import EvidenceError
 from polisight.llm.generate import DraftError, draft_tasks, load_drafts, review
 from polisight.llm.schema import TASKS
+from polisight.methods.context import MethodError
+from polisight.methods.registry import RegistryError, applicable, load_registry
+from polisight.methods.runner import run_methods
+from polisight.prep.datasets import DatasetError
 from polisight.prep.ingest import SourceError
 from polisight.prep.linkage import LinkageError
 from polisight.prep.pipeline import PipelineError, prepare
@@ -36,7 +51,7 @@ from polisight.replicate import format_table, mask, replication_rows
 from polisight.reports import FORMATS, ReportError, write_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.synth import generate as generate_synthetic
-from polisight.synth import generators
+from polisight.synth import generators, registry_packs
 
 
 def _versions() -> str:
@@ -53,10 +68,26 @@ def _cmd_synth(args: argparse.Namespace) -> int:
 
 def _cmd_prepare(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
-    result = prepare(pack, Path(args.data), Path(args.out), Path(args.vault), mode=args.mode,
-                     seed=args.seed, overwrite=args.overwrite)
+    result = prepare(pack, Path(args.data), Path(args.out), Path(args.vault) if args.vault else None,
+                     mode=args.mode, seed=args.seed, overwrite=args.overwrite)
     summary = result.summary
     print(f"run {summary['run_id']}  pack {pack.id} {pack.version}  mode {summary['mode']}")
+    for name, item in summary.get("datasets", {}).items():
+        if not item["prepared"]:
+            print(f"dataset `{name}`: {item['shape']}, {item['files']} files located, not read at this stage")
+            continue
+        # Places of a public aggregate are not units: their count is not a protected cell.
+        public = item["disclosure"] == "public_aggregate"
+        treated = item["treated_places"] if public else mask(item["treated_places"], pack.privacy.min_cell)
+        print(f"dataset `{name}`: {item['shape']}, {item['disclosure']}, {item['rows']} rows, "
+              f"{item['places']} places, {item['periods']} periods "
+              f"({item['first_period']} to {item['last_period']}), "
+              f"missing periods {item['missing_periods']}, treated places {treated}")
+    if not pack.has_registry:
+        print("no unit registry in this study: no study table, no vault")
+        print(f"journal entries: {summary['journal_entries']}   audit checkpoints: "
+              f"{summary['audit_checkpoints']}")
+        return 0
     print(f"units: {summary['units']}   study table columns: {summary['study_table_columns']}")
     for name, shape in summary["spaces"].items():
         print(f"space `{name}`: {shape[0]} x {shape[1]}")
@@ -96,6 +127,125 @@ def _cmd_analyse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_methods(args: argparse.Namespace) -> int:
+    registry = load_registry()
+    pack = load_pack(args.pack) if args.pack else None
+    for spec in registry.specs():
+        line = (f"{spec.id}  {spec.version}  {spec.family}  provider {registry.provider(spec.id)}  "
+                f"plan {'required' if spec.needs_locked_plan else 'not required'}")
+        if pack is not None:
+            usable, reason, datasets = applicable(spec, pack)
+            line += f"  applicable: {'yes (' + ', '.join(datasets) + ')' if usable else 'no: ' + reason}"
+        print(line)
+        print(f"    answers: {', '.join(sorted(spec.answers))}")
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    lock = read_lock(Path(args.plan_lock)) if args.plan_lock else None
+    records = run_methods(Path(args.run), pack, args.method, lock=lock,
+                          deviation_reason=args.deviation, by=args.by)
+    for record in records:
+        if record["status"] == "run":
+            print(f"{record['id']} {record['version']}: run on {', '.join(record['datasets'])}; "
+                  f"findings {record['findings']}; plan {record['plan']}")
+        else:
+            print(f"{record['id']} {record['version']}: not applicable ({record['reason']})")
+    matrix = Path(args.run) / "evaluation" / "matrix.json"
+    if matrix.exists():
+        import json
+
+        doc = json.loads(matrix.read_text(encoding="utf-8"))
+        print(f"evaluation matrix: {len(doc['rows'])} rows")
+        print(f"questions that cannot be answered with the data declared: "
+              f"{', '.join(doc['unanswerable']) or 'none'}")
+        print(f"questions of a type that no registered method answers: "
+              f"{', '.join(doc['without_method']) or 'none'}")
+    return 0
+
+
+def _cmd_plan(args: argparse.Namespace) -> int:
+    if args.plan_command == "lock":
+        pack = load_pack(args.pack)
+        plan = load_plan(Path(args.plan), pack)
+        check_plan(plan, pack, load_registry())
+        locked = lock_plan(plan, args.by)
+        write_lock(locked, Path(args.out))
+        print(f"plan locked: {len(plan.entries)} entries  hash {locked.lock.hash}  at {locked.lock.at}  "
+              f"by {locked.lock.by}" + (f"  amends {plan.parent[:16]}" if plan.parent else ""))
+        return 0
+    if args.plan_command == "show":
+        locked = read_lock(Path(args.lock))
+        print(f"hash {locked.lock.hash}  locked at {locked.lock.at} by {locked.lock.by}  "
+              f"pack {locked.plan.pack['id']} {locked.plan.pack['version']}")
+        if locked.plan.parent:
+            print(f"amends {locked.plan.parent}: {locked.plan.reason}")
+        for entry in locked.plan.entries:
+            print(f"  {entry.question}  {entry.method}  dataset {entry.dataset}  primary "
+                  f"{entry.primary_outcome or '-'}  secondary {', '.join(entry.secondary_outcomes) or '-'}  "
+                  f"subgroups {', '.join(entry.subgroups) or '-'}  alpha {entry.alpha}  {entry.multiplicity}")
+        return 0
+    old, new = read_lock(Path(args.old)), read_lock(Path(args.new))
+    lines = diff_plans(old.plan, new.plan)
+    print(f"{old.lock.hash[:16]} -> {new.lock.hash[:16]}: {len(lines)} differences")
+    for line in lines:
+        print(f"  {line}")
+    return 0
+
+
+def _cmd_intake(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    policy, evaluation = pack.policy, pack.evaluation
+    print(f"pack {pack.id} {pack.version}  schema version of the file {pack.file_schema_version}")
+    print(f"policy: kind {policy.kind}; assignment {policy.assignment.mechanism}; "
+          f"start {policy.timing.start or 'undeclared'}; objectives {len(policy.objectives)}; "
+          f"intended outcomes {len(policy.intended_outcomes)}; cost items "
+          f"{len(policy.costs.items) if policy.costs else 0}; concurrent events "
+          f"{len(policy.concurrent_events)}")
+    missing = policy.undeclared()
+    print(f"intake fields left undeclared: {', '.join(missing) or 'none'}")
+    for name, dataset in pack.datasets.items():
+        print(f"dataset `{name}`: {dataset.shape}, {dataset.disclosure}"
+              + (", unit registry" if dataset.registry else "")
+              + f"; roles {', '.join(sorted(dataset.roles)) or 'none'}")
+    print(f"evaluation: {len(evaluation.theory_of_change.nodes)} nodes, {len(evaluation.indicators)} "
+          f"indicators, {len(evaluation.questions)} questions")
+    if evaluation.questions:
+        from polisight.evaluation.matrix import build_matrix
+
+        rows = build_matrix(pack, load_registry())
+        print(f"questions that cannot be answered with the data declared: "
+              f"{', '.join(unanswerable(rows)) or 'none'}")
+        print(f"questions of a type that no registered method answers: "
+              f"{', '.join(without_method(rows)) or 'none'}")
+    return 0
+
+
+def _cmd_pack_upgrade(args: argparse.Namespace) -> int:
+    import shutil
+
+    import yaml
+
+    source = Path(args.pack)
+    source = source.parent if source.is_file() else source
+    pack = load_pack(source)
+    out = Path(args.out)
+    if out.exists() and any(out.iterdir()):
+        print("error: the output directory is not empty", file=sys.stderr)
+        return 2
+    shutil.copytree(source, out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    raw = yaml.safe_load((source / "pack.yaml").read_text(encoding="utf-8"))
+    upgraded = upgrade_pack(raw)
+    (out / "pack.yaml").write_text(yaml.safe_dump(upgraded, sort_keys=False, allow_unicode=True),
+                                   encoding="utf-8")
+    again = load_pack(out)
+    print(f"pack {pack.id}: schema version {pack.file_schema_version} -> {again.file_schema_version}; "
+          f"datasets {', '.join(again.datasets)}; the original directory is unchanged")
+    print("the upgraded pack has another content hash: its runs are new runs")
+    return 0
+
+
 def _cmd_replicate(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     rows = replication_rows(pack, Path(args.data), analysis=not args.preparation_only)
@@ -107,6 +257,9 @@ def _cmd_replicate(args: argparse.Namespace) -> int:
 def _cmd_report(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     run = Path(args.run)
+    if not pack.has_registry:
+        raise ReportError("this study has no unit registry: the report on the population reached does "
+                          "not apply to it, and reports by evaluation question are not available yet")
     bundle = write_reports(run, pack, languages=args.lang, formats=args.format)
     merged = sum(item.report.merged_categories for item in bundle.tables.values())
     print(f"run {bundle.registry['run_id']}  minimum cell {bundle.min_cell}")
@@ -433,7 +586,7 @@ def _add_web_commands(commands: Any) -> None:
     demo.add_argument("--home", default="~/.polisight-demo",
                       help="directory of the demonstration (default: ~/.polisight-demo)")
     demo.add_argument("--packs", default="packs", help="directory that holds the study packs")
-    demo.add_argument("--pack", default=sorted(generators())[0], choices=sorted(generators()),
+    demo.add_argument("--pack", default=registry_packs()[0], choices=registry_packs(),
                       help="pack of the first study (default: the first shipped pack)")
     demo.add_argument("--units", type=int, default=1000, help="synthetic units per pack")
     demo.add_argument("--host", default="127.0.0.1")
@@ -468,8 +621,9 @@ def build_parser() -> argparse.ArgumentParser:
     prep.add_argument("--pack", required=True, help="study pack directory")
     prep.add_argument("--data", required=True, help="directory of the source files (read-only)")
     prep.add_argument("--out", required=True, help="run directory to create")
-    prep.add_argument("--vault", required=True,
-                      help="vault directory (key and encrypted correspondence table), kept apart")
+    prep.add_argument("--vault", default=None,
+                      help="vault directory (key and encrypted correspondence table), kept apart; "
+                           "required when the study has a unit registry")
     prep.add_argument("--mode", choices=("product", "replication"), default="product")
     prep.add_argument("--seed", type=int, default=None)
     prep.add_argument("--overwrite", action="store_true")
@@ -491,6 +645,46 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--format", nargs="+", choices=FORMATS, default=["html", "docx"],
                         help="pdf needs WeasyPrint and its system libraries")
     report.set_defaults(run_command=_cmd_report)
+
+    methods = commands.add_parser("methods", help="list the registered methods")
+    methods.add_argument("action", choices=("list",))
+    methods.add_argument("--pack", help="also say which methods the data of this pack allow")
+    methods.set_defaults(run_command=_cmd_methods)
+
+    run = commands.add_parser("run", help="run registered methods on a prepared run")
+    run.add_argument("--pack", required=True)
+    run.add_argument("--run", required=True, help="run directory written by `prepare`")
+    run.add_argument("--method", nargs="+", required=True, help="method identifiers, in order")
+    run.add_argument("--plan-lock",
+                     help="locked analysis plan (needed by impact, simulation and cost methods)")
+    run.add_argument("--deviation", help="reason for running a method that the locked plan does not hold")
+    run.add_argument("--by", default="command line", help="who runs it (recorded with a deviation)")
+    run.set_defaults(run_command=_cmd_run)
+
+    plan = commands.add_parser("plan", help="analysis plan: lock, show, compare")
+    plan_actions = plan.add_subparsers(dest="plan_command", required=True)
+    lock = plan_actions.add_parser("lock", help="check a plan against the pack and lock it")
+    lock.add_argument("--pack", required=True)
+    lock.add_argument("--plan", required=True, help="plan file (YAML)")
+    lock.add_argument("--out", required=True, help="locked plan to write (never overwritten)")
+    lock.add_argument("--by", required=True, help="author of the lock")
+    show = plan_actions.add_parser("show", help="print a locked plan after verifying its hash")
+    show.add_argument("--lock", required=True)
+    diff = plan_actions.add_parser("diff", help="what changed between two locked plans")
+    diff.add_argument("old")
+    diff.add_argument("new")
+    plan.set_defaults(run_command=_cmd_plan)
+
+    intake = commands.add_parser("intake", help="policy intake and evaluation framework of a pack")
+    intake.add_argument("action", choices=("check",))
+    intake.add_argument("--pack", required=True)
+    intake.set_defaults(run_command=_cmd_intake)
+
+    pack_cmd = commands.add_parser("pack", help="study pack tools")
+    pack_cmd.add_argument("action", choices=("upgrade",))
+    pack_cmd.add_argument("--pack", required=True)
+    pack_cmd.add_argument("--out", required=True, help="directory to write the upgraded pack to")
+    pack_cmd.set_defaults(run_command=_cmd_pack_upgrade)
 
     cf = commands.add_parser(
         "counterfactual",
@@ -519,7 +713,8 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.run_command(args))
     except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
             DisclosureError, ReportError, EgressError, LLMError, DraftError, EvidenceError,
-            EvalError, CounterfactualError) as exc:
+            EvalError, CounterfactualError, DatasetError, PlanError, MethodError,
+            RegistryError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)
         return 2

@@ -57,6 +57,9 @@ markers = [
     "counterfactual: the impact-evaluation readiness module stays separate, labelled and conditional",
     "generality: a second study pack runs end to end; the engine holds no case vocabulary",
     "e2e: drives the built web application in a browser, in English and French",
+    "migration: version 1 packs and the oracle baseline are unchanged by phase 2",
+    "registry: method declarations, plug-in discovery, the exploratory analysis as the first method",
+    "plan: the analysis plan is locked before outcomes are analysed; deviations are recorded",
 ]
 
 [tool.ruff]

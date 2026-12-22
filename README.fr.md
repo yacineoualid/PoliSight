@@ -182,15 +182,20 @@ qui manque et ne produit aucune estimation.
 Tout ce qui est propre à une politique se trouve dans un pack d'étude
 (`packs/`) : sources, en-têtes, règles de nettoyage, tables de
 correspondance, appariement, variables. Un pack est déclaratif et ne contient
-aucun code. Deux sont fournis :
+aucun code. Trois sont fournis :
 
 | Pack | Unités | Sources | Texte |
 |---|---|---|---|
 | `dz_startup_label` (le cas de la thèse) | entreprises | quatre registres Excel | français et arabe |
 | `training_jobseekers` (un second cas, fictif) | personnes | fichiers CSV, avec une liste d'attente comme vivier de comparaison | anglais |
+| `clean_air_regulation` (fictif, phase 2) | lieux, sans liste de bénéficiaires | statistiques de type publié par district et par année, une série mensuelle, un décret | anglais |
 
 Le second pack existe pour montrer, et pour tester, qu'un nouveau cas ne
-demande aucun changement du moteur.
+demande aucun changement du moteur. Le troisième relève de la phase 2, qui
+fait de PoliSight une boîte à outils générale d'évaluation des politiques
+publiques (`docs/SPEC_PHASE2.md`) : il n'a pas de liste de bénéficiaires, et
+pour l'instant la ligne de commande le prépare et indique lesquelles de ses
+questions évaluatives peuvent recevoir une réponse.
 
 ### Conditionnement
 

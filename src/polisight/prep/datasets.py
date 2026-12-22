@@ -1,0 +1,212 @@
+"""Preparation of declared datasets other than the unit registry.
+
+docs/SPEC_PHASE2.md, sections 3.3 and 3.6. A dataset is read through the same
+whitelist and operations as any source, checked against its declared shape, and
+written with a summary of counts. This module prepares aggregate shapes (place
+panels and time series) and takes stock of corpora; unit-level shapes other than
+the registry need pseudonymised identifiers and are refused here until the
+milestone that uses them.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from polisight.core.datasets import AGGREGATE_SHAPES, CORPUS_SHAPES, DatasetSpec
+from polisight.core.pack import Pack
+from polisight.prep.ops import Context
+
+DIRECTORY = "datasets"
+_FREQ = {"year": "Y", "quarter": "Q", "month": "M", "week": "W", "day": "D"}
+
+
+class DatasetError(ValueError):
+    """A dataset does not have its declared shape. Messages hold counts and names, never values."""
+
+
+def to_periods(values: pd.Series, frequency: str) -> pd.Series:
+    """Parse a period column. Years are integers; other frequencies are ISO-like strings."""
+    try:
+        if frequency == "year":
+            numbers = pd.to_numeric(values, errors="raise")
+            if (numbers != numbers.round()).any():
+                raise ValueError
+            return pd.Series(pd.PeriodIndex(numbers.astype(int).astype(str), freq="Y"), index=values.index)
+        return pd.Series(pd.PeriodIndex(values.astype(str), freq=_FREQ[frequency]), index=values.index)
+    except (ValueError, TypeError) as exc:
+        raise DatasetError(f"period values do not parse at frequency `{frequency}`") from exc
+
+
+def period_of(day: Any, frequency: str) -> pd.Period:
+    """The period of the declared frequency that holds a date."""
+    return pd.Period(day.isoformat(), freq=_FREQ[frequency])
+
+
+def _gaps(periods: pd.Series) -> int:
+    """Periods missing between the first and the last one observed."""
+    ordinals = periods.map(lambda p: p.ordinal)
+    return int(ordinals.max() - ordinals.min() + 1 - ordinals.nunique())
+
+
+def check_dataset(
+    name: str, spec: DatasetSpec, table: pd.DataFrame, pack: Pack, ctx: Context
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Validate one aggregate dataset and apply its disclosure rule. Returns table and summary."""
+    missing = [v for v in spec.variables() if v not in table.columns]
+    if missing:
+        raise DatasetError(
+            f"dataset `{name}`: variables with a role that the source does not provide: {missing}"
+        )
+    table = table[spec.variables()].copy()
+    period_var, place_var = spec.one("period"), spec.one("place_id")
+    assert period_var is not None and spec.period is not None
+    keys = [k for k in (place_var, period_var) if k]
+    empty = int(table[keys].isna().any(axis=1).sum())
+    if empty:
+        raise DatasetError(f"dataset `{name}`: {empty} rows without a place or a period")
+    periods = to_periods(table[period_var], spec.period.frequency)
+    duplicates = int(
+        table.assign(_p=periods).duplicated(subset=[*([place_var] if place_var else []), "_p"]).sum()
+    )
+    if duplicates:
+        raise DatasetError(f"dataset `{name}`: {duplicates} rows repeat a place and period")
+
+    summary: dict[str, Any] = {
+        "shape": spec.shape,
+        "disclosure": spec.disclosure,
+        "rows_read": len(table),
+        "frequency": spec.period.frequency,
+        "roles": {k: v for k, v in sorted(spec.roles.items())},
+    }
+    dropped = 0
+    if spec.disclosure == "derived_aggregate":
+        count_var = spec.one("cell_count")
+        assert count_var is not None
+        counts = pd.to_numeric(table[count_var], errors="coerce")
+        keep = counts >= pack.privacy.min_cell
+        dropped = int((~keep).sum())
+        table, periods = table[keep].copy(), periods[keep]
+        ctx.log(
+            "disclosure",
+            "min_cell_rows",
+            "rows of a derived aggregate that rest on fewer units than the minimum cell dropped",
+            rows_dropped=dropped,
+            rows_kept=len(table),
+            min_cell=pack.privacy.min_cell,
+        )
+    small_places = 0
+    floor = pack.privacy.min_place_population
+    if floor is not None and place_var and spec.one("population"):
+        size = pd.to_numeric(table[spec.one("population")], errors="coerce")
+        smallest = size.groupby(table[place_var]).min()
+        small = smallest.index[smallest < floor]
+        small_places = len(small)
+        keep = ~table[place_var].isin(small)
+        table, periods = table[keep].copy(), periods[keep]
+        ctx.log(
+            "disclosure",
+            "min_place_population",
+            "places under the minimum population removed",
+            places_removed=small_places,
+            rows_kept=len(table),
+        )
+    if table.empty:
+        raise DatasetError(f"dataset `{name}`: no row is left after the disclosure rules")
+
+    if place_var:
+        per_place = periods.groupby(table[place_var])
+        gaps = int(per_place.apply(_gaps).sum())
+        places = int(table[place_var].nunique())
+        complete = int((per_place.nunique() == periods.nunique()).sum())
+    else:
+        gaps, places, complete = _gaps(periods), 0, 0
+    reversals = 0
+    treatment = spec.one("treatment")
+    if treatment and place_var:
+        ordered = table.assign(_o=periods.map(lambda p: p.ordinal)).sort_values([place_var, "_o"])
+        binary = (pd.to_numeric(ordered[treatment], errors="coerce").fillna(0) > 0).astype(int)
+        reversals = int(
+            (binary.groupby(ordered[place_var]).diff() < 0).groupby(ordered[place_var]).any().sum()
+        )
+    treated_places = 0
+    start = spec.one("treatment_start")
+    if start and place_var:
+        treated_places = int(table.groupby(place_var)[start].first().notna().sum())
+
+    table[period_var] = periods.astype(str)
+    order = [k for k in (place_var, period_var) if k]
+    table = table.sort_values(order, kind="mergesort").reset_index(drop=True)
+    summary.update(
+        {
+            "rows": len(table),
+            "rows_dropped_under_min_cell": dropped,
+            "places": places,
+            "places_removed_under_min_population": small_places,
+            "periods": int(periods.nunique()),
+            "first_period": str(periods.min()),
+            "last_period": str(periods.max()),
+            "missing_periods": gaps,
+            "places_with_every_period": complete,
+            "treated_places": treated_places,
+            "treatment_reversals": reversals,
+        }
+    )
+    ctx.log(
+        "dataset",
+        "shape",
+        f"dataset `{name}` checked against its declared shape",
+        rows=len(table),
+        places=places,
+        periods=summary["periods"],
+        missing_periods=gaps,
+        treatment_reversals=reversals,
+    )
+    return table, summary
+
+
+def corpus_files(spec: DatasetSpec, data_dir: Path) -> list[Path]:
+    return sorted({p for pattern in spec.files for p in data_dir.glob(pattern) if p.is_file()})
+
+
+def prepare_datasets(
+    pack: Pack, tables: dict[str, pd.DataFrame], data_dir: Path, out_dir: Path, ctx: Context
+) -> dict[str, Any]:
+    """Check and write every dataset other than the registry. Returns the summary by dataset."""
+    summaries: dict[str, Any] = {}
+    target = out_dir / "results" / DIRECTORY
+    for name, spec in pack.datasets.items():
+        if spec.registry:
+            continue
+        ctx.source = name
+        if spec.shape in CORPUS_SHAPES:
+            files = corpus_files(spec, data_dir)
+            summaries[name] = {
+                "shape": spec.shape,
+                "disclosure": spec.disclosure,
+                "files": len(files),
+                "prepared": False,
+            }
+            ctx.log(
+                "dataset",
+                "corpus",
+                f"corpus `{name}` located; its content is not read at this stage",
+                files=len(files),
+            )
+            continue
+        if spec.shape not in AGGREGATE_SHAPES:
+            raise DatasetError(f"dataset `{name}`: preparing a `{spec.shape}` dataset is not available yet")
+        assert spec.source is not None
+        table, summary = check_dataset(name, spec, tables[spec.source], pack, ctx)
+        target.mkdir(parents=True, exist_ok=True)
+        table.to_csv(target / f"{name}.csv", index=False)
+        summaries[name] = {**summary, "prepared": True}
+    if summaries:
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "summary.json").write_text(
+            json.dumps(summaries, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    return summaries

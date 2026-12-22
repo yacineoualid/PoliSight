@@ -6,6 +6,30 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 8: foundations of phase 2
+
+- Pack schema version 2: policy intake, declared datasets (eight shapes, roles,
+  disclosure status), evaluation framework (theory of change, questions,
+  indicators). Version 1 packs load unchanged; `polisight pack upgrade` writes
+  the version 2 file.
+- A study may have no unit registry: place panels and time series are prepared
+  and checked against their declared shape. Aggregate inputs are public
+  (cited) or derived (rows under the minimum cell dropped).
+- Method registry with plug-in discovery; the exploratory analysis is the
+  first registered method, with identical outputs. `polisight methods list`,
+  `polisight run --method`.
+- Findings: families, impact block (estimand, design, assumptions,
+  diagnostics, interval), status "not credible".
+- Analysis plan locked with a hash and a time; impact methods refuse to run
+  without it; work outside the plan is recorded as a deviation.
+  `polisight plan lock | show | diff`, `polisight intake check`.
+- Evaluation matrix per run, with the questions that cannot be answered.
+- Third study pack, `clean_air_regulation` (fictional), with its generator.
+
+### Phase 2
+
+- `docs/PROJECT_BRIEF_2.md` and `docs/SPEC_PHASE2.md`.
+
 ### Documentation
 
 - French versions of the administrator and user guides.
