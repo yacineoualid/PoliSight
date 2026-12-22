@@ -218,6 +218,24 @@ pool, an outcome observed after entry.
 The case of the thesis has no comparison pool: for it, the advisor lists what is
 missing, and no effect is estimated.
 
+### Reports by evaluation question, and the follow-up of recommendations
+
+- **Report by question**: for a study that declares evaluation questions, the report follows
+  them. It starts with the answers in brief, from accepted results only, then gives the
+  policy and its theory of change, the evaluation matrix, and for each question the
+  design, the results and what cannot be concluded. Questions that could not be answered
+  are listed with the data that would allow an answer.
+- **In the application**, a decision-maker opens a study on its questions: what is
+  answered, what awaits a reviewer, what the data cannot say.
+- **Follow-up of recommendations**: owner, due date, status, and every change with its
+  author. The list can be exported. PoliSight sends no message and no reminder.
+
+### Plug-ins
+
+A method that PoliSight does not ship can be added as a Python package, without touching
+PoliSight. The advisor lists it, never above "feasible on conditions". `docs/PLUGINS.md` explains
+how, with a complete example.
+
 ### Study packs
 
 Everything specific to a policy is in a study pack (`packs/`): sources,
@@ -402,6 +420,9 @@ Each promise is a test that runs on every change.
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
+| The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
+| The history of a recommendation cannot be rewritten | `pytest tests/test_followup.py` |
+| A plug-in is found, advised and run without a change to the engine | `pytest tests/test_plugins.py` |
 | No coding without an approved codebook, agreement measured, no quotation in any export | `pytest -m qualitative` |
 | Answers quote words that stand in the documents, or say that nothing was found | `pytest tests/test_library.py` |
 | Demonstration, schema version, Compose file, open-source files | `pytest -m packaging` |
@@ -416,6 +437,7 @@ Each promise is a test that runs on every change.
 | The method | [METHOD.md](docs/METHOD.md) | |
 | Specification | [SPEC.md](docs/SPEC.md) | |
 | Local language model | [LLM.md](docs/LLM.md) | |
+| Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
 | Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | |

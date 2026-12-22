@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from polisight.advisor.plugins import KNOWN, assignment_problem
 from polisight.core.pack import Pack
 from polisight.evaluation.matrix import write_matrix
 from polisight.evaluation.plan import (
@@ -112,6 +113,10 @@ def run_methods(
         if not usable:
             records[spec.id] = {**record, "status": "not_applicable", "reason": reason}
             continue
+        if spec.id not in KNOWN and (problem := assignment_problem(spec, pack)) is not None:
+            # The designs of the decision table check themselves against it; a plug-in is held to what it
+            # declares.
+            raise MethodError(f"{spec.id} is not feasible (row P2): {problem['en']}")
         planned = lock is not None and lock.plan.entry(None, spec.id) is not None
         deviation = None
         if spec.needs_locked_plan:

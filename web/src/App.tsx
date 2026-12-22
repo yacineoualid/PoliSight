@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Admin } from "./Admin";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { DIRECTION, I18nContext, LANGS, makeI18n, useI18n } from "./i18n";
+import { Recommendations } from "./Recommendations";
 import { RunView } from "./RunView";
 import { Studies } from "./Studies";
 
@@ -96,7 +97,8 @@ export function App() {
   let page = null;
   if (me) {
     if (me.role === "administrator") page = <Admin tab={route[1] ?? "users"} />;
-    else if (route[0] === "runs" && route[1]) page = <RunView me={me} run={Number(route[1])} tab={route[2] ?? "overview"} />;
+    else if (route[0] === "runs" && route[1]) page = <RunView me={me} run={Number(route[1])} tab={route[2] ?? ""} />;
+    else if (route[0] === "recommendations") page = <Recommendations />;
     else page = <Studies me={me} />;
   }
 
@@ -114,7 +116,10 @@ export function App() {
             <nav aria-label="main">
               {me.role === "administrator"
                 ? <a href="#/admin/users" aria-current="page">{i18n.t("administration")}</a>
-                : <a href="#/" aria-current={route[0] !== "runs" ? "page" : undefined}>{i18n.t("studies")}</a>}
+                : <>
+                    <a href="#/" aria-current={route.length === 0 ? "page" : undefined}>{i18n.t("studies")}</a>
+                    <a href="#/recommendations" data-testid="nav-recommendations"
+                       aria-current={route[0] === "recommendations" ? "page" : undefined}>{i18n.t("recommendations")}</a></>}
             </nav>
             <span className="spacer" />
             <LanguageSwitch lang={lang} setLang={setLang} />

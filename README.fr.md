@@ -236,6 +236,24 @@ calendrier de cohortes, un vivier de comparaison, un résultat observé après l
 Le cas de la thèse n'a pas de vivier de comparaison : le conseil y énumère ce qui
 manque, et aucun effet n'est estimé.
 
+### Des rapports par question évaluative, et le suivi des recommandations
+
+- **Rapport par question** : pour une étude qui déclare des questions évaluatives, le rapport
+  les suit. Il commence par les réponses en bref, tirées des seuls résultats acceptés, puis
+  donne la politique et sa théorie du changement, la matrice d'évaluation et, pour chaque
+  question, le plan d'évaluation, les résultats et ce qui ne peut pas être conclu. Les
+  questions restées sans réponse sont listées avec les données qui en permettraient une.
+- **Dans l'application**, un décideur ouvre une étude sur ses questions : ce qui a une
+  réponse, ce qui attend un relecteur, ce que les données ne peuvent pas dire.
+- **Suivi des recommandations** : responsable, échéance, état, et chaque changement avec son
+  auteur. La liste s'exporte. PoliSight n'envoie ni message ni rappel.
+
+### Extensions
+
+Une méthode que PoliSight ne fournit pas peut être ajoutée sous forme de paquet Python, sans
+toucher à PoliSight. Le conseil la mentionne, jamais au-delà de « possible sous conditions ».
+`docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet.
+
 ### Packs d'étude
 
 Tout ce qui est propre à une politique se trouve dans un pack d'étude
@@ -429,6 +447,9 @@ Chaque promesse est un test exécuté à chaque changement.
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
+| Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
+| L'historique d'une recommandation ne peut pas être réécrit | `pytest tests/test_followup.py` |
+| Une extension est trouvée, conseillée et exécutée sans changer le moteur | `pytest tests/test_plugins.py` |
 | Pas de codage sans grille approuvée, accord mesuré, aucune citation dans un export | `pytest -m qualitative` |
 | Les réponses citent des mots présents dans les documents, ou disent que rien n'a été trouvé | `pytest tests/test_library.py` |
 | Démonstration, version du schéma, fichier Compose, fichiers open source | `pytest -m packaging` |
@@ -443,6 +464,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | La méthode | | [METHOD.md](docs/METHOD.md) |
 | Spécification | | [SPEC.md](docs/SPEC.md) |
 | Modèle de langue local | | [LLM.md](docs/LLM.md) |
+| Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | État d'avancement | | [PROGRESS.md](docs/PROGRESS.md) |
 | Changements | | [CHANGELOG.md](CHANGELOG.md) |

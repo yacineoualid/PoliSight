@@ -6,6 +6,19 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 14a: reports by question, recommendations, plug-ins
+
+- For a study with evaluation questions, reports follow the questions: answers in brief,
+  policy and theory of change, evaluation matrix, results and what cannot be concluded,
+  questions without an answer. A study without questions keeps its report.
+- `exports/evaluation_matrix.csv`.
+- Web: tabs *Questions* and *Policy*; a decision-maker opens a study on its questions.
+- Follow-up of recommendations: owner, due date, status, append-only history, export. The
+  database moves to schema version 2 when it is opened.
+- `docs/PLUGINS.md` and an example plug-in, `examples/plugin_method/`. The advisor gives a verdict
+  on the methods of plug-ins, and a design does not run where its author excludes it.
+- No new dependency.
+
 ### Milestone 13: evidence library and qualitative material
 
 - `polisight library`: documents (PDF, Word, HTML, text) read into passages, searched by

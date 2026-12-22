@@ -105,24 +105,64 @@ class AuditEvent(Base):
     detail: Mapped[str] = mapped_column(Text, default="{}")
 
 
-# The audit log cannot be rewritten through the application's own connection.
-for _operation in ("UPDATE", "DELETE"):
-    event.listen(AuditEvent.__table__, "after_create", DDL(
-        f"CREATE TRIGGER audit_log_no_{_operation.lower()} BEFORE {_operation} ON audit_log "
-        "BEGIN SELECT RAISE(ABORT, 'the audit log is append-only'); END"
-    ).execute_if(dialect="sqlite"))
-event.listen(AuditEvent.__table__, "after_create", DDL(
-    "CREATE FUNCTION audit_log_append_only() RETURNS trigger AS $$ BEGIN "
-    "RAISE EXCEPTION 'the audit log is append-only'; END $$ LANGUAGE plpgsql; "
-    "CREATE TRIGGER audit_log_guard BEFORE UPDATE OR DELETE ON audit_log "
-    "FOR EACH ROW EXECUTE FUNCTION audit_log_append_only()").execute_if(dialect="postgresql"))
+class Recommendation(Base):
+    """A recommendation that is followed up. Its text never changes: what changes is in its history."""
+
+    __tablename__ = "recommendations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    study_id: Mapped[int] = mapped_column(ForeignKey("studies.id"))
+    run_pk: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    draft_id: Mapped[str] = mapped_column(String(80), default="")   # empty when a person wrote it
+    title: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(5))
+    rests_on: Mapped[str] = mapped_column(Text)                     # identifiers of findings (JSON list)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class RecommendationEvent(Base):
+    """Append-only: owner, due date and status as they stood after each change, with its author."""
+
+    __tablename__ = "recommendation_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recommendation_id: Mapped[int] = mapped_column(ForeignKey("recommendations.id"))
+    at: Mapped[datetime] = mapped_column(default=now)
+    actor: Mapped[str] = mapped_column(String(64))
+    role: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    owner: Mapped[str] = mapped_column(String(200), default="")
+    due: Mapped[str] = mapped_column(String(10), default="")        # ISO date
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+def _append_only(table: type[Base], what: str) -> None:
+    """The rows of a table cannot be rewritten through the application's own connection."""
+    name = table.__tablename__
+    for operation in ("UPDATE", "DELETE"):
+        event.listen(table.__table__, "after_create", DDL(
+            f"CREATE TRIGGER {name}_no_{operation.lower()} BEFORE {operation} ON {name} "
+            f"BEGIN SELECT RAISE(ABORT, '{what} is append-only'); END"
+        ).execute_if(dialect="sqlite"))
+    event.listen(table.__table__, "after_create", DDL(
+        f"CREATE FUNCTION {name}_append_only() RETURNS trigger AS $$ BEGIN "
+        f"RAISE EXCEPTION '{what} is append-only'; END $$ LANGUAGE plpgsql; "
+        f"CREATE TRIGGER {name}_guard BEFORE UPDATE OR DELETE ON {name} "
+        f"FOR EACH ROW EXECUTE FUNCTION {name}_append_only()").execute_if(dialect="postgresql"))
+
+
+_append_only(AuditEvent, "the audit log")
+_append_only(Recommendation, "the list of recommendations")
+_append_only(RecommendationEvent, "the history of recommendations")
 
 
 # Version of the tables. A change of a table adds an entry to MIGRATIONS (the SQL statements
 # that bring version N-1 to version N) and raises SCHEMA_VERSION.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA_KEY = "schema_version"
-MIGRATIONS: dict[int, list[str]] = {}
+# Version 2 adds the two tables of recommendations. New tables are created when the database is opened,
+# before these statements: a step that only adds tables has none.
+MIGRATIONS: dict[int, list[str]] = {2: []}
 
 
 class SchemaError(RuntimeError):

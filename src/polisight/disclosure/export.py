@@ -186,6 +186,7 @@ class ExportBundle:
     accepted_texts: list[dict[str, Any]] = field(default_factory=list)
     plan: dict[str, Any] | None = None  # the locked analysis plan of the run, when it has one
     deviations: list[dict[str, Any]] = field(default_factory=list)
+    matrix: list[dict[str, Any]] = field(default_factory=list)  # evaluation matrix; empty without questions
 
     def get(self, name: str) -> pd.DataFrame | None:
         item = self.tables.get(name)
@@ -276,6 +277,13 @@ def build_exports(run_dir: Path, pack: Pack, *, write: bool = True) -> ExportBun
     lock = run_lock(run_dir)
     bundle.plan = lock.model_dump(mode="json") if lock is not None else None
     bundle.deviations = deviations(run_dir)
+    if pack.evaluation.questions:
+        # Questions, methods and identifiers of findings: no figure of the data. Written afresh, so that it
+        # agrees with the findings exported next to it.
+        from polisight.evaluation.matrix import build_matrix
+        from polisight.methods.registry import load_registry
+
+        bundle.matrix = build_matrix(pack, load_registry(), run_dir)
     for journal in ("journal.jsonl", "analysis_journal.jsonl"):
         path = run_dir / journal
         if path.is_file():
@@ -287,12 +295,17 @@ def build_exports(run_dir: Path, pack: Pack, *, write: bool = True) -> ExportBun
 
     exports = run_dir / "exports"
     (exports / "tables").mkdir(parents=True, exist_ok=True)
-    for stale in [*(exports / "tables").glob("*.csv"), *exports.glob("report_*")]:
+    for stale in [*(exports / "tables").glob("*.csv"), *exports.glob("report_*"),
+                  *exports.glob("evaluation_matrix.csv")]:
         stale.unlink()  # nothing from an earlier export may stay next to the new manifest
     for name, item in bundle.tables.items():
         target = exports / "tables" / f"{name}.csv"
         item.table.to_csv(target, index=False, float_format="%.10g")
         bundle.files[f"tables/{name}.csv"] = _sha256(target)
+    if bundle.matrix:
+        target = exports / "evaluation_matrix.csv"
+        pd.DataFrame(bundle.matrix).to_csv(target, index=False, lineterminator="\n")
+        bundle.files[target.name] = _sha256(target)
     target = exports / "findings.json"
     doc = {"study_id": stored["study_id"], "run_id": stored["run_id"], "min_cell": min_cell,
            "findings": bundle.findings, "limits": bundle.limits}

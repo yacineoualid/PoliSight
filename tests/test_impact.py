@@ -363,9 +363,9 @@ def test_impact_findings_are_deterministic(letters: dict[str, Any], reported: di
 def test_effects_are_exported_and_reported_with_what_they_rest_on(reported: dict[str, Any]) -> None:
     exports = reported["run"] / "exports"
     assert scan_exports(exports) == []
-    for lang, words in (("en", ("Effects of the policy", "a randomised experiment", "Diagnostic",
+    for lang, words in (("en", ("Each effect below was estimated", "a randomised experiment", "Diagnostic",
                                 "Assumptions", "Deviations from the analysis plan", "Plan locked on")),
-                        ("fr", ("Effets du dispositif", "une expérience randomisée", "Hypothèses",
+                        ("fr", ("Chaque effet ci-dessous", "une expérience randomisée", "Hypothèses",
                                 "points de pourcentage", "Écarts au plan d&#x27;analyse"))):
         text = (exports / f"report_{lang}.html").read_text(encoding="utf-8")
         assert all(word in text for word in words), lang
@@ -410,7 +410,8 @@ def test_a_result_that_is_not_credible_cannot_be_accepted(training: dict[str, An
     with pytest.raises(ReviewError, match="cannot be"):
         record_review(analysed, found["id"], "accepted", "reviewer", checklist=YES)
     text = (analysed / "exports" / "report_en.html").read_text(encoding="utf-8")
-    assert "Results that are not credible" in text and found["id"] in text   # shown, never hidden
+    assert "These estimates fail a decisive diagnostic" in text
+    assert found["id"] in text                                              # shown, never hidden
 
 
 @pytest.mark.impact

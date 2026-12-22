@@ -15,6 +15,14 @@ async function shot(page, name) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
+async function signIn(page, name) {
+  await page.goto(`${BASE_URL}/#/`);
+  await page.fill('input[name="username"]', name);
+  await page.fill('input[name="password"]', PASSWORD);
+  await page.click('button[type="submit"]');
+  await page.waitForSelector('[data-testid="who"]');
+}
+
 async function findings(page, run) {
   await page.goto(`${BASE_URL}/#/`);
   await page.click(`[data-testid="run-${run}"] a`);
@@ -29,11 +37,7 @@ async function main() {
   page.on("request", (r) => {
     if (!r.url().startsWith(BASE_URL) && !r.url().startsWith("data:")) results.foreign_requests.push(r.url());
   });
-  await page.goto(`${BASE_URL}/#/`);
-  await page.fill('input[name="username"]', "reviewer");
-  await page.fill('input[name="password"]', PASSWORD);
-  await page.click('button[type="submit"]');
-  await page.waitForSelector('[data-testid="who"]');
+  await signIn(page, "reviewer");
 
   await findings(page, 1);
   const quoted = page.locator('.finding:has([data-testid="document"])').first();
@@ -66,6 +70,54 @@ async function main() {
   await page.waitForFunction(() => document.body.innerText.includes("Contributions qui évoquent ce thème"));
   expect((await theme.innerText()).includes("Files d'attente"), "a theme is read in French");
   await shot(page, "fr-themes");
+
+  // The study by evaluation question, and a recommendation followed up by the reviewer and a decision-maker.
+  await page.click('[data-testid="lang-en"]');
+  await findings(page, 1);
+  await page.click('[data-testid="sign-off"]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="sign-off"]'));
+  await page.click('[data-testid="tab-questions"]');
+  await page.waitForSelector('[data-question="EQ1"][data-state="answered"]');
+  const blocked = page.locator('[data-question="EQ3"]');
+  expect(await blocked.getAttribute("data-state") === "unanswerable", "a question without a possible answer says so");
+  await blocked.locator("summary").click();
+  expect((await blocked.innerText()).includes("What would allow it"), "and what would allow one");
+  await page.click('[data-testid="tab-policy"]');
+  await page.waitForSelector('[data-testid="theory"] svg');
+  expect(await page.locator('[data-testid="theory"] svg rect').count() === 5
+    && await page.locator('[data-testid="theory"] svg path.link').count() === 4, "the theory of change is drawn");
+  await shot(page, "policy");
+  await page.click('[data-testid="tab-insights"]');
+  await page.click('[data-testid="write-recommendation"]');
+  await page.fill('[data-testid="new-recommendation"] input[name="title"]', "Publish the results of the controls");
+  await page.fill('[data-testid="new-recommendation"] textarea', "The road authority publishes the number of controls each year.");
+  await page.click('[data-testid="new-recommendation"] input[type="checkbox"]');
+  await page.click('[data-testid="new-recommendation"] button[type="submit"]');
+  await page.waitForSelector('[data-testid="recommendation"][data-status="proposed"]');
+  expect(true, "a reviewer writes a recommendation that rests on an accepted result");
+  await page.click('[data-testid="sign-out"]');
+  await signIn(page, "decider");
+  await page.click('[data-testid="run-1"] a');
+  await page.waitForSelector('[data-question="EQ1"] [data-testid="answer"]');
+  expect((await page.innerText('[data-question="EQ1"]')).includes("carried out by the road authority"),
+    "a decision-maker opens the study on its questions");
+  await shot(page, "questions-decider");
+  await page.click('[data-testid="nav-recommendations"]');
+  const followed = page.locator('[data-testid="recommendation"]');
+  await followed.locator("summary").last().click();
+  await followed.locator('select[name="status"]').selectOption("accepted");
+  await followed.locator('input[name="owner"]').fill("Road authority");
+  await followed.locator('input[name="due"]').fill("2020-06-30");
+  await followed.locator('[data-testid="change"] button[type="submit"]').click();
+  await page.waitForSelector('[data-testid="recommendation"][data-status="accepted"]');
+  await followed.locator("summary").first().click();
+  const history = await followed.locator('[data-testid="history"]').innerText();
+  expect(history.includes("reviewer") && history.includes("decider") && history.includes("Road authority"),
+    "every change is shown with its author");
+  expect((await followed.innerText()).includes("Overdue"), "a recommendation past its date is marked");
+  await page.click('[data-testid="lang-fr"]');
+  await page.waitForFunction(() => document.body.innerText.includes("En retard"));
+  await shot(page, "fr-recommendations");
 
   expect(results.foreign_requests.length === 0, "no request left the application's own origin");
   expect(results.page_errors.length === 0, "no script error in the page");

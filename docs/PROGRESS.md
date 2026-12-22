@@ -207,8 +207,17 @@ Milestone 13 (evidence library and qualitative material)
 - Commands `polisight library` and `polisight qual`; report sections and interface views of both kinds of finding. Loading, asking and coding from the browser come with milestone 14.
 - Correction: a review decision applies only to the text it was made on (M13-18).
 - Decisions: `docs/SPEC_PHASE2.md` section 24. Departures: M13-6, M13-11.
+- Merged as pull request 18.
 - Tests: 461 (`tests/test_library.py` and `tests/test_qualitative.py` are new). One new dependency, `pypdf` (BSD-3-Clause).
 - The thesis pack gives the same 87 files as before this milestone, compared in one environment.
+
+Milestone 14a (reports by question, recommendations, plug-ins)
+
+- `evaluation/answers.py` derives what the study says on each question; `reports/questions.py` writes the report from it. `exports/evaluation_matrix.csv`.
+- Web: tabs *Questions* and *Policy*, page *Recommendations* (append-only history, export), database schema version 2.
+- `docs/PLUGINS.md`, `examples/plugin_method/`, rows P1 to P4 of the advisor for methods of plug-ins.
+- Decisions: `docs/SPEC_PHASE2.md` section 25.
+- Tests: 485 (`tests/test_questions.py`, `tests/test_followup.py`, `tests/test_plugins.py` are new). No new dependency.
 
 ## Waiting for the author
 
@@ -271,7 +280,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 13 are built; the next step is milestone 14: set-up in the browser, new views, reports by evaluation question, recommendation tracking, plug-in documentation. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 13 and 14a are built; the next step is 14b: creation of a study in the browser, plan and rule editors, views of the library and of the qualitative material, guides. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

@@ -67,15 +67,15 @@ def _pick(text: dict[str, str], lang: str) -> str:
     return text.get(lang) or text.get("en", "")
 
 
-def _documents(report: Report, found: list[dict[str, Any]], lang: str) -> None:
-    report.add(Heading(t("h_documents", lang)), Paragraph(t("documents_note", lang), "note"))
+def documents(report: Report, found: list[dict[str, Any]], lang: str, level: int = 2) -> None:
+    report.add(Heading(t("h_documents", lang), level), Paragraph(t("documents_note", lang), "note"))
     asked = ""
     for f in found:
         block = f["document"]
         if block["question"] != asked:
             asked = block["question"]
             report.add(Paragraph(t("asked", lang, q=asked), "lead"))
-        report.add(Heading(f"{f['id']} ({effect_text(f['status'], lang)})", 3),
+        report.add(Heading(f"{f['id']} ({effect_text(f['status'], lang)})", level + 1),
                    Paragraph(block["claim"] or t("own_words", lang)))
         rows = []
         for s in block["sources"]:
@@ -85,8 +85,10 @@ def _documents(report: Report, found: list[dict[str, Any]], lang: str) -> None:
         report.add(Table([t("words", lang), t("place", lang)], rows, t("c_quotes", lang, id=f["id"])))
 
 
-def _voices(report: Report, bundle: ExportBundle, found: list[dict[str, Any]], lang: str) -> None:
-    report.add(Heading(t("h_voices", lang)), Paragraph(t("voices_note", lang), "note"))
+def voices(report: Report, bundle: ExportBundle, found: list[dict[str, Any]], lang: str,
+           level: int = 2) -> None:
+    found = sorted(found, key=lambda f: f["status"] in BROKEN)
+    report.add(Heading(t("h_voices", lang), level), Paragraph(t("voices_note", lang), "note"))
     block = found[0]["qualitative"]
     who = {"by": block["codebook"]["approved_by"], "model": block["coding"]["model"]}
     agreement = block["agreement"]
@@ -127,7 +129,7 @@ def _voices(report: Report, bundle: ExportBundle, found: list[dict[str, Any]], l
     report.add(Table([t("theme", lang), t("definition", lang)],
                      [[names[f["qualitative"]["code"]], f["qualitative"]["definition"]] for f in found],
                      t("c_codebook", lang)))
-    report.add(Heading(t("h_checks", lang), 3))
+    report.add(Heading(t("h_checks", lang), level + 1))
     for f in found:
         report.add(diagnostics_table(f"{f['id']}, {names[f['qualitative']['code']]}",
                                      f["qualitative"]["diagnostics"], lang))
@@ -136,9 +138,9 @@ def _voices(report: Report, bundle: ExportBundle, found: list[dict[str, Any]], l
 def add_texts(report: Report, bundle: ExportBundle, lang: str) -> None:
     """A run without documents or contributions leaves the report unchanged."""
     shown = [f for f in bundle.findings if f["status"] in LIVE | BROKEN]
-    documents = [f for f in shown if f["kind"] == "document_evidence"]
-    voices = [f for f in shown if f["kind"] == "qualitative_theme"]
-    if documents:
-        _documents(report, documents, lang)
-    if voices:
-        _voices(report, bundle, sorted(voices, key=lambda f: f["status"] in BROKEN), lang)
+    quoted = [f for f in shown if f["kind"] == "document_evidence"]
+    themes = [f for f in shown if f["kind"] == "qualitative_theme"]
+    if quoted:
+        documents(report, quoted, lang)
+    if themes:
+        voices(report, bundle, themes, lang)

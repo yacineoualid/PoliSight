@@ -48,7 +48,7 @@ function RunRow({ run }: { run: RunInfo }) {
   const done = run.status === "done";
   return (
     <tr data-testid={`run-${run.id}`}>
-      <td>{done ? <a href={`#/runs/${run.id}/overview`}>{t("run")} {run.id}</a> : <>{t("run")} {run.id}</>}</td>
+      <td>{done ? <a href={`#/runs/${run.id}`}>{t("run")} {run.id}</a> : <>{t("run")} {run.id}</>}</td>
       <td><Badge tone={run.status}>{tk("", run.status)}</Badge></td>
       <td className="num">{run.summary.units ?? "–"}</td>
       <td className="num">{run.summary.structure_retained === false ? t("noStableStructure") : run.summary.k ?? "–"}</td>
