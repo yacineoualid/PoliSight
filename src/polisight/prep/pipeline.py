@@ -21,7 +21,7 @@ import pandas as pd
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack
 from polisight.core.registry import build_registry, sha256_files, write_registry
-from polisight.prep.datasets import corpus_files, prepare_datasets
+from polisight.prep.datasets import corpus_inputs, prepare_datasets
 from polisight.prep.encode import encode, robust_scale
 from polisight.prep.ingest import Workbooks, find_source_file, read_source
 from polisight.prep.linkage import apply_link
@@ -217,7 +217,7 @@ def prepare(
     if any(not spec.registry for spec in pack.datasets.values()):
         datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx, vault)
         for dataset in pack.datasets.values():
-            source_files.update(corpus_files(dataset, data_dir))
+            source_files.update(corpus_inputs(dataset, data_dir))
 
     # Writing.
     registry = build_registry(
@@ -282,7 +282,7 @@ def _prepare_without_registry(pack: Pack, data_dir: Path, out_dir: Path, vault_d
     vault = Vault(vault_dir, out_dir) if vault_dir is not None else None
     datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx, vault)
     for dataset in pack.datasets.values():
-        source_files.update(corpus_files(dataset, data_dir))
+        source_files.update(corpus_inputs(dataset, data_dir))
     registry = build_registry(
         pack_id=pack.id, pack_version=pack.version, pack_hash=pack.content_hash,
         data_hash=sha256_files(sorted(source_files), data_dir), mode="product", seed=seed,

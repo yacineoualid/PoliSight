@@ -1278,3 +1278,42 @@ Limits to know:
 - A cost result is as good as the figures entered. They are listed; the engine cannot check them.
 
 Not delivered in 12: the rule editor and the views of section 14.2 (milestone 14); event logs (M12-8); replicate weights (M12-7).
+
+---
+
+## 24. Decisions taken during milestone 13
+
+Evidence library, answers with citations, qualitative material. One new dependency: `pypdf` (BSD-3-Clause, optional).
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M13-1 | Storage | `library/` and `qualitative/` in the run directory, as files. No table was added to the database | Same choice as reviews and plans: the command line and the application read the same run |
+| M13-2 | When a corpus is read | At preparation. Until now it was only located | The advisor needs the number of contributions, and contact details must be gone before anything else reads them |
+| M13-3 | Declaring contributions | New roles `text` and `language`; `columns` gives the headers of the table; `names` gives files that list names to remove. Without a `text` role, each file is one contribution | The pack format of milestone 8 could not say which column holds the text. Packs that do not declare it still load |
+| M13-4 | Identifier | A contribution is numbered by its rank. The identifier of the source file is not kept | Nothing in the run links a contribution to a person |
+| M13-5 | Passages | Cut at headings and numbered parts, then in windows of 250 words with 50 in common. The section gives every level ("Chapter II, Article 4") | A quote is only useful with its place |
+| M13-6 | Search: **departs from section 11.2** | Two rankings merged by rank. The score under which nothing is found is low on purpose, and a library of 40 passages or fewer that fits in the model's window is supplied whole | A question in French shares no word with an English decree. A wrong "Not found" misleads more than a question put to the model for nothing |
+| M13-7 | Checks of an answer | Quotes of three words at least, found in the passage cited; the document's own spelling is what is stored. Figures as in section 11.2. A statement on causes, or that labels people, is replaced by the quote | What a document says about causes is the document's to say |
+| M13-8 | Planted instructions | A passage that visibly speaks to a model is shown to people and not supplied. What no pattern recognises is limited by the checks on quotes | The pattern is a help, not the protection |
+| M13-9 | From answer to finding | An analyst keeps an answer; each of its statements is a finding, decided on by a reviewer | One decision for one statement |
+| M13-10 | Codebook | A label or a definition that repeats six words in a row of a contribution is refused. Examples may be quotations: they stay in zone A | Labels and definitions are printed in reports |
+| M13-11 | Second pass: **departs from section 5.3** | On 100 contributions, with the codes listed in the opposite order. A notice under 0.60, not a refusal | At temperature 0 another seed changes nothing. The order of the list should not matter, and sometimes does |
+| M13-12 | Agreement | Cohen's kappa by code, threshold 0.60 (Q11). Not assessed with fewer than 50 contributions, nor for a code that either coder gave to fewer than the minimum cell. The theme then stays a candidate: it cannot be accepted, and the review can be signed off without it | A kappa on so few cases means nothing, and would tell them |
+| M13-13 | Languages | Agreement by language where the sample holds 50 contributions in it; a low one is a notice | The overall figure can hide a language that the model reads badly |
+| M13-14 | Rare codes | Under the minimum cell there is no finding. The exported table shows the code with its count withheld | |
+| M13-15 | Generated text | A claim that cites a theme holds the word "contributions" | A share of contributions is easily read as a share of the population |
+| M13-16 | Commands | `library list, add, index, ask, keep` and `qual propose, approve, code, sample, agreement, read`. `library ask` prints its answer; `qual` prints counts only | A policy text is not personal data; a contribution is |
+| M13-17 | Quotations | Analysts only (Q12), in a file of the run; each reading is noted there | The audit log of the application takes over with the view of milestone 14 |
+| M13-18 | Review: **corrects milestone 10** | A decision is stored with a digest of the finding it was made on, and applies to that text only | A method that runs again could give the number of an accepted finding to another result |
+| M13-19 | Evaluation matrix | New status: can be answered without a locked plan, not run yet | "Not planned" suggested that a plan was missing |
+| M13-20 | Harness | `polisight llm eval-texts` on `reference/gold/texts.gold.yaml`: two invented texts, 18 questions of which 6 have no answer, 56 invented contributions in three languages | Section 13.3. The stub, which only matches words, fails it, and a careful reader passes: both are tested |
+
+Limits to know:
+
+- That a quote supports a statement is not checked. The reviewer reads both.
+- The similarity under which a question is not put to the model was set without a real embedding model. The harness on real Gemma will show whether it is right.
+- Removing contact details and a list of names does not make a text anonymous.
+- Kappa on 100 contributions is itself uncertain. In a simulation it varied by 0.1 to 0.25 either way, more for rare themes: a value near 0.60 settles little.
+- Correcting a codebook on the sample that measures it flatters the agreement. The user guide asks for a new sample; the application does not enforce it.
+
+Not delivered in 13: the views to load documents, ask, code and read quotations (section 14.2, milestone 14); a check that the document cited as the source of a cost or of an intake field exists in the library.

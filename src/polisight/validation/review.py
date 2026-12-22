@@ -7,6 +7,7 @@ validated only when the reviewer accepts or amends it and its first three filter
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,6 +22,13 @@ NOT_REVIEWABLE = {"rejected", "artefact", "not_credible"}   # kept and shown, ne
 
 class ReviewError(ValueError):
     """A review decision cannot be recorded."""
+
+
+def _content(finding: dict[str, Any]) -> str:
+    """What a reviewer read. A method that runs again may give the same number to another result."""
+    said = {"kind": finding["kind"], "text": finding["statement"].get("text"),
+            "subject": finding.get("subject")}
+    return hashlib.sha256(json.dumps(said, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _path(run_dir: Path) -> Path:
@@ -66,9 +74,11 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
         raise ReviewError("an amendment needs a comment or a new name")
     if len(name) > 80 or len(comment) > 2000:
         raise ReviewError("name or comment too long")
+    if decision != "rejected" and unassessed(finding):
+        raise ReviewError(f"`{finding_id}` cannot be accepted yet: {unassessed(finding)}")
     effect = finding.get("family") == "impact"
-    if finding.get("family") in {"simulation", "cost"} and name.strip():
-        raise ReviewError("a simulation or a cost result is not renamed; use the comment")
+    if finding.get("family") in {"simulation", "cost", "document", "qualitative"} and name.strip():
+        raise ReviewError("this kind of result is not renamed; use the comment")
     if effect and name.strip():
         raise ReviewError("an effect is not renamed; an amendment narrows its reading in the comment")
     if effect and decision != "rejected":
@@ -78,7 +88,7 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
                               f"{', '.join(missing)}")
     data = load_reviews(run_dir)
     entry: dict[str, Any] = {"finding": finding_id, "decision": decision, "reviewer": reviewer,
-                             "comment": comment.strip(), "name": name.strip(),
+                             "comment": comment.strip(), "name": name.strip(), "content": _content(finding),
                              "at": (now or datetime.now(UTC)).isoformat(timespec="seconds")}
     if effect and decision != "rejected":
         entry["checklist"] = clean(checklist or {})
@@ -86,6 +96,16 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
     data["signoff"] = None      # a new decision reopens the review
     _save(run_dir, data)
     return entry
+
+
+def unassessed(finding: dict[str, Any]) -> str:
+    """Why no decision can validate a finding yet: a check before the expert's is still to be made. Empty
+    otherwise. The sign-off does not wait for such a finding: it stays a candidate, and says why."""
+    for name in ("statistical", "robustness", "interpretability"):
+        state = finding["filters"][name]
+        if state["status"] == "pending":
+            return str((state["evidence"] or [f"the {name} filter is pending"])[0])
+    return ""
 
 
 def reopen(run_dir: Path) -> None:
@@ -106,7 +126,7 @@ def sign_off(run_dir: Path, reviewer: str, *, now: datetime | None = None) -> di
     """The reviewer states that the review of this run is complete."""
     data = load_reviews(run_dir)
     pending = [f["id"] for f in reviewed_findings(run_dir)["findings"]
-               if f["status"] == "candidate"]
+               if f["status"] == "candidate" and not unassessed(f)]
     if pending:
         raise ReviewError(f"{len(pending)} findings still await a decision")
     data["signoff"] = {"reviewer": reviewer,
@@ -125,6 +145,8 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
         last[entry["finding"]] = entry
     for finding in doc["findings"]:
         entry = last.get(finding["id"])
+        if entry is not None and entry.get("content", _content(finding)) != _content(finding):
+            entry = None  # the decision was made on another text: it does not carry over
         finding["review"] = entry
         if entry is None or finding["status"] in NOT_REVIEWABLE:
             continue
@@ -133,13 +155,15 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
         impact = finding.get("impact")
         if impact is not None:
             needed = int(doc.get("impact_signatures", 1))
-            signed, refused = _signatures(data["decisions"], finding["id"])
+            signed, refused = _signatures(
+                [e for e in data["decisions"] if e.get("content", _content(finding)) == _content(finding)],
+                finding["id"])
             finding["signatures"] = {"given": signed, "needed": needed}
             if refused:
                 finding["filters"]["expert"]["status"] = "rejected"
             elif signed < needed:
                 finding["filters"]["expert"]["status"] = "pending"
-        block = impact or finding.get("simulation") or finding.get("cost")
+        block = impact or finding.get("simulation") or finding.get("cost") or finding.get("qualitative")
         checks = [Diagnostic.model_validate(d) for d in block["diagnostics"]] if block else None
         finding["status"] = resolve_status(finding["kind"], Filters.model_validate(finding["filters"]),
                                            checks)

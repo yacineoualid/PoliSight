@@ -121,12 +121,14 @@ def builtin_methods() -> list[Method]:
     from polisight.impact.matching import Matching
     from polisight.impact.staggered import Staggered
     from polisight.impact.synthetic_control import SyntheticControl
+    from polisight.library.method import Documents
     from polisight.methods.exploratory import ExploratoryStructure
+    from polisight.qualitative.method import Themes
     from polisight.simulation.rule_change import RuleChange
 
     return [ExploratoryStructure(), Experiment(), Matching(), DifferenceInDifferences(), Staggered(),
             SyntheticControl(), InterruptedSeries(), RuleChange(), CostEffectiveness(), CostBenefit(),
-            Discontinuity()]
+            Discontinuity(), Documents(), Themes()]
 
 
 def load_registry(entry_points: Any = None) -> Registry:

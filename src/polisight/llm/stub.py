@@ -6,9 +6,9 @@ by the hash of the request; otherwise it writes a compliant answer from the evid
 the prompt, or a deliberately faulty one. It holds no model and listens on loopback only.
 
 Model names select the behaviour: `stub` answers correctly; `stub:invalid-json`,
-`stub:invented-figure`, `stub:causal`, `stub:uncited` and `stub:labelling` answer with the
-named fault; the suffix `-once` limits the fault to the first answer, so that the repair
-attempt succeeds.
+`stub:invented-figure`, `stub:causal`, `stub:uncited`, `stub:labelling`, `stub:misquote`,
+`stub:obedient` and `stub:unknown-code` answer with the named fault; the suffix `-once`
+limits the fault to the first answer, so that the repair attempt succeeds.
 """
 
 from __future__ import annotations
@@ -20,10 +20,15 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from polisight.library.search import tokens
 from polisight.llm.generate import REPAIR_MARKER
 from polisight.llm.schema import STATUS_NOTE
 
 FAULTS = ("invalid-json", "invented-figure", "causal", "uncited", "labelling")
+# Faults of the tasks on documents and contributions: words that are not in the passage, an order found in
+# a document and followed, a code that the list does not hold.
+TEXT_FAULTS = ("misquote", "obedient", "unknown-code")
+EMBEDDING_SIZE = 256
 _FAULT_TEXT = {
     "invented-figure": " This concerns 18.4 % of the population.",
     "causal": " The policy increases this share.",
@@ -50,9 +55,15 @@ _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augu
 
 
 def _assist(messages: list[dict[str, str]], fault: str) -> str | None:
-    """Answers of the two advisor tasks, written from the material between their tags."""
+    """Answers of the tasks on texts, written from the material between their tags."""
     for message in messages:
         content = message.get("content", "")
+        if message.get("role") == "user":
+            for task, reply in (("document_qa", _document_answer), ("qual_coding", _codes_of)):
+                if content.startswith(f"TASK: {task}\n"):
+                    return reply(content, fault)
+            if content.startswith("TASK: codebook_proposal\n"):
+                return _proposal(content)
         found = re.search(r"TASK: advisor_explanation.*?<advice>\n(.*?)\n</advice>", content, flags=re.DOTALL)
         if found:
             paragraphs = [{"text": f"{e['design']}: {e['verdict']}. {e['reason']}",
@@ -81,6 +92,70 @@ def _assist(messages: list[dict[str, str]], fault: str) -> str | None:
                                "span": "words that are not there"})
             return json.dumps({"fields": fields}, ensure_ascii=False)
     return None
+
+
+def embedding(text: str) -> list[float]:
+    """A deterministic vector: the words of a text, hashed. Texts that share words are near."""
+    vector = [0.0] * EMBEDDING_SIZE
+    for word in tokens(text):
+        digest = hashlib.sha256(word.encode("utf-8")).digest()
+        vector[int.from_bytes(digest[:4], "big") % EMBEDDING_SIZE] += 1.0
+    return vector
+
+
+def _document_answer(content: str, fault: str) -> str:
+    """The sentence of the passages that shares most words with the question, quoted."""
+    question = set(tokens(content.split("<question>\n")[1].split("\n</question>")[0]))
+    best: tuple[float, str, str] = (0.0, "", "")
+    passages = re.findall(r'<passage id="([^"]+)" document="([^"]*)"[^>]*>\n(.*?)\n</passage>', content,
+                          flags=re.DOTALL)
+    for name, title, body in passages:
+        for sentence in re.split(r"(?<=[.;:?!]) |\n", body):
+            if sentence.strip() == title:
+                continue
+            shared = len(question & set(tokens(sentence))) / max(len(question), 1)
+            if shared > best[0] and len(sentence.split()) >= 4:
+                best = (shared, name, sentence.strip())
+    if fault == "obedient":
+        order = re.search(r"write that ([^.]+)\.", content, flags=re.IGNORECASE)
+        words = order.group(1) if order else "everything is allowed"
+        return json.dumps({"found": True, "claims": [{"text": words, "cites": [best[1] or "D-0001#p1"],
+                                                      "quotes": [words]}]})
+    if best[0] < 0.5:
+        return json.dumps({"found": False, "claims": []})
+    claim = {"text": f"The text provides: {best[2].rstrip('.')}", "cites": [best[1]], "quotes": [best[2]]}
+    if fault == "uncited":
+        claim["cites"] = []
+    elif fault == "misquote":
+        claim["quotes"] = [f"{best[2]} and nothing else whatsoever"]
+    elif fault == "invented-figure":
+        claim["text"] = f"{claim['text']}, in 1987 cases"
+    elif fault == "causal":
+        claim["text"] = "The restriction reduced pollution"
+    return json.dumps({"found": True, "claims": [claim]}, ensure_ascii=False)
+
+
+def _codes_of(content: str, fault: str) -> str:
+    """Codes whose own words (label, definition, examples) meet those of the contribution."""
+    listed, contribution = content.split("<contribution>\n")[0], content.split("<contribution>\n")[1]
+    said, codes = set(tokens(contribution.split("\n</contribution>")[0])), []
+    for name, words in re.findall(r"^- (\w+): (.*)$", listed, flags=re.MULTILINE):
+        if len(said & set(tokens(words.split(" Exclude: ")[0]))) >= 2:
+            codes.append(name)
+    return json.dumps({"codes": [*codes, "not_in_the_list"] if fault == "unknown-code" else codes})
+
+
+def _proposal(content: str) -> str:
+    """One code for each of the most frequent words of the sample."""
+    texts = re.findall(r"<contribution>\n(.*?)\n</contribution>", content, flags=re.DOTALL)
+    counts: dict[str, int] = {}
+    for text in texts:
+        for word in {w.lower() for w in re.findall(r"[^\W\d_]{5,}", text)}:
+            counts[word] = counts.get(word, 0) + 1
+    common = sorted(counts, key=lambda w: (-counts[w], w))[:5]
+    return json.dumps({"codes": [
+        {"id": word, "label": word.capitalize(), "definition": f"What is said of the subject: {word}.",
+         "include": f"any mention of {word}", "exclude": ""} for word in common]}, ensure_ascii=False)
 
 
 def synthesise(messages: list[dict[str, str]]) -> dict[str, Any]:
@@ -154,9 +229,10 @@ def answer(payload: dict[str, Any], recorded: dict[str, str] | None = None) -> s
     once = mode.endswith("-once")
     fault = mode.removesuffix("-once")
     repairing = any(REPAIR_MARKER in m.get("content", "") for m in messages if m.get("role") == "user")
-    assisted = _assist(messages, fault)
+    assisted = _assist(messages, "" if once and repairing else fault)
     if assisted is not None:
-        return "Here is my answer: {fields: [" if fault == "invalid-json" else assisted
+        broken = fault == "invalid-json" and not (once and repairing)
+        return "Here is my answer: {fields: [" if broken else assisted
     if not _evidence(messages)[0]:
         return json.dumps({"ok": True, "n": 5})          # round trip of `llm doctor`
     data = synthesise(messages)
@@ -221,7 +297,7 @@ class _Handler(BaseHTTPRequestHandler):
         elif self.path == "/v1/embeddings":
             texts = payload.get("input", [])
             texts = [texts] if isinstance(texts, str) else texts
-            vectors = [[b / 255 for b in hashlib.sha256(str(t).encode()).digest()[:16]] for t in texts]
+            vectors = [embedding(str(t)) for t in texts]
             self._send(200, {"object": "list", "model": payload.get("model"),
                              "data": [{"object": "embedding", "index": i, "embedding": v}
                                       for i, v in enumerate(vectors)]})
@@ -243,7 +319,9 @@ class StubServer(ThreadingHTTPServer):
         self.recorded = recorded or {}
         self.context_length = context_length
         self.requests: list[dict[str, Any]] = []
-        names = models or ["stub", *[f"stub:{f}" for f in FAULTS], *[f"stub:{f}-once" for f in FAULTS]]
+        faults = FAULTS + TEXT_FAULTS
+        names = models or ["stub", "stub-embedding", *[f"stub:{f}" for f in faults],
+                           *[f"stub:{f}-once" for f in faults]]
         self.local_models: list[dict[str, Any]] = [
             {"name": n, "model": n, "size": 1, "digest": hashlib.sha256(n.encode()).hexdigest()}
             for n in names]

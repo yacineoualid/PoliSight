@@ -1,0 +1,31 @@
+# Codebook of the consultation on school meals (fictional). It is an example of what a person writes,
+# from the draft that a model proposes or from nothing. It codes nothing before it is approved:
+# `polisight qual approve --codebook packs/school_meals_rollout/codebook.yaml`.
+# Labels and definitions are printed in reports: they never repeat a contribution.
+codes:
+  - id: attendance
+    label: {en: Presence at school, fr: Présence à l'école}
+    definition: Pupils stay for the afternoon, leave at midday or are absent less or more often.
+    include: absence on some days, absents, élèves, reste l'après-midi, rentre à midi
+    exclude: what happens during the meal itself
+  - id: household_budget
+    label: {en: Money of the household, fr: Budget du ménage}
+    definition: What the free meal changes in what a household spends, on food for instance.
+    include: help at the end of the month, ménage, repas gratuit, dépensons, nourriture
+    exclude: the budget of the school
+  - id: waiting_time
+    label: {en: Queues and length of the break, fr: Files d'attente et durée de la pause}
+    definition: How long children queue, and what is left of their break.
+    include: long queue, waiting, whole break, queue longue, enfants attendent, pause
+  - id: information
+    label: {en: Information on what is served, fr: Information sur les repas}
+    definition: Parents know or do not know the menu; whether somebody tells them.
+    include: menu, personne ne dit
+  - id: teachers_time
+    label: {en: Working time of teachers, fr: Temps de travail des enseignants}
+    definition: What supervising at midday costs teachers in working time, against preparing their lessons.
+    include: supervising the meal, preparation of lessons, surveiller le repas, temps, préparation des cours
+  - id: kitchen_staff
+    label: {en: Staff of the kitchen, fr: Personnel de cuisine}
+    definition: Whether enough people work in the kitchen.
+    include: lack of staff, need for more people, cuisine, manque de personnel, besoin de personnes

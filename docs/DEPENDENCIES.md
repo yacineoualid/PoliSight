@@ -15,7 +15,8 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | scikit-learn | 1.9.1 (Python 3.11), 1.10.0 (3.12+) | BSD-3-Clause | runtime |
 | scipy | 1.17.1 (Python 3.11), 1.18.1 (3.12+) | BSD-3-Clause | runtime |
 | statsmodels | 0.15.0 | BSD-3-Clause | runtime: regression, logistic model, robust and clustered errors, correction for multiple tests in the impact designs. Brings patsy (BSD), formulaic, interface-meta (MIT) and wrapt (BSD) |
-| python-docx | 1.2.0 | MIT | runtime: Word reports |
+| python-docx | 1.2.0 | MIT | runtime: Word reports, reading of Word documents |
+| pypdf | 7.4.2 | BSD-3-Clause | optional (`pip install .[library]`): text of PDF documents; no dependency of its own |
 | weasyprint | 70.0 | BSD-3-Clause | optional (`pip install .[pdf]`): PDF reports; needs Pango on the system |
 | umap-learn | 0.6.0 | BSD-3-Clause | optional (`pip install .[umap]`), development |
 | matplotlib | 3.11.2 | PSF-based (BSD-compatible) | development: imported by the thesis scripts that the oracle tests run |
@@ -50,11 +51,11 @@ BSD, Apache-2.0, or equivalent permissive terms); no network call at run time;
 an entry in this table; a regenerated lock file:
 
 ```bash
-uv pip compile pyproject.toml --extra dev --extra pdf --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --extra dev --extra pdf --extra library --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -o requirements.lock
 ```
 
 ```bash
-uv pip compile pyproject.toml --extra pdf --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-runtime.lock
+uv pip compile pyproject.toml --extra pdf --extra library --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-runtime.lock
 ```
 
 `requirements-runtime.lock` is what the container image and the offline bundle

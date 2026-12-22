@@ -20,6 +20,7 @@ from polisight.evaluation.plan import DIRECTORY, run_lock
 UNANSWERABLE = "cannot be answered with the data declared"
 NO_METHOD = "no method available in this version answers this question"
 PENDING = "a design is feasible; its method is not available in this version"
+NO_PLAN_NEEDED = "can be answered without a locked plan; not run yet"
 COLUMNS = (
     "criterion",
     "question",
@@ -89,6 +90,8 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
             status = "findings produced"
         elif planned:
             status = "planned"
+        elif any(not methods.get(m).spec.needs_locked_plan for m in possible):
+            status = NO_PLAN_NEEDED
         else:
             status = "not planned"
         named: list[tuple[str | None, str]] = [

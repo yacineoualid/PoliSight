@@ -64,6 +64,12 @@ def _trend_direction(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+THEMES_RULE = TableRule(
+    counts=("n", "cell_n"), complements=(("cell_n", "n"),),
+    partitions=(Partition("cell_n", ("theme",), ("respondent_group", "all")),
+                Partition("n", ("theme",), ("respondent_group", "all"))),
+    statistics={"n": ("cell_n", "share_pct"), "cell_n": ("share_pct",)})
+
 TABLES: tuple[TableSpec, ...] = (
     TableSpec("data_quality_audit", "audit", TableRule(counts=("value",))),
     TableSpec("k_selection", "k_selection", TableRule()),
@@ -143,6 +149,12 @@ TABLES: tuple[TableSpec, ...] = (
         counts=("n", "cell_n"), complements=(("cell_n", "n"),),
         partitions=(Partition("cell_n", ("alternative", "group", "variable")),),
         statistics={"n": ("cell_n", "share_pct"), "cell_n": ("share_pct",)})),
+    # Contributions by theme. A contribution can raise several themes: only the groups add up.
+    TableSpec("qualitative_themes", "qualitative.themes/themes", THEMES_RULE),
+    TableSpec("qualitative_cooccurrence", "qualitative.themes/cooccurrence", TableRule(
+        counts=("n_first", "n_second", "cell_n"),
+        complements=(("cell_n", "n_first"), ("cell_n", "n_second")),
+        statistics={"n_first": ("cell_n",), "n_second": ("cell_n",)})),
 )
 
 

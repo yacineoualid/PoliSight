@@ -25,7 +25,7 @@ from polisight.core.datasets import DatasetSpec
 from polisight.core.evaluation import EvaluationSpec, TheoryOfChange
 from polisight.core.migrate import upgrade_pack
 from polisight.core.pack import Pack, PackError, load_pack
-from polisight.evaluation.matrix import NO_METHOD, UNANSWERABLE, build_matrix
+from polisight.evaluation.matrix import NO_METHOD, NO_PLAN_NEEDED, UNANSWERABLE, build_matrix
 from polisight.evaluation.plan import (
     PlanError,
     check_plan,
@@ -51,7 +51,14 @@ from polisight.findings.model import (
 )
 from polisight.llm.evidence import _statuses
 from polisight.methods.context import MethodContext, MethodError
-from polisight.methods.registry import Registry, RegistryError, applicable, check_spec, load_registry
+from polisight.methods.registry import (
+    Registry,
+    RegistryError,
+    applicable,
+    builtin_methods,
+    check_spec,
+    load_registry,
+)
 from polisight.methods.runner import run_methods
 from polisight.methods.spec import Assumption, DiagnosticSpec, MethodResult, MethodSpec, Requirement
 from polisight.prep.datasets import DatasetError
@@ -63,7 +70,7 @@ REPO = Path(__file__).resolve().parents[1]
 AIR = REPO / "packs" / "clean_air_regulation"
 BUILT_IN = ["economics.cost_benefit", "economics.cost_effectiveness", "impact.did", "impact.experiment",
             "impact.its", "impact.matching", "impact.rd", "impact.staggered", "impact.synthetic_control",
-            "simulation.rule_change", "structure.exploratory"]
+            "library.documents", "qualitative.themes", "simulation.rule_change", "structure.exploratory"]
 
 
 def version_1_of_the_second_pack(root: Path) -> Path:
@@ -283,8 +290,9 @@ def test_study_without_a_unit_registry_prepares(air: dict[str, Any]) -> None:
     assert outcomes["places_with_every_period"] == 40 and outcomes["treatment_reversals"] == 0
     series = summary["datasets"]["national_air"]
     assert series["periods"] == 120 and series["first_period"] == "2015-01"
-    assert summary["datasets"]["decree_texts"] == {"shape": "document_corpus", "disclosure": "unit_records",
-                                            "files": 1, "prepared": False}
+    assert summary["datasets"]["decree_texts"] == {
+        "shape": "document_corpus", "disclosure": "unit_records", "files": 1, "prepared": True,
+        "documents": 1, "passages": 6, "unread_pages": 0}
     # No unit was read: no study table, no vault, nothing in zone A.
     assert not list((run / "store").iterdir()) and summary["units"] == 0
     table = pd.read_csv(run / "results" / "datasets" / "air_by_district.csv")
@@ -461,8 +469,13 @@ def test_evaluation_matrix_says_what_cannot_be_answered_and_why(air: dict[str, A
     assert [row["criterion"] for row in rows] == ["relevance", "coherence", "effectiveness", "effectiveness"]
     # A method exists for this type of question, and the data do not allow it.
     assert by_question["EQ3"]["status"] == UNANSWERABLE and "unit registry" in by_question["EQ3"]["reason"]
-    # No method exists yet: a limit of the tool, said as such.
-    assert by_question["EQ1"]["status"] == NO_METHOD
+    assert by_question["EQ1"]["status"] == NO_PLAN_NEEDED      # the documents can be asked at any time
+    # No method exists: a limit of the tool, said as such.
+    older = Registry()
+    for method in builtin_methods():
+        if method.spec.family != "document":
+            older.register(method)
+    assert {row["question"]: row for row in build_matrix(pack, older)}["EQ1"]["status"] == NO_METHOD
     assert by_question["EQ2"]["status"] == by_question["EQ4"]["status"] == "not planned"
     with_method = {row["question"]: row for row in build_matrix(pack, _registry())}
     assert with_method["EQ2"]["status"] == "not planned"
@@ -481,7 +494,7 @@ def test_commands_print_counts_and_names_only(air: dict[str, Any], tmp_path: Pat
     assert "intake fields left undeclared: none" in out
     assert "structure.exploratory 1.0.0: not applicable (needs the unit registry" in out
     assert "questions that cannot be answered with the data declared: EQ3" in out
-    assert "questions that no method available in this version answers: EQ1\n" in out
+    assert "questions that no method available in this version answers: none\n" in out
     for place in air["study"].truth["district"]:          # no value of a row is printed
         assert place not in out
     record = json.loads((run / "results" / "methods.json").read_text())
@@ -638,7 +651,12 @@ def test_an_effect_must_state_estimand_design_assumptions_diagnostics_and_interv
     with pytest.raises(ValueError, match="`impact` family"):
         Finding(schema_version=2, kind="impact_estimate", family="cost", status="candidate", **common)
     with pytest.raises(ValueError, match="schema_version 2"):
-        Finding(kind="qualitative_theme", family="qualitative", status="candidate", **common)
+        Finding(kind="design_diagnostic", family="diagnostic", status="candidate", **common)
+    with pytest.raises(ValueError, match="carries a `qualitative` block"):
+        Finding(schema_version=2, kind="qualitative_theme", family="qualitative", status="candidate",
+                **common)
+    with pytest.raises(ValueError, match="carries a `document` block"):
+        Finding(schema_version=2, kind="document_evidence", family="document", status="candidate", **common)
     with pytest.raises(ValueError, match="rejected, not"):
         Finding(kind="topic", status="not_credible", **common)
     failed = {**block, "diagnostics": [{"id": "d", "verdict": "fail"}]}

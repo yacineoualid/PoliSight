@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type Impact, type Simulation, type Job, type Lang, type Me, type Overview,
+  api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
 } from "./api";
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
@@ -17,7 +17,7 @@ const groupOf = (name: string): Tab => {
   if (name.startsWith("data_quality") || name.startsWith("enrichment")) return "quality";
   if (name.startsWith("atypical")) return "atypical";
   if (name.startsWith("cohort") || name.startsWith("survival")) return "dynamics";
-  if (name.startsWith("topic")) return "text";
+  if (/^(topic|qualitative_)/.test(name)) return "text";
   if (/^(k_selection|stability|agreement|segment_|profile_|selection_)/.test(name)) return "structure";
   return "overview";
 };
@@ -290,6 +290,8 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
       {effect && <EffectDetail finding={finding} effect={effect} />}
       {finding.simulation && <SimulationDetail finding={finding} block={finding.simulation} run={run} />}
       {finding.cost && <CostDetail block={finding.cost} />}
+      {finding.document && <DocumentDetail block={finding.document} />}
+      {finding.qualitative && <ThemeDetail finding={finding} block={finding.qualitative} />}
       {finding.reason && !effect && <p className="muted">{t("reason")}: {finding.reason}</p>}
       <ul className="filters">
         {FILTERS.map((filter) => (
@@ -340,7 +342,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
                   </select>
                 </label>))}
             </fieldset>
-          ) : !finding.simulation && !finding.cost && (
+          ) : !finding.simulation && !finding.cost && !finding.document && !finding.qualitative && (
             <label>{t("nameIt")}
               <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-testid="review-name" />
             </label>)}
@@ -350,7 +352,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
           </label>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="actions">
-            <button type="button" className="primary" data-testid="accept" disabled={!!effect && !answered}
+            <button type="button" className="primary" data-testid="accept" disabled={(!!effect && !answered) || unassessed(finding)}
                     onClick={() => decide(name.trim() || comment.trim() ? "amended" : "accepted")}>
               {t(name.trim() || comment.trim() ? "amend" : "accept")}</button>
             <button type="button" data-testid="reject" onClick={() => decide("rejected")}>{t("reject")}</button>
@@ -360,6 +362,10 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
     </article>
   );
 }
+
+/** A check that comes before the reviewer's is still to be made: the finding stays a candidate, and the sign-off does not wait for it. */
+const unassessed = (finding: Finding): boolean =>
+  (["statistical", "robustness", "interpretability"] as const).some((name) => finding.filters[name].status === "pending");
 
 /** Checks of a result: what was measured, and whether it is satisfied. */
 function Diagnostics({ rows }: { rows: Diagnostic[] }) {
@@ -434,6 +440,48 @@ function CostDetail({ block }: { block: Cost }) {
       <p><strong>{t("assumptions")}</strong></p>
       <ul>{block.assumptions.map((a) => <li key={a.en}>{a[lang]}</li>)}</ul>
       {block.not_valued.length > 0 && <p className="muted">{t("notValued")}: {block.not_valued.map((n) => n[lang]).join("; ")}.</p>}
+    </div>
+  );
+}
+
+/** The document's own words, where they stand, and the question that was asked. The reviewer compares. */
+function DocumentDetail({ block }: { block: DocumentEvidence }) {
+  const { t } = useI18n();
+  return (
+    <div data-testid="document">
+      <p className="muted">{t("askedDocuments")}: {block.question}</p>
+      {block.sources.map((s) => (
+        <figure key={`${s.passage}-${s.quote}`} className="quote">
+          <blockquote>{s.quote}</blockquote>
+          <figcaption>{[s.title, s.section, s.page === null ? "" : s.last_page === s.page ? `page ${s.page}` : `pages ${s.page}-${s.last_page}`].filter(Boolean).join(", ")} ({s.passage})</figcaption>
+        </figure>))}
+      <p className="muted">{t(block.wording === "model" ? "documentNote" : "documentWords")}</p>
+    </div>
+  );
+}
+
+/** A theme: what the code covers, how often each group raises it, and the agreement of the coding. */
+function ThemeDetail({ finding, block }: { finding: Finding; block: Theme }) {
+  const { t, num } = useI18n();
+  const shares = finding.statistics.filter((s) => s.unit === "%");
+  const { agreement } = block;
+  return (
+    <div data-testid="theme" data-code={block.code}>
+      {finding.status === "not_credible" && <p className="banner" data-testid="not-credible">{t("themeNotCredible")}</p>}
+      <p>{block.definition}</p>
+      <table className="data">
+        <caption>{t("themeShares")}</caption>
+        <thead><tr><th>{t("respondents")}</th><th className="num">{t("contributionCount")}</th><th className="num">%</th></tr></thead>
+        <tbody>{shares.map((s) => (
+          <tr key={s.id}><td>{s.group || t("everyone")}</td>
+            <td className="num">{s.suppressed ? t("withheld") : `${s.numerator_n} / ${s.denominator_n}`}</td>
+            <td className="num">{s.value === null ? t("withheld") : num(s.value, 1)}</td></tr>))}</tbody>
+      </table>
+      <Diagnostics rows={block.diagnostics} />
+      <p className="muted" data-testid="agreement">{agreement.kappa === null ? t("personMissing")
+        : t("personNote", { n: agreement.contributions, who: agreement.coded_by })}{" "}
+        {t("codebookNote", { by: block.codebook.approved_by, model: block.coding.model })}</p>
+      <p className="muted">{t("themeNote")}</p>
     </div>
   );
 }
@@ -552,7 +600,7 @@ function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () 
   return (
     <Async value={doc}>{(data) => {
       const statuses = [...new Set(data.findings.map((finding) => finding.status))];
-      const pending = data.findings.filter((finding) => finding.status === "candidate").length;
+      const pending = data.findings.filter((finding) => finding.status === "candidate" && !unassessed(finding)).length;
       const shown = data.findings.filter((finding) => filter === "all" || finding.status === filter);
       return (
         <>

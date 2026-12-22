@@ -166,6 +166,48 @@ Read a cost result in this order:
 costs nothing. A result that starts with "Scenario" rests on an effect entered by hand: it
 supports no recommendation.
 
+## Documents and open answers (analyst, reviewer)
+
+In this version the analyst works on both from the command line; the findings are reviewed
+in the application like all others.
+
+**Questions to the documents** (`polisight library`). The documents that the study pack
+declares are read when the data are prepared; others can be added. They are policy texts:
+a file that holds personal data does not belong there. An answer gives statements, each
+with the exact words of the document and their place. The analyst keeps the answers worth
+reviewing.
+
+The reviewer compares the statement with the words below it. The application has checked
+that these words stand in the document and that no figure was added. It cannot check that
+they support the statement. "Not found in the documents" means that the search and the
+model found nothing, not that nothing is written: look at the nearest passages, and ask
+again with the words of the documents.
+
+**Open answers** (`polisight qual`), in this order:
+
+1. `propose` (optional): the model drafts a codebook from a sample. Rewrite it: one subject
+   by code, a definition in your own words.
+2. `approve`: a person puts their name to the codebook. A definition that repeats a
+   contribution is refused, because definitions are printed.
+3. `code`: the model gives each contribution the codes of the list, or none.
+4. `sample`: writes 100 contributions, drawn at random, in a sheet. Somebody who has not
+   seen the model's codes fills it in. At least 50 are needed.
+5. `agreement`: compares both codings. Kappa is 1 when they always agree and 0 when they
+   agree no more than chance would. Under 0.60 the theme is not credible.
+6. `run --method qualitative.themes`: writes the findings.
+
+If agreement is low, the definition is usually unclear. Correct the codebook, approve it,
+code again and draw a new sample: the former one served to correct the codebook, so it no
+longer says how good it is.
+
+Reading a theme: 22 % is a share of the contributions, not of the population. Those who
+answer a consultation are not a sample of those concerned. A theme whose agreement is not
+assessed stays a candidate: a reviewer cannot accept it, and can sign off without it.
+
+The analyst can read the contributions under a code (`polisight qual read`). They are
+written to a file on the server, and the reading is noted. Reviewers and decision-makers
+do not see them, and none may be quoted.
+
 ## Reports
 
 Each run produces a report in English and French, as a self-contained web

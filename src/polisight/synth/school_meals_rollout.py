@@ -15,17 +15,44 @@ import numpy as np
 import pandas as pd
 
 YEARS = list(range(2015, 2025))
+N_ANSWERS = 240
 WAVES = [2019, 2021, 2023]
 # Effect on the attendance rate, in points, by years since entry (0, 1, 2 and more), for each wave.
 EFFECT = {2019: [1.0, 1.8, 2.4], 2021: [0.8, 1.5, 2.0], 2023: [0.6, 1.2, 1.2]}
 SYLLABLES = ["ash", "bry", "cal", "den", "esk", "fal", "gil", "hav", "ing", "kir", "lin", "mor", "nar",
              "oak", "pel", "ryd", "sel", "tam", "ulm", "var"]
-ANSWERS = {
-    "parent": ["My child no longer leaves at midday.", "The meal helps us at the end of the month.",
-               "The queue is long and the break is short.", "I would like to know what is served."],
-    "teacher": ["Afternoon lessons are calmer.", "Supervising the meal takes time from preparation.",
-                "Fewer pupils are absent on market days.", "The kitchen needs more staff."],
+# What parents and teachers write, in two languages, with the codes that a careful reader would give.
+ANSWERS: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
+    "parent": [
+        ("My daughter no longer leaves at midday and stays for the afternoon.",
+         "Ma fille ne rentre plus à midi et reste l'après-midi.", ("attendance",)),
+        ("The free meal helps our household at the end of the month.",
+         "Le repas gratuit aide notre ménage à la fin du mois.", ("household_budget",)),
+        ("The queue is long and children wait most of the break.",
+         "La queue est longue et les enfants attendent presque toute la pause.", ("waiting_time",)),
+        ("Nobody tells us what is on the menu.",
+         "Personne ne nous dit ce qu'il y a au menu.", ("information",)),
+        ("We spend less on food, but the queue takes the whole break.",
+         "Nous dépensons moins en nourriture, mais la queue prend toute la pause.",
+         ("household_budget", "waiting_time")),
+        ("Thank you for asking us.", "Merci de nous avoir demandé notre avis.", ()),
+    ],
+    "teacher": [
+        ("Fewer pupils are absent on market days.",
+         "Moins d'élèves sont absents les jours de marché.", ("attendance",)),
+        ("Supervising the meal takes time from the preparation of lessons.",
+         "Surveiller le repas prend du temps sur la préparation des cours.", ("teachers_time",)),
+        ("The kitchen lacks staff and the queue is long.",
+         "La cuisine manque de personnel et la queue est longue.", ("waiting_time", "kitchen_staff")),
+        ("The kitchen needs two more people.",
+         "La cuisine a besoin de deux personnes de plus.", ("kitchen_staff",)),
+        ("I have nothing to add.", "Je n'ai rien à ajouter.", ()),
+    ],
 }
+# Invented contact details and names, which the preparation has to remove.
+SIGNATURES = ("Write to answers@fictional-school.example.", "Call me on 0550 12 34 56.",
+              "Ask for Mrs Adlerova.", "")
+NAMES = ("Adlerova", "Brysk")
 
 
 @dataclass
@@ -77,14 +104,21 @@ def generate(out_dir: Path, *, n_units: int = 300, seed: int = 42) -> SyntheticS
         truth.append({"school": code, "district": district, "wave": wave,
                       **{f"effect_{year}": effect(wave, year) for year in YEARS if year >= WAVES[0]}})
 
-    kinds = rng.choice(["parent", "teacher"], size=120, p=[0.7, 0.3])
+    kinds = [str(k) for k in rng.choice(["parent", "teacher"], size=N_ANSWERS, p=[0.65, 0.35])]
+    picked = [int(rng.integers(0, len(ANSWERS[kind]))) for kind in kinds]
+    french = rng.random(N_ANSWERS) < 0.4
+    signed = rng.choice(len(SIGNATURES), size=N_ANSWERS, p=[0.04, 0.04, 0.04, 0.88])
     answers = pd.DataFrame({
-        "Answer number": [f"A{i:04d}" for i in range(len(kinds))],
+        "Answer number": [f"A{i:04d}" for i in range(N_ANSWERS)],
         "Respondent": kinds,
-        "Answer": [ANSWERS[str(kind)][int(rng.integers(0, 4))] for kind in kinds],
+        "Language": ["fr" if f else "en" for f in french],
+        "Answer": [f"{ANSWERS[kind][i][1] if f else ANSWERS[kind][i][0]} {SIGNATURES[int(s)]}".strip()
+                   for kind, i, f, s in zip(kinds, picked, french, signed, strict=True)],
     })
     files = {"school_years": out_dir / "school_year_records.csv",
-             "consultation": out_dir / "consultation_answers.csv"}
+             "consultation": out_dir / "consultation_answers.csv",
+             "names": out_dir / "names_to_remove.txt"}
     pd.DataFrame(rows).to_csv(files["school_years"], index=False)
     answers.to_csv(files["consultation"], index=False)
+    files["names"].write_text("\n".join(NAMES) + "\n", encoding="utf-8")
     return SyntheticStudy(out_dir=out_dir, truth=pd.DataFrame(truth), files=files)

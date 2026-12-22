@@ -11,6 +11,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+import numpy as np
+from numpy.typing import NDArray
+
 from polisight.llm.egress import EgressError, check_model_tag, check_target, request
 
 CLOUD_REMEDY = (
@@ -33,6 +36,7 @@ class LLMConfig:
     max_tokens: int = 2048
     context_tokens: int = 8192
     deny_tags: tuple[str, ...] = ()
+    embedding_model: str = ""  # without one, the evidence library is searched by words alone
 
 
 @dataclass
@@ -45,11 +49,13 @@ class ChatResult:
 class Client:
     def __init__(self, config: LLMConfig) -> None:
         check_model_tag(config.model, config.deny_tags)
+        if config.embedding_model:
+            check_model_tag(config.embedding_model, config.deny_tags)
         check_target(config.base_url)
         self.config = config
         self.base = config.base_url.rstrip("/")
         self.root = self.base[:-3] if self.base.endswith("/v1") else self.base
-        self._local_checked = False
+        self._local_checked: set[str] = set()
 
     # ---- transport -----------------------------------------------------------------
 
@@ -95,6 +101,24 @@ class Client:
         return ChatResult(text=str(text), model=str(data.get("model", self.config.model)),
                           usage=dict(data.get("usage") or {}))
 
+    def embed(self, texts: list[str]) -> NDArray[np.float32]:
+        """One vector per text, from the embedding model of the same server."""
+        model = self.config.embedding_model
+        if not model:
+            raise LLMError("no embedding model is configured")
+        self.ensure_local(model)
+        status, data = self._json("POST", f"{self.base}/embeddings", {"model": model, "input": texts})
+        if status != 200 or not isinstance(data, dict):
+            raise LLMError(f"POST /embeddings answered {status}")
+        try:
+            items = sorted(data["data"], key=lambda item: int(item["index"]))
+            vectors = np.asarray([item["embedding"] for item in items], dtype=np.float32)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise LLMError("the server did not answer with vectors") from exc
+        if vectors.ndim != 2 or len(vectors) != len(texts) or not np.isfinite(vectors).all():
+            raise LLMError("the server did not answer with one vector per text")
+        return vectors
+
     # ---- Ollama: is the model stored on this server? ---------------------------------
 
     def ollama_version(self) -> str | None:
@@ -118,14 +142,14 @@ class Client:
                 return value
         return None
 
-    def ensure_local(self) -> None:
+    def ensure_local(self, model: str = "") -> None:
         """On Ollama, refuse a model that is not stored on the server itself."""
-        if self._local_checked:
+        wanted = model or self.config.model
+        if wanted in self._local_checked:
             return
         tags = self.ollama_tags()
         if tags is not None:
             names = {str(m.get("name", "")) for m in tags} | {str(m.get("model", "")) for m in tags}
-            wanted = self.config.model
             match = next((m for m in tags if wanted in {m.get("name"), m.get("model")}
                           or f"{wanted}:latest" in {m.get("name"), m.get("model")}), None)
             if match is None:
@@ -136,4 +160,4 @@ class Client:
             if any(str(key).startswith("remote") and match.get(key) for key in match) \
                     or not match.get("size"):
                 raise EgressError(f"model `{wanted}` is a pointer to a remote model, not local weights")
-        self._local_checked = True
+        self._local_checked.add(wanted)

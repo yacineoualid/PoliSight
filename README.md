@@ -146,6 +146,9 @@ every claim against a finding, and causal or labelling wording is refused.
 The text stays a draft until a reviewer accepts it. A server outside the
 network is refused. See `docs/LLM.md`.
 
+Two other tasks give it texts, never rows of a file: answers from policy documents, and
+the coding of open answers (next section).
+
 ### Effects, under a locked plan
 
 When the policy and the data allow an evaluation design, PoliSight estimates effects:
@@ -186,6 +189,21 @@ accepted by anyone.
 
 No discount rate, price or value is built in: each is declared with its source and listed
 with the result.
+
+### What the documents say, and what people say
+
+- **Evidence library**: laws, decrees, programme rules and past evaluations (PDF with a
+  text layer, Word, HTML, text) are stored on the server and searched by words, and by
+  meaning when the model server offers embeddings. An answer quotes the documents, with
+  the article and the page. Every quote is looked up again in the text, every figure too.
+  When nothing supports an answer, it is "Not found in the documents".
+- **Open answers, interviews, submissions**: contact details are removed, a person
+  approves a codebook, and the local model codes each contribution with that closed list.
+  A person codes a random sample without seeing the model's codes. A theme on which the two
+  do not agree enough is **not credible**; without the sample, it stays a candidate.
+
+Themes are counts of contributions, under the minimum cell rule. No contribution is quoted
+in a finding, a report or an export.
 
 ### Which design the data allow
 
@@ -345,7 +363,9 @@ polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run 
 
 Effects under a locked plan: `packs/reminder_letter_trial/README.md` and
 `packs/school_meals_rollout/README.md` give the commands, from synthetic data to a
-report.
+report. Questions to documents: `packs/clean_air_regulation/README.md`. Coding of open
+answers: `packs/school_meals_rollout/README.md`. Reading PDF needs the extra `library`
+(`pip install -e ".[library]"`); the container image has it.
 
 To serve the application on an instance of your own instead of the
 demonstration:
@@ -382,6 +402,8 @@ Each promise is a test that runs on every change.
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
+| No coding without an approved codebook, agreement measured, no quotation in any export | `pytest -m qualitative` |
+| Answers quote words that stand in the documents, or say that nothing was found | `pytest tests/test_library.py` |
 | Demonstration, schema version, Compose file, open-source files | `pytest -m packaging` |
 | No data file outside the directories for synthetic and public aggregate data | `python tools/check_data_files.py` |
 

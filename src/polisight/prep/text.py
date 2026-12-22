@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Sequence
 from typing import Any
 
@@ -16,6 +17,17 @@ PATTERNS = {
 }
 # E-mail addresses first: a URL pattern would otherwise eat their domain.
 ORDER = ("email", "url", "phone")
+
+
+def strip_names(text: str, names: Sequence[str]) -> tuple[str, int]:
+    """Replace the names of a list, written with or without accents, whatever the case."""
+    forms = {n.strip() for n in names if len(n.strip()) > 1}
+    forms |= {"".join(c for c in unicodedata.normalize("NFKD", n) if not unicodedata.combining(c))
+              for n in forms}
+    if not forms:
+        return text, 0
+    listed = "|".join(re.escape(n).replace(r"\ ", r"\s+") for n in sorted(forms, key=len, reverse=True))
+    return re.subn(rf"(?<!\w)(?:{listed})(?!\w)", "[name]", text, flags=re.IGNORECASE)
 
 
 def strip_contact_details(text: Any, kinds: Sequence[str]) -> tuple[Any, int]:

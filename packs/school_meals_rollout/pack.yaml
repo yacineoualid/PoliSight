@@ -81,9 +81,17 @@ datasets:
     description: Open answers of parents and teachers to a consultation on the meals
     shape: qualitative_corpus
     files: ["consultation_answers*.csv"]
+    names: ["names_to_remove*.txt"]
+    columns:
+      answer_number: "Answer number"
+      respondent_kind: "Respondent"
+      answer_language: "Language"
+      answer_text: "Answer"
     roles:
       contribution_id: answer_number
       respondent_group: respondent_kind
+      language: answer_language
+      text: answer_text
 
 evaluation:
   theory_of_change:

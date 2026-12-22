@@ -18,10 +18,12 @@ from polisight.findings.model import (
     PHASE2_KINDS,
     CostBlock,
     Diagnostic,
+    DocumentBlock,
     Filters,
     Finding,
     ImpactBlock,
     PlanRef,
+    QualitativeBlock,
     SimulationBlock,
     StatisticBuilder,
     resolve_status,
@@ -65,6 +67,8 @@ class FindingFactory:
         impact: ImpactBlock | None = None,
         simulation: SimulationBlock | None = None,
         cost: CostBlock | None = None,
+        document: DocumentBlock | None = None,
+        qualitative: QualitativeBlock | None = None,
         diagnostics: list[Diagnostic] | None = None,
         robustness: dict[str, Any] | None = None,
         limits: list[str] | None = None,
@@ -76,7 +80,7 @@ class FindingFactory:
             raise MethodError(f"method {spec.id} did not declare findings of kind `{kind}`")
         if kind not in PHASE2_KINDS:
             raise MethodError("this factory builds findings of the phase 2 families")
-        block = impact or simulation or cost
+        block = impact or simulation or cost or qualitative
         checks = diagnostics if diagnostics is not None else (block.diagnostics if block else [])
         finding = Finding(
             schema_version=2,
@@ -102,6 +106,8 @@ class FindingFactory:
             impact=impact,
             simulation=simulation,
             cost=cost,
+            document=document,
+            qualitative=qualitative,
         )
         self.findings.append(finding)
         return finding

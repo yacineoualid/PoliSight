@@ -6,6 +6,24 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 13: evidence library and qualitative material
+
+- `polisight library`: documents (PDF, Word, HTML, text) read into passages, searched by
+  words and by meaning, and questioned. An answer quotes the documents word for word or is
+  "Not found in the documents". Kept answers become findings (`library.documents`).
+- `polisight qual`: contributions without contact details, a codebook that a person
+  approves, coding by the local model with that closed list, agreement with a person's
+  coding of a random sample, themes (`qualitative.themes`).
+- The model client asks for embeddings through the same guard; `polisight llm doctor` checks
+  them; `polisight llm eval-texts` scores a model on both tasks, on invented texts.
+- Reports and interface show both kinds of finding.
+- The evaluation matrix says when a question can be answered without a locked plan.
+- The pack `school_meals_rollout` has a consultation in two languages and an example
+  codebook.
+- **Corrected:** a reviewer's decision applies only to the text that was reviewed. When a
+  method runs again and gives its number to another result, that result is a candidate.
+- One new dependency: `pypdf`, optional.
+
 ### Milestone 12: rule changes and value for money
 
 - Eligibility rules and amounts as data, read by a small interpreter.
