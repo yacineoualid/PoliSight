@@ -32,6 +32,7 @@ from polisight.evaluation.plan import (
     lock_plan,
     pack_entries,
     read_lock,
+    run_lock,
     write_lock,
 )
 from polisight.llm.assist import explain_advice, extract_intake
@@ -56,6 +57,8 @@ from polisight.reports import FORMATS, ReportError, write_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.synth import generate as generate_synthetic
 from polisight.synth import generators, registry_packs
+from polisight.validation.checklist import CHECKLIST
+from polisight.validation.review import DECISIONS, ReviewError, record_review, reviewed_findings
 
 
 def _versions() -> str:
@@ -149,6 +152,18 @@ def _cmd_methods(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_planned(args: argparse.Namespace) -> int:
+    """Run the methods of one family that the locked plan holds."""
+    lock = read_lock(Path(args.plan_lock)) if args.plan_lock else run_lock(Path(args.run))
+    if lock is None:
+        raise PlanError("the run holds no locked plan: pass it with --plan-lock")
+    planned = {entry.method for entry in lock.plan.entries}
+    args.method = [name for name in args.method if name in planned]
+    if not args.method:
+        raise PlanError(f"the locked plan holds no analysis for `{args.command}`")
+    return _cmd_run(args)
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     lock = read_lock(Path(args.plan_lock)) if args.plan_lock else None
@@ -159,14 +174,16 @@ def _cmd_run(args: argparse.Namespace) -> int:
             print(f"{record['id']} {record['version']}: run on {', '.join(record['datasets'])}; "
                   f"findings {record['findings']}; plan {record['plan']}")
         else:
-            print(f"{record['id']} {record['version']}: not applicable ({record['reason']})")
+            state = "waiting" if record["status"] == "waiting" else "not applicable"
+            print(f"{record['id']} {record['version']}: {state} ({record['reason']})")
     path = Path(args.run) / "findings.json"
     if path.exists():
         # Statements of effects hold aggregates only, on at least thirty units in each group.
         for finding in json.loads(path.read_text(encoding="utf-8"))["findings"]:
-            if finding.get("family") == "impact" and (finding.get("method") or {}).get("id") in args.method:
+            block = finding.get("impact") or finding.get("simulation") or finding.get("cost")
+            if block and (finding.get("method") or {}).get("id") in args.method:
                 print(f"{finding['id']}  {finding['status']}  {finding['statement']['text'][args.lang]}")
-                for d in finding["impact"]["diagnostics"]:
+                for d in block["diagnostics"]:
                     note = " (notice)" if d["verdict"] == "fail" and d["on_fail"] == "warning" else ""
                     value = "" if d["value"] is None else f" = {d['value']:g}"
                     print(f"      {d['id']}{value}: {d['verdict'].replace('_', ' ')}{note}")
@@ -416,6 +433,18 @@ def _cmd_llm_draft(args: argparse.Namespace) -> int:
     print(f"drafts in the run: {len(states)}   awaiting review: {states.count('draft')}   "
           f"released: {sum(s in ('accepted', 'edited') for s in states)}")
     print(f"written to {Path(args.run) / 'llm'}; nothing is shown as a result before a reviewer accepts it")
+    return 0
+
+
+def _cmd_review(args: argparse.Namespace) -> int:
+    """List the findings that a run has released, or record a reviewer's decision on one."""
+    run = Path(args.run)
+    if args.finding:
+        answers = dict(item.split("=", 1) for item in args.answer if "=" in item)
+        record_review(run, args.finding, args.decision or "", args.reviewer, comment=args.comment,
+                      checklist={k: {"answer": v} for k, v in answers.items()})
+    for finding in reviewed_findings(run)["findings"]:
+        print(f"{finding['id']}  {finding['kind']:<20} {finding['status']}")
     return 0
 
 
@@ -763,6 +792,28 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--by", default="command line", help="who runs it (recorded with a deviation)")
     run.set_defaults(run_command=_cmd_run)
 
+    for name, chosen, what in (
+            ("simulate", ["simulation.rule_change"], "what another rule would do, as the locked plan states"),
+            ("cost", ["economics.cost_effectiveness", "economics.cost_benefit"],
+             "cost-effectiveness and cost-benefit of the locked plan; needs an accepted effect")):
+        short = commands.add_parser(name, help=what)
+        short.add_argument("--pack", required=True)
+        short.add_argument("--run", required=True, help="run directory written by `prepare`")
+        short.add_argument("--plan-lock", help="locked analysis plan; not needed when the run holds one")
+        short.add_argument("--lang", choices=LANGUAGES, default="en")
+        short.set_defaults(run_command=_cmd_planned, method=chosen, data=None, deviation=None,
+                           by="command line")
+
+    rev = commands.add_parser("review", help="list the released findings, or record a decision on one")
+    rev.add_argument("--run", required=True)
+    rev.add_argument("--finding", help="identifier of the finding to decide on")
+    rev.add_argument("--decision", choices=DECISIONS)
+    rev.add_argument("--reviewer", default="")
+    rev.add_argument("--comment", default="")
+    rev.add_argument("--answer", nargs="+", default=[], metavar="ITEM=ANSWER",
+                     help=f"checklist of an effect: {', '.join(CHECKLIST)}, each yes, no or not_applicable")
+    rev.set_defaults(run_command=_cmd_review)
+
     plan = commands.add_parser("plan", help="analysis plan: lock, show, compare")
     plan_actions = plan.add_subparsers(dest="plan_command", required=True)
     draft = plan_actions.add_parser("draft", help="write the analyses that the pack proposes as a plan file")
@@ -823,7 +874,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.run_command(args))
     except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
-            DisclosureError, ReportError, EgressError, LLMError, DraftError, EvidenceError,
+            DisclosureError, ReportError, ReviewError, EgressError, LLMError, DraftError, EvidenceError,
             EvalError, DatasetError, PlanError, MethodError,
             RegistryError) as exc:
         # Messages of these errors never contain values taken from a data row.

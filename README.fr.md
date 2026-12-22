@@ -190,6 +190,19 @@ crédible** et personne ne peut l'accepter.
 
 ![Un effet sur le pack des écoles : estimation par période depuis l'entrée, intervalle et diagnostics](docs/images/effect.png)
 
+### Ce que ferait une autre règle, et le rapport coût-résultat
+
+- **Simulation d'un changement de règle** : les règles d'éligibilité sont déclarées
+  comme des données. PoliSight dit combien d'unités entreraient et sortiraient, qui elles
+  sont par groupe, et ce que cela coûterait, personne ne changeant ce qu'il fait.
+- **Coût-efficacité et coûts-avantages** : les coûts déclarés, en prix constants et
+  actualisés, sont rapportés à un effet qu'un relecteur a accepté. Quand l'effet n'est pas
+  détecté, aucun coût par unité n'est donné. Quand l'effet est une hypothèse saisie, le
+  résultat est un scénario et le dit.
+
+Aucun taux d'actualisation, prix ou valeur n'est fourni d'office : chacun est déclaré avec
+sa source et accompagne le résultat.
+
 ### Quel plan d'évaluation les données permettent
 
 Le conseil sur les plans d'évaluation juge chaque plan d'après une table de règles :
@@ -393,6 +406,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Les estimateurs d'impact retrouvent des effets plantés, et leurs intervalles tiennent leur promesse | `pytest -m recovery`, `pytest -m coverage` |
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
+| Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
 | Démonstration, version du schéma, fichier Compose, fichiers open source | `pytest -m packaging` |
 | Aucun fichier de données hors des répertoires réservés aux données synthétiques et aux agrégats publics | `python tools/check_data_files.py` |
 

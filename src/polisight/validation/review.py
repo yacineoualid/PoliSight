@@ -67,6 +67,8 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
     if len(name) > 80 or len(comment) > 2000:
         raise ReviewError("name or comment too long")
     effect = finding.get("family") == "impact"
+    if finding.get("family") in {"simulation", "cost"} and name.strip():
+        raise ReviewError("a simulation or a cost result is not renamed; use the comment")
     if effect and name.strip():
         raise ReviewError("an effect is not renamed; an amendment narrows its reading in the comment")
     if effect and decision != "rejected":
@@ -137,10 +139,23 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
                 finding["filters"]["expert"]["status"] = "rejected"
             elif signed < needed:
                 finding["filters"]["expert"]["status"] = "pending"
-        checks = [Diagnostic.model_validate(d) for d in impact["diagnostics"]] if impact else None
+        block = impact or finding.get("simulation") or finding.get("cost")
+        checks = [Diagnostic.model_validate(d) for d in block["diagnostics"]] if block else None
         finding["status"] = resolve_status(finding["kind"], Filters.model_validate(finding["filters"]),
                                            checks)
         if entry["name"]:
             finding["name"] = entry["name"]
+    _unsupported_costs(doc["findings"])
     doc["signoff"] = data["signoff"]
     return doc
+
+
+def _unsupported_costs(findings: list[dict[str, Any]]) -> None:
+    """A cost result falls with the effect it rests on: a reviewer who takes back the acceptance of an
+    effect takes back what was built on it."""
+    accepted = {f["id"] for f in findings if f["status"] == "validated"}
+    for finding in findings:
+        lost = sorted(set((finding.get("cost") or {}).get("rests_on", [])) - accepted)
+        if lost and finding["status"] in {"candidate", "validated"}:
+            finding["status"] = "not_credible"
+            finding["reason"] = f"the effect it rests on is not validated: {', '.join(lost)}"

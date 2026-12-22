@@ -36,6 +36,7 @@ export interface Finding {
   filters: Record<"statistical" | "robustness" | "interpretability" | "expert", FilterState>;
   expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
   robustness: Record<string, unknown>;
+  questions?: string[]; simulation?: Simulation; cost?: Cost;
   family?: string; impact?: Impact; plan?: { status: string; role: string };
   signatures?: { given: number; needed: number };
 }
@@ -45,15 +46,27 @@ export interface Impact {
   uncertainty: { interval: [string, string]; inference: { method: string; note?: Text2 } };
   reference_estimates: { label: Text2; estimate: string }[];
   assumptions: { id: string; label: Text2 }[];
-  diagnostics: { id: string; label: Text2; value: number | null; threshold: Record<string, number>;
-                 verdict: "pass" | "fail" | "not_applicable"; on_fail: string }[];
+  diagnostics: Diagnostic[];
   sensitivity: { text?: Text2 };
+}
+export interface Diagnostic { id: string; label: Text2; value: number | null; threshold: Record<string, number>;
+  verdict: "pass" | "fail" | "not_applicable"; on_fail: string }
+export interface Simulation {
+  alternative: { id: string; label: Text2; rule: Text2 }; current: Text2; population: Text2;
+  coverage: "wider" | "beneficiaries"; take_up: { source: "observed" | "assumed" | "full"; value: number; origin: string };
+  diagnostics: Diagnostic[]; assumptions: Text2[];
+}
+export interface Cost {
+  basis: "finding" | "assumption"; rests_on: string[]; currency: string; price_year: number; base_year: number;
+  years: { year: number; stated: number; constant: number; discounted: number; reached: number | null }[];
+  entered: { what: Text2; value: number | null; source: string }[];
+  assumptions: Text2[]; not_valued: Text2[]; diagnostics: Diagnostic[];
 }
 export type Checklist = Record<string, { answer: string; comment: string }>;
 export interface Plan {
   entries: { question: string; method: string; dataset: string; primary_outcome: string | null;
              secondary_outcomes?: string[]; subgroups?: string[] }[];
-  lock: { hash: string; at: string; by: string } | null;
+  lock: { hash: string; at: string; by: string } | null; waiting: string[];
   deviations: { id: string; what: string; why: string; by: string }[];
   questions: Record<string, Partial<Text2>>; outcomes: Record<string, Partial<Text2>>; methods: Record<string, Text2>;
 }
@@ -124,6 +137,7 @@ export const api = {
   review: (run: number, finding: string, decision: string, comment: string, name: string, checklist?: Checklist) =>
     call<Review>("POST", `/api/runs/${run}/findings/${finding}/review`, { decision, comment, name, checklist }),
   plan: (run: number) => call<Plan>("GET", `/api/runs/${run}/plan`),
+  continuePlan: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/plan/continue`),
   lockPlan: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/plan`),
   signoff: (run: number) => call<Signoff>("POST", `/api/runs/${run}/signoff`),
   drafts: (run: number) => call<Draft[]>("GET", `/api/runs/${run}/drafts`),

@@ -157,6 +157,30 @@ chacune remplie ou non, et un calendrier qui montre pour combien d'unités de ch
 cohorte le résultat est déjà observé. Il ne contient aucune estimation. Portez-le à ceux
 qui concevraient l'évaluation.
 
+## Changements de règle et rapport coût-résultat (analyste, expert relecteur)
+
+Lorsque le pack d'étude déclare d'autres règles, un constat dit combien d'unités
+entreraient et sortiraient, qui elles sont par groupe, et ce que cela coûterait. La
+simulation est statique : personne ne change ce qu'il fait. Quand peu d'unités
+changeraient de côté, leur nombre et les coûts qui le révéleraient ne sont pas divulgués.
+
+Une analyse de coût utilise un effet qu'un relecteur a accepté. D'ici là, l'onglet
+*Conseil sur les plans d'évaluation* indique qu'elle attend. Une fois l'effet accepté,
+l'analyste ouvre cet onglet et choisit **Exécuter ce qui attendait**. Si le relecteur
+revient ensuite sur son acceptation, le résultat de coût est montré comme non crédible.
+
+Lisez un résultat de coût dans cet ordre :
+
+- les chiffres saisis, chacun avec sa source : taux, prix, valeurs, seuils ;
+- les hypothèses : l'effet est appliqué à toutes les unités atteintes, bien qu'il ait été
+  estimé sur une partie d'entre elles ;
+- l'intervalle, et la part des tirages où la conclusion est la même ;
+- ce qui n'est pas valorisé. Ce n'est pas nul.
+
+« Aucun coût par unité n'est donné » veut dire que l'effet n'a pas été détecté, non que la
+politique ne coûte rien. Un résultat qui commence par « Scénario » repose sur un effet
+saisi : il n'appuie aucune recommandation.
+
 ## Rapports
 
 Chaque exécution produit un rapport en français et en anglais, sous forme de

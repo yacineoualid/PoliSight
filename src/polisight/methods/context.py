@@ -16,11 +16,13 @@ from polisight.core.pack import Pack
 from polisight.evaluation.plan import LockedPlan, PlanEntry, PlanError
 from polisight.findings.model import (
     PHASE2_KINDS,
+    CostBlock,
     Diagnostic,
     Filters,
     Finding,
     ImpactBlock,
     PlanRef,
+    SimulationBlock,
     StatisticBuilder,
     resolve_status,
 )
@@ -33,6 +35,10 @@ STUDY_ID = "study_id"
 
 class MethodError(RuntimeError):
     pass
+
+
+class NotReadyError(MethodError):
+    """The method can run once a reviewer has decided on what it rests on."""
 
 
 class FindingFactory:
@@ -57,6 +63,8 @@ class FindingFactory:
         questions: list[str] | None = None,
         subject: dict[str, Any] | None = None,
         impact: ImpactBlock | None = None,
+        simulation: SimulationBlock | None = None,
+        cost: CostBlock | None = None,
         diagnostics: list[Diagnostic] | None = None,
         robustness: dict[str, Any] | None = None,
         limits: list[str] | None = None,
@@ -68,7 +76,8 @@ class FindingFactory:
             raise MethodError(f"method {spec.id} did not declare findings of kind `{kind}`")
         if kind not in PHASE2_KINDS:
             raise MethodError("this factory builds findings of the phase 2 families")
-        checks = diagnostics if diagnostics is not None else (impact.diagnostics if impact else [])
+        block = impact or simulation or cost
+        checks = diagnostics if diagnostics is not None else (block.diagnostics if block else [])
         finding = Finding(
             schema_version=2,
             id=stats.finding_id,
@@ -91,6 +100,8 @@ class FindingFactory:
             questions=questions or [],
             plan=self._ctx.plan_ref(role),
             impact=impact,
+            simulation=simulation,
+            cost=cost,
         )
         self.findings.append(finding)
         return finding

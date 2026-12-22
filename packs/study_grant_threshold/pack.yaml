@@ -27,6 +27,7 @@ policy:
     eligibility:
       text: {en: "Household income at or below 12,000 a year"}
       rule: {all: [{var: household_income, op: "<=", value: 12000}]}
+      amount: {kind: fixed, value: 6000}
   timing:
     start: 2022-09-01
   assignment:
@@ -169,11 +170,24 @@ evaluation:
     - id: EQ3
       criterion: efficiency
       type: rule_change
-      text: {en: "Who would enter and who would leave if the threshold moved?"}
+      text:
+        en: "Who would enter and who would leave if the threshold moved?"
+        fr: "Qui entrerait et qui sortirait si le seuil changeait ?"
     - id: EQ4
       criterion: efficiency
       type: value_for_money
-      text: {en: "What does one more student kept in higher education cost?"}
+      text:
+        en: "What does one more student kept in higher education cost?"
+        fr: "Combien coûte le maintien d'un étudiant de plus dans l'enseignement supérieur ?"
+      primary_outcome: IND1
+
+# Figures that a cost analysis needs. All are invented for this fictional case.
+economics:
+  discount_rate: {value: 0.03, source: {text: Invented rate for the demonstration}}
+  outcomes:
+    - outcome: IND1
+      unit: {en: additional student enrolled in a second year, fr: étudiant de plus inscrit en deuxième année}
+      threshold: {value: 60000, source: {text: Invented ceiling for the demonstration}}
 
 # Analyses proposed for the plan. Nothing runs before an analyst locks a plan.
 designs:
@@ -183,3 +197,34 @@ designs:
     primary_outcome: IND1
     secondary_outcomes: [IND2]
     parameters: {covariates: [age_at_application, household_size, prior_grade]}
+  - question: EQ3
+    method: simulation.rule_change
+    dataset: study
+    parameters:
+      alternatives:
+        - id: threshold_14000
+          label: {en: threshold at 14 000, fr: seuil à 14 000}
+          rule: {var: household_income, op: "<=", value: 14000}
+        - id: large_households
+          label: {en: lower threshold except for large households, fr: seuil abaissé sauf pour les grands ménages}
+          rule:
+            any:
+              - {var: household_income, op: "<=", value: 10000}
+              - all:
+                  - {var: household_income, op: "<=", value: 14000}
+                  - {var: household_size, op: ">=", value: 4}
+          amount:
+            kind: bracket
+            of: household_income
+            steps: [{up_to: 8000, value: 7000}, {up_to: 14000, value: 5000}]
+      take_up: {source: observed}
+  # Runs once a reviewer has accepted the effect it uses.
+  - question: EQ4
+    method: economics.cost_effectiveness
+    dataset: study
+    primary_outcome: IND1
+    parameters:
+      effect: {method: impact.rd}
+      # The file holds applications to one call centre; the agency's report counts every grant paid.
+      reached: {2022: 400, 2023: 417}
+      reached_origin: Annual report of the grant agency (fictional)

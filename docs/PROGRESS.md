@@ -185,7 +185,18 @@ Milestone 11 (designs on places and series)
 - Departures from the approved specification, all in section 22 of `docs/SPEC_PHASE2.md`: pysyncon is a CI reference only (M11-1), the interval and the placebo statistic of a synthetic control (M11-3, M11-4), the errors of a series (M11-8). Corrections of earlier milestones: M11-14, M11-16, M11-18.
 - Tests: 399 (`tests/test_aggregates.py` is new). Coverage of 95 % intervals over 2,000 datasets per scenario: 0.927 to 0.973 across 20 estimators.
 
-Decided by the author: pysyncon is a CI reference only (M11-1), like pyfixest.
+Decided by the author: pysyncon is a CI reference only (M11-1), like pyfixest. Pull request 16 is merged.
+
+Milestone 12 (rule changes and value for money)
+
+- `core/rules.py`: eligibility rules and amounts as data. `simulation.rule_change`: who would enter and leave, composition, cost, on a register or a weighted survey.
+- `economics.cost_effectiveness` and `economics.cost_benefit`: constant prices, discounting, perspective, 10,000 draws, break-even points. They use only an accepted effect, and fall with it. An entered effect gives a labelled scenario.
+- Commands `simulate`, `cost` and `review`. In the web application, an analysis that needs an accepted effect waits and runs after the review.
+- Surveys are prepared (weights, strata, clusters). Event logs are not: no method reads them (M12-8).
+- Packs `study_grant_threshold` (simulation, cost-effectiveness) and `school_meals_rollout` (cost-effectiveness, cost-benefit); their README gives the commands.
+- Decisions: `docs/SPEC_PHASE2.md` section 23. Departures: M12-3, M12-8, M12-13. Correction of milestone 9: M12-20.
+- Tests: 417 (`tests/test_economics.py` is new). No new dependency.
+- Local checks now run in environments that match `requirements.lock` exactly, on Python 3.11 and 3.13.
 
 ## Waiting for the author
 
@@ -240,7 +251,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 11 are built; the next step is milestone 12: simulation of rule changes and value for money. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 12 are built; the next step is milestone 13: evidence library and qualitative material. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

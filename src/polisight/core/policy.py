@@ -11,6 +11,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from polisight.core.economics import Uncertain
+from polisight.core.rules import Eligibility
+
 Text = dict[str, str]  # language code -> wording
 Mechanism = Literal[
     "randomised",
@@ -30,7 +33,7 @@ class _Model(BaseModel):
 class AppliesTo(_Model):
     level: Literal["unit", "place", "everyone"]
     entity: dict[str, Any] = {}
-    eligibility: dict[str, Any] = {}  # {text: {...}, rule: <rule>}; the rule language arrives with simulation
+    eligibility: Eligibility = Eligibility()
 
 
 class Phase(_Model):
@@ -115,6 +118,9 @@ class CostItem(_Model):
     label: Text
     kind: Literal["budget", "compliance", "opportunity"] = "budget"
     by_year: dict[int, float]
+    # Money of each year (`current`: a price index is then needed), or of the price year already.
+    prices: Literal["constant", "current"] = "constant"
+    factor: Uncertain | None = None  # how sure the amounts are: a multiplier around 1
     source: dict[str, Any] = {}
 
 

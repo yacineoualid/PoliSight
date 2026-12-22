@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Impact, type Job, type Lang, type Me, type Overview,
+  api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type Impact, type Simulation, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
 } from "./api";
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
@@ -288,6 +288,8 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
       </header>
       <p className="statement">{pick(finding.statement.text)}</p>
       {effect && <EffectDetail finding={finding} effect={effect} />}
+      {finding.simulation && <SimulationDetail finding={finding} block={finding.simulation} run={run} />}
+      {finding.cost && <CostDetail block={finding.cost} />}
       {finding.reason && !effect && <p className="muted">{t("reason")}: {finding.reason}</p>}
       <ul className="filters">
         {FILTERS.map((filter) => (
@@ -338,7 +340,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
                   </select>
                 </label>))}
             </fieldset>
-          ) : (
+          ) : !finding.simulation && !finding.cost && (
             <label>{t("nameIt")}
               <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-testid="review-name" />
             </label>)}
@@ -356,6 +358,83 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
         </details>
       ) : <p className="muted">{t("notReviewable")}</p>)}
     </article>
+  );
+}
+
+/** Checks of a result: what was measured, and whether it is satisfied. */
+function Diagnostics({ rows }: { rows: Diagnostic[] }) {
+  const { t, num, lang } = useI18n();
+  return (
+    <table className="data">
+      <thead><tr><th>{t("diagnostic")}</th><th className="num">{t("value")}</th><th>{t("status")}</th></tr></thead>
+      <tbody>{rows.map((d) => (
+        <tr key={d.id} data-verdict={d.verdict}>
+          <td>{d.label[lang]}</td><td className="num">{d.value === null ? "" : num(d.value, 3)}</td>
+          <td>{d.verdict === "not_applicable"
+            ? <span className="muted">{t("answer_not_applicable")}</span>
+            : <Badge tone={d.verdict === "pass" ? "validated" : d.on_fail === "warning" ? "candidate" : "rejected"}>
+                {t(d.verdict === "pass" ? "satisfied" : d.on_fail === "warning" ? "noticed" : "unsatisfied")}</Badge>}</td>
+        </tr>))}</tbody>
+    </table>
+  );
+}
+
+/** What another rule would do: the two rules, who would enter and leave, and the assumptions. */
+function SimulationDetail({ finding, block, run }: { finding: Finding; block: Simulation; run: number }) {
+  const { t, num, lang } = useI18n();
+  const [mix] = useLoad<Table>(
+    () => api.table(run, `simulation_composition_${finding.questions?.[0].toLowerCase()}`), [run, finding.id]);
+  const rows = mix.state === "ready" ? mix.data.rows.filter((r) => r.alternative === block.alternative.id) : [];
+  const groups = (["entitled_now", "entrants", "leavers"] as const).filter((g) =>
+    rows.some((r) => r.group === g && r.n !== 0));
+  const lines = [...new Set(rows.map((r) => `${r.variable}\u0000${r.category}`))].map((key) => key.split("\u0000"));
+  const share = (variable: string, category: string, group: string) =>
+    rows.find((r) => r.variable === variable && r.category === category && r.group === group)?.share_pct;
+  return (
+    <div data-testid="simulation">
+      <p className="muted">{t("ruleNow")}: <code>{block.current[lang]}</code><br />
+        {t("ruleThen")}: <code>{block.alternative.rule[lang]}</code><br />
+        {t("covers")}: {block.population[lang]}. {t("takeUp")}: {num(100 * block.take_up.value, 1)} % ({t(`take_${block.take_up.source}`)})</p>
+      {mix.state === "error" && <p className="error" role="alert">{t("errorPrefix")}: {mix.message}</p>}
+      {lines.length > 0 && (
+        <table className="data" data-testid="composition">
+          <caption>{t("composition")}</caption>
+          <thead><tr><th>{t("characteristic")}</th>{groups.map((g) => <th key={g} className="num">{t(`group_${g}`)}</th>)}</tr></thead>
+          <tbody>{lines.map(([variable, category]) => (
+            <tr key={variable + category}><td>{humanise(variable)}: {category}</td>
+              {groups.map((g) => {
+                const value = share(variable, category, g);
+                return <td key={g} className="num">{typeof value === "number" ? num(value, 1) : <span className="withheld">{t("withheld")}</span>}</td>;
+              })}</tr>))}</tbody>
+        </table>)}
+      <Diagnostics rows={block.diagnostics} />
+      <p><strong>{t("assumptions")}</strong></p>
+      <ul>{block.assumptions.map((a) => <li key={a.en}>{a[lang]}</li>)}</ul>
+    </div>
+  );
+}
+
+/** A cost result: costs by year, every figure entered by hand with its source, and what is left out. */
+function CostDetail({ block }: { block: Cost }) {
+  const { t, num, lang } = useI18n();
+  return (
+    <div data-testid="cost" data-basis={block.basis}>
+      {block.basis === "assumption" && <p className="banner" data-testid="scenario">{t("scenarioNote")}</p>}
+      {block.years.length > 1 && (
+        <BarChart title={t("costsByYear")} subtitle={t("costsNote", { currency: block.currency, year: block.base_year })} digits={0}
+          bars={block.years.map((y) => ({ label: String(y.year), value: y.discounted,
+            note: `${t("declaredCost")}: ${num(y.stated, 0)}; ${t("unitsReached")}: ${y.reached === null ? t("withheld") : num(y.reached, 0)}` }))} />)}
+      <table className="data">
+        <caption>{t("entered")}</caption>
+        <thead><tr><th>{t("figure")}</th><th className="num">{t("value")}</th><th>{t("source")}</th></tr></thead>
+        <tbody>{block.entered.map((e) => (
+          <tr key={e.what.en}><td>{e.what[lang]}</td><td className="num">{e.value === null ? "" : num(e.value, 3)}</td><td>{e.source}</td></tr>))}</tbody>
+      </table>
+      <Diagnostics rows={block.diagnostics} />
+      <p><strong>{t("assumptions")}</strong></p>
+      <ul>{block.assumptions.map((a) => <li key={a.en}>{a[lang]}</li>)}</ul>
+      {block.not_valued.length > 0 && <p className="muted">{t("notValued")}: {block.not_valued.map((n) => n[lang]).join("; ")}.</p>}
+    </div>
   );
 }
 
@@ -402,17 +481,7 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
           <table className="data"><thead><tr><th>{t("place")}</th><th className="num">{t("weight")}</th></tr></thead>
             <tbody>{weights.map((w) => <tr key={w.place}><td>{w.place}</td><td className="num">{num(w.weight, 3)}</td></tr>)}</tbody>
           </table></details>)}
-      <table className="data">
-        <thead><tr><th>{t("diagnostic")}</th><th className="num">{t("value")}</th><th>{t("status")}</th></tr></thead>
-        <tbody>{effect.diagnostics.map((d) => (
-          <tr key={d.id} data-verdict={d.verdict}>
-            <td>{d.label[lang]}</td><td className="num">{d.value === null ? "" : num(d.value, 3)}</td>
-            <td>{d.verdict === "not_applicable"
-              ? <span className="muted">{t("answer_not_applicable")}</span>
-              : <Badge tone={d.verdict === "pass" ? "validated" : d.on_fail === "warning" ? "candidate" : "rejected"}>
-                  {t(d.verdict === "pass" ? "satisfied" : d.on_fail === "warning" ? "noticed" : "unsatisfied")}</Badge>}</td>
-          </tr>))}</tbody>
-      </table>
+      <Diagnostics rows={effect.diagnostics} />
       {effect.reference_estimates.length > 0 && (
         <p className="muted">{t("forComparison")}: {effect.reference_estimates.map((r) => {
           const shown = value(r.estimate);
@@ -433,10 +502,10 @@ function PlanCard({ run, me, onChange }: { run: number; me: Me; onChange: () => 
   const [plan, reload] = useLoad(() => api.plan(run), [run]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const start = async () => {
+  const start = async (locked: boolean) => {
     setBusy(true); setError("");
     try {
-      const { job } = await api.lockPlan(run);
+      const { job } = await (locked ? api.continuePlan(run) : api.lockPlan(run));
       const done = await waitForJob(job, () => undefined);
       if (done.status !== "done") setError(done.error);
       reload(); onChange();
@@ -458,8 +527,14 @@ function PlanCard({ run, me, onChange }: { run: number; me: Me; onChange: () => 
         {data.deviations.map((d) => <p key={d.id} className="muted">{d.id}: {d.what}. {d.why}</p>)}
         {error && <p className="error" role="alert">{error}</p>}
         {me.role === "analyst" && !data.lock &&
-          <button type="button" className="primary" disabled={busy} onClick={start} data-testid="lock-plan">
+          <button type="button" className="primary" disabled={busy} onClick={() => start(false)} data-testid="lock-plan">
             {t(busy ? "planRunning" : "planLock")}</button>}
+        {data.lock && data.waiting.length > 0 && (
+          <div data-testid="waiting">
+            <p className="muted">{t("planWaiting")} {data.waiting.map((id) => data.methods[id]?.[lang] ?? id).join(", ")}.</p>
+            {me.role === "analyst" && <button type="button" className="primary" disabled={busy} onClick={() => start(true)}
+              data-testid="continue-plan">{t(busy ? "planRunning" : "planContinue")}</button>}
+          </div>)}
       </section>)}</Async>
   );
 }

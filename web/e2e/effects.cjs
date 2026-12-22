@@ -87,6 +87,17 @@ async function study(page, title, pack, data, number) {
   expect(await cutoff.locator("figure.chart svg").count() >= 1, "the outcome around the cut-off is drawn");
   expect((await cutoff.innerText()).includes("centred on the corrected value"), "the interval says what it is centred on");
   await shot(page, "discontinuity");
+  // The same study says what another threshold would do.
+  const rule = page.locator('[data-testid="simulation"]').first();
+  await page.waitForSelector('[data-testid="composition"] tbody tr');
+  expect(await rule.locator('[data-testid="composition"] tbody tr').count() >= 5, "who would enter is described by group");
+  expect((await page.locator('.finding:has([data-testid="simulation"])').first().innerText()).includes("Static simulation"),
+    "a simulation says that nobody changes behaviour");
+  await rule.scrollIntoViewIfNeeded();
+  await shot(page, "simulation");
+  await openTab(page, "advisor");
+  expect((await page.locator('[data-testid="waiting"]').innerText()).includes("Cost-effectiveness"),
+    "the cost analysis waits for a reviewer to accept the effect");
   // A policy on places: two designs on districts, and the national series.
   await study(page, "Clean air", "clean_air_regulation", DATA_DIR_5, 5);
   const control = page.locator('[data-design="impact.synthetic_control"]').first();
@@ -128,6 +139,28 @@ async function study(page, title, pack, data, number) {
   }
   await page.click('[data-testid="sign-off"]');
   await page.waitForFunction(() => !document.querySelector('[data-testid="sign-off"]'));
+  // The effect of the school meals is accepted: the cost analyses that waited can run.
+  await page.goto(`${BASE_URL}/#/`);
+  await page.click('[data-testid="run-3"] a');
+  await openTab(page, "findings");
+  const meals = page.locator('.finding:has([data-design="impact.staggered"])').first();
+  for (const select of await meals.locator('[data-testid="checklist"] select').all()) await select.selectOption("yes");
+  await meals.locator('[data-testid="accept"]').click();
+  await page.waitForSelector('.finding[data-status="validated"]');
+  await signOut(page);
+  await signIn(page, "analyst");
+  await page.click('[data-testid="run-3"] a');
+  await openTab(page, "advisor");
+  await page.click('[data-testid="continue-plan"]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="waiting"]'), null, { timeout: 120000 });
+  await openTab(page, "findings");
+  await page.waitForSelector('[data-testid="cost"]');
+  const costs = page.locator('.finding:has([data-testid="cost"])');
+  expect(await costs.count() === 2, "cost-effectiveness and cost-benefit are shown");
+  expect((await costs.first().innerText()).includes("per point of attendance"), "the cost of one unit of outcome is given in words");
+  expect(await costs.first().locator("figure.chart svg").count() === 1, "costs are drawn by year");
+  await costs.first().scrollIntoViewIfNeeded();
+  await shot(page, "costs");
   await signOut(page);
 
   await signIn(page, "decider");

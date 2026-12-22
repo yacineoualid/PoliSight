@@ -345,7 +345,9 @@ def test_advice_is_written_once_per_run_and_is_deterministic(studies: dict[str, 
                  str(study["run"]), "--lang", "fr"]) == 0
     out = capsys.readouterr().out
     assert "C  impact.staggered on `schools_by_year`  row G7: L'ordre d'entrée n'était pas aléatoire" in out
-    assert "[method not yet available]" in out
+    assert main(["advise", "--pack", str(REPO / "packs" / "clean_air_regulation"), "--run",
+                 str(studies["clean_air_regulation"]["run"])]) == 0
+    assert "[method not yet available]" in capsys.readouterr().out     # documents: a later milestone
     assert "questions that cannot be answered with the data declared: EQ3" in out
     for value in (*study["study"].truth["school"].head(50), *study["study"].truth["district"].unique()):
         assert value not in out                            # counts and names of designs only

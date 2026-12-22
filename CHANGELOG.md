@@ -6,6 +6,23 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 12: rule changes and value for money
+
+- Eligibility rules and amounts as data, read by a small interpreter.
+- `simulation.rule_change` (`polisight simulate`): who would enter and leave under
+  another rule, their composition by group and the cost. Static, and said to be.
+- `economics.cost_effectiveness` and `economics.cost_benefit` (`polisight cost`): costs in
+  constant prices, discounted, set against an accepted effect. An entered effect gives a
+  scenario, labelled as such, that supports no recommendation.
+- `polisight review`: list the released findings and record a decision from the command
+  line.
+- Web: an analysis that needs an accepted effect waits, and runs after the review.
+- Surveys are prepared, with weights, strata and clusters.
+- The packs `study_grant_threshold` and `school_meals_rollout` propose these analyses.
+- **Corrected:** the advisor checks that a dataset holds the variables of a rule, and sees
+  the effects that a reviewer has accepted.
+- No new dependency.
+
 ### Milestone 11: designs on places and series
 
 - `impact.synthetic_control` and `impact.its`: synthetic control, with placebo inference

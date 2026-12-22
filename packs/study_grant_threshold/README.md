@@ -45,3 +45,30 @@ near the threshold who take the grant because they are entitled. The generator p
 points on enrolment and 4 credits. With 2,000 applicants the intervals are wide: only
 those near the threshold count, and the report gives the smallest effect that the study
 could have detected.
+
+The plan also says what another rule would do:
+
+```bash
+polisight simulate --pack packs/study_grant_threshold --run /tmp/polisight-grant/run
+```
+
+A cost analysis uses only an effect that a reviewer has accepted, with the seven
+questions of the checklist answered:
+
+```bash
+polisight review --run /tmp/polisight-grant/run --finding F-0001 --decision accepted --reviewer reviewer --answer estimand=yes assignment=yes assumptions=yes diagnostics=yes precision=yes deviations=yes wording=yes
+```
+
+```bash
+polisight cost --pack packs/study_grant_threshold --run /tmp/polisight-grant/run
+```
+
+```bash
+polisight report --pack packs/study_grant_threshold --run /tmp/polisight-grant/run
+```
+
+The simulation gives who would enter and leave under two other rules, their composition
+and the cost, with nobody changing what they do. The effect on enrolment is not detected
+with 2,000 applicants, so no cost per student is given: the report gives the cost, and
+the effect that would be needed to stay under the declared threshold. All prices, rates
+and thresholds are invented.

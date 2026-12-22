@@ -1230,3 +1230,51 @@ Limits to know:
 - With characteristics declared, the importance found for each place is kept when sets are drawn; searching again for every set would be too slow.
 
 Not delivered in 11: augmented and penalised synthetic controls (section 9.7 leaves them for later).
+
+---
+
+## 23. Decisions taken during milestone 12
+
+Rules as data, simulation of a rule change, costs, cost-effectiveness, cost-benefit, surveys. No new dependency.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M12-1 | Rule language | In `core/rules.py`, because a pack is validated with it. A tree of terms read by a small interpreter; nothing is evaluated as code. A missing value leaves a term undecided, and the rule too when the answer depends on it | A unit is never counted as entitled, or as not entitled, for lack of data. Undecided units are counted: a notice above 5 %, not credible above 20 % |
+| M12-2 | Amount | `eligibility.amount` in the intake (`fixed`, `rate`, `bracket`); an alternative may declare its own | Section 10.1 |
+| M12-3 | Current rule against participation | Share of recorded participants that the declared rule finds entitled: a notice under 90 %, not credible under 50 % | Section 10.2 asked for a data-quality finding. It is a check of the simulation instead, so that a reader of the result cannot miss it |
+| M12-4 | Whom the data cover | Decided by the data: participants only when fewer than the minimum cell of others are recorded. Then nobody can enter, only leavers and savings are given, and the statement says so. The advisor uses the same rule (X2c) | A declaration could be wrong without anyone noticing |
+| M12-5 | Take-up | Observed by default (overall, or by group of at least 30 entitled units), assumed with its source, or full. The range of the cost reflects this uncertainty, and the sampling error in a survey | Section 10.2 |
+| M12-6 | Small groups | When 1 to 4 units would enter or leave, that number, the total under the new rule and every cost that includes them are withheld. Composition passes the disclosure gate | Any of these figures would give the others |
+| M12-7 | Surveys | Prepared with a positive weight, one row per respondent and pseudonyms; totals are weighted, with errors between clusters within strata. Replicate weights are not read | Deferred from milestone 10. No shipped pack has a survey; a test builds one |
+| M12-8 | Event logs: **not delivered** | Declared and validated, refused at preparation | No method reads them. They will come with the first one that does |
+| M12-9 | Costs | Each item in money of the price year, or of each year with a declared price index; an optional factor says how sure it is. The perspective `public_budget` counts budget items, `society` counts all | Section 10.3 |
+| M12-10 | Nothing built in | Discount rate, price index, value, threshold: declared in the pack section `economics`, each with its source, and listed again with every result. Without a rate the method refuses | Q10 |
+| M12-11 | Which effect | An impact finding that a reviewer has accepted, named by its method in the plan. Otherwise the method refuses and says what is missing. In the web application it waits, and the analyst runs it after the review | The plan is locked before any finding exists, so it cannot name one |
+| M12-12 | A result falls with its effect | When the acceptance of the effect is withdrawn, the cost result is shown as not credible, with the reason | A figure must not outlive what it rests on |
+| M12-13 | Draws of the effect | 10,000, with the estimate in the middle and the interval of the finding as 95 % range, each side with its own spread. **Departs from section 10.4**, which mentioned stored resampling draws | One rule for every design. Intervals of a bootstrap, a placebo test or a discontinuity are not symmetric |
+| M12-14 | Cost per unit | Given only when the interval of the effect excludes zero in the direction of the objective. A draw with no gain counts as infinitely costly | A plain division gives negative costs per unit, which look cheap |
+| M12-15 | Do costs and units describe the same policy? **Added** | The declared budget is compared with what the rule grants to the units reached: a notice above a factor of 1.25, not credible above 2 | On a file of 12,000 applicants set against a budget for 817 grants, the first version announced 6,756 per student, about six times too cheap, without a warning |
+| M12-16 | Applied to everyone | Every result states that the effect is applied to all units reached, and on whom it was estimated | An effect read near a threshold is not that of every beneficiary |
+| M12-17 | Scenario | With an entered effect, the statement starts with "Scenario, not a finding of this evaluation", the report prints it under its own heading, and no recommendation may rest on it | Section 10.4 |
+| M12-18 | Generated text | A claim that cites a simulation says "static simulation"; one that cites a scenario says "scenario". Simulations and cost results reach the model only once accepted | Section 13.2 |
+| M12-19 | Commands | `polisight simulate` and `polisight cost` run what the locked plan holds. **Added:** `polisight review` lists the released findings and records a decision with its checklist | Without it, a study run from the command line could not have an effect accepted |
+| M12-20 | Advisor: **corrects milestone 9** | A rule is judged usable on a dataset only if the dataset holds its variables. The advisor reads acceptances where reviews are stored | It looked at the declaration only; and it never saw an accepted effect, because it read the file of findings, which reviews do not change |
+
+Checks against figures worked out apart, from the raw synthetic files (`tests/test_economics.py`): counts of entrants and leavers exact; costs to the unit; total cost, outcome, cost per unit, net present value and break-even points of the school pack to 0.1 %; weighted totals and design-based errors of a survey to 0.01 %.
+
+School pack, 300 schools, seed 42 (values and thresholds are invented):
+
+| Result | Figure | Range (95 %) |
+|---|---|---|
+| cost per point of attendance, per school and year, public budget | 7,525 | 6,766 to 9,038 |
+| net present value, society | 1,503,128 | -3,039,026 to 4,622,370 |
+
+Grant pack, 2,000 applicants: a threshold at 14,000 lets 276 applicants in, for 1,408,293 more (1,370,853 to 1,445,733). The effect on enrolment is not detected, so no cost per student is given.
+
+Limits to know:
+
+- A simulation is static. A real change of rule may alter take-up, declared incomes or prices.
+- The cost of a rule is what it grants: neither administration nor payments outside the rule are counted.
+- A cost result is as good as the figures entered. They are listed; the engine cannot check them.
+
+Not delivered in 12: the rule editor and the views of section 14.2 (milestone 14); event logs (M12-8); replicate weights (M12-7).

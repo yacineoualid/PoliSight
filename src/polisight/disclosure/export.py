@@ -137,6 +137,12 @@ TABLES: tuple[TableSpec, ...] = (
         counts=("n", "top_category_n"), complements=(("top_category_n", "n"),),
         statistics={"top_category_n": ("top_category_share_pct", "top_category"),
                     "n": ("top_category_n", "top_category_share_pct")})),
+    # Who would enter and leave under another rule. In a survey the share is weighted and the counts are
+    # those of the sample; the cells of one variable still add up to the group.
+    TableSpec("simulation_composition_*", "simulation.rule_change/composition_*", TableRule(
+        counts=("n", "cell_n"), complements=(("cell_n", "n"),),
+        partitions=(Partition("cell_n", ("alternative", "group", "variable")),),
+        statistics={"n": ("cell_n", "share_pct"), "cell_n": ("share_pct",)})),
 )
 
 
@@ -211,7 +217,7 @@ def _sources(run_dir: Path, spec: TableSpec) -> list[tuple[str, Path]]:
         path = folder / f"{spec.source}.csv"
         return [(spec.name, path)] if path.is_file() else []
     prefix = spec.source.rstrip("*")
-    return [(spec.name.rstrip("*") + path.stem[len(prefix):], path)
+    return [(spec.name.rstrip("*") + path.stem[len(Path(prefix).name):], path)
             for path in sorted(folder.glob(f"{prefix}*.csv"))]
 
 
