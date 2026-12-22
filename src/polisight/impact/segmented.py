@@ -54,8 +54,8 @@ class Design:
     def build(cls, ordinal: Index, start: int, extra: Array) -> Design:
         since = (ordinal - start).astype(float)
         after, unit = since >= 0, float(np.ptp(ordinal)) or 1.0
-        x = np.column_stack([np.ones(len(since)), since / unit, after, after * since / unit, extra])
-        return cls(x, ordinal, after, unit)
+        columns = [np.ones(len(since)), since / unit, after, after * since / unit, extra]
+        return cls(np.asarray(np.column_stack(columns), dtype=np.float64), ordinal, after, unit)
 
     def average_effect(self) -> Array:
         """Contrast: mean over the periods after the start of observed less projected."""
