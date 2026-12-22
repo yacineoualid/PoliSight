@@ -173,7 +173,7 @@ Milestone 10b (comparisons over time and around a threshold; end of the readines
 - Departures from the approved specification, all in section 21 of `docs/SPEC_PHASE2.md`: pyfixest is not a run-time dependency (M10b-1), the test of earlier trends (M10b-3), the window of a score with few values (M10b-9). One correction of milestone 9: the smallest detectable effect of a discontinuity (M10b-12).
 - Tests: 382 (`tests/test_designs.py`, `tests/test_readiness.py` and `tests/test_oracle_impact.py` are new). Coverage of 95 % intervals over 2,000 datasets per scenario: 0.927 to 0.956 across 15 estimators.
 
-To decide by the author: M10b-1 departs from the default approved for question Q6. Confirm it, or ask for pyfixest as a run-time dependency.
+Decided by the author: the estimators stay in the engine and pyfixest is a CI reference only (M10b-1, question Q6).
 
 ## Waiting for the author
 
