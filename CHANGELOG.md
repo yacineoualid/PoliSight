@@ -162,6 +162,8 @@ tagged. Until then everything is under "Unreleased".
 
 ### Documentation
 
+- README rewritten in both languages around the evaluation of a policy: what can be asked, how a
+  study flows, the six cases shipped, and what is not verified yet.
 - French versions of the administrator and user guides.
 - README rewritten in English and French: objectives, features, guarantees
   and their tests, documentation index, screenshots of synthetic data.

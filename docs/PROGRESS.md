@@ -228,6 +228,7 @@ Milestone 14b (work in the browser)
 - A pack written from the screen gives the same units and the same effect as the hand-written pack `reminder_letter_trial` (`tests/test_builder.py`).
 - Correction of milestone 13: nothing shows what the model coded while a person codes the sample (M14-25).
 - Decisions and limits: `docs/SPEC_PHASE2.md` section 26. No new dependency.
+- Merged as pull request 20.
 - The thesis pack gives the same 87 files as before this milestone, compared in one environment with the same vault key.
 - Tests: 514 (`tests/test_builder.py` and `tests/test_workbench.py` are new).
 
@@ -292,7 +293,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. After the review of 14b, what remains is listed above, with a first tagged release.
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. What remains is listed above, with a first tagged release. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
 ## Open questions
 

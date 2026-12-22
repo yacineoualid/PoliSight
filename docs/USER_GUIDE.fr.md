@@ -215,7 +215,7 @@ simulation est statique : personne ne change ce qu'il fait. Quand peu d'unités
 changeraient de côté, leur nombre et les coûts qui le révéleraient ne sont pas divulgués.
 
 Une analyse de coût utilise un effet qu'un relecteur a accepté. D'ici là, l'onglet
-*Conseil sur les plans d'évaluation* indique qu'elle attend. Une fois l'effet accepté,
+*Plan d'analyse* indique qu'elle attend. Une fois l'effet accepté,
 l'analyste ouvre cet onglet et choisit **Exécuter ce qui attendait**. Si le relecteur
 revient ensuite sur son acceptation, le résultat de coût est montré comme non crédible.
 
