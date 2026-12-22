@@ -347,7 +347,7 @@ def test_advice_is_written_once_per_run_and_is_deterministic(studies: dict[str, 
     assert "C  impact.staggered on `schools_by_year`  row G7: L'ordre d'entrée n'était pas aléatoire" in out
     assert main(["advise", "--pack", str(REPO / "packs" / "clean_air_regulation"), "--run",
                  str(studies["clean_air_regulation"]["run"])]) == 0
-    assert "[method not yet available]" in capsys.readouterr().out     # documents: a later milestone
+    assert "[method not yet available]" not in capsys.readouterr().out     # every design has its method
     assert "questions that cannot be answered with the data declared: EQ3" in out
     for value in (*study["study"].truth["school"].head(50), *study["study"].truth["district"].unique()):
         assert value not in out                            # counts and names of designs only
@@ -454,7 +454,8 @@ def test_advisor_tasks_go_through_the_egress_guard() -> None:
 
 
 def test_evaluation_matrix_carries_the_verdicts(studies: dict[str, dict[str, Any]]) -> None:
-    from polisight.evaluation.matrix import PENDING, UNANSWERABLE
+    from polisight.evaluation.matrix import NO_PLAN_NEEDED, PENDING, UNANSWERABLE, build_matrix
+    from polisight.methods.registry import Registry, builtin_methods
 
     study = studies["clean_air_regulation"]
     write_advice(study["pack"], study["run"])
@@ -462,7 +463,14 @@ def test_evaluation_matrix_carries_the_verdicts(studies: dict[str, dict[str, Any
     rows = {row["question"]: row for row in matrix["rows"]}
     assert rows["EQ2"]["status"] == rows["EQ4"]["status"] == "not planned"
     assert rows["EQ2"]["designs_feasible"] == "impact.did (C); impact.synthetic_control (C)"
-    # A design is feasible and its method is not built yet: said as such, not as a data problem.
-    assert rows["EQ1"]["status"] == PENDING and rows["EQ1"]["designs_feasible"] == "library.documents (F)"
+    assert rows["EQ1"]["status"] == NO_PLAN_NEEDED
+    assert rows["EQ1"]["designs_feasible"] == "library.documents (F)"
+    # A design is feasible and its method is not installed: said as such, not as a data problem.
+    fewer = Registry()
+    for method in builtin_methods():
+        if method.spec.family != "document":
+            fewer.register(method)
+    again = {row["question"]: row for row in build_matrix(study["pack"], fewer, study["run"])}
+    assert again["EQ1"]["status"] == PENDING
     assert rows["EQ3"]["status"] == UNANSWERABLE and "row X1n" in rows["EQ3"]["reason"]
     assert matrix["unanswerable"] == ["EQ3"] and matrix["without_method"] == []

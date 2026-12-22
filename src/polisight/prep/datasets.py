@@ -3,14 +3,16 @@
 docs/SPEC_PHASE2.md, sections 3.3 and 3.6. A dataset is read through the same
 whitelist and operations as any source, checked against its declared shape, and
 written with a summary of counts. This module prepares aggregate shapes (place
-panels and time series) and takes stock of corpora; unit-level shapes other than
-the registry (panels, surveys) get pseudonymised identifiers and stay in the
-analysis store. Event logs are refused: no method reads them yet.
+panels and time series); unit-level shapes other than the registry (panels,
+surveys) get pseudonymised identifiers and stay in the analysis store. Documents
+go to the evidence library, and contributions to zone A without contact details.
+Event logs are refused: no method reads them yet.
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +21,17 @@ import pandas as pd
 
 from polisight.core.datasets import AGGREGATE_SHAPES, CORPUS_SHAPES, DatasetSpec
 from polisight.core.pack import Pack
+from polisight.library.extract import DocumentError
+from polisight.library.store import Library
 from polisight.prep.ops import Context
 from polisight.prep.privacy import Vault, study_identifiers
+from polisight.qualitative.corpus import (
+    TABLES,
+    Contribution,
+    QualitativeError,
+    read_contributions,
+    write_contributions,
+)
 
 DIRECTORY = "datasets"
 UNIT_SHAPES = ("unit_panel", "survey")  # other than the registry, which the pipeline builds
@@ -253,6 +264,45 @@ def corpus_files(spec: DatasetSpec, data_dir: Path) -> list[Path]:
     return sorted({p for pattern in spec.files for p in data_dir.glob(pattern) if p.is_file()})
 
 
+def corpus_inputs(spec: DatasetSpec, data_dir: Path) -> list[Path]:
+    """What the content of a corpus depends on: its files, and the lists of names removed from them."""
+    return corpus_files(spec, data_dir) + sorted(
+        {p for pattern in spec.names for p in data_dir.glob(pattern) if p.is_file()})
+
+
+def _corpus(name: str, spec: DatasetSpec, data_dir: Path, out_dir: Path, ctx: Context,
+            contributions: list[Contribution]) -> dict[str, Any]:
+    """Read a corpus: documents go to the evidence library, contributions to zone A."""
+    files = corpus_files(spec, data_dir)
+    summary: dict[str, Any] = {"shape": spec.shape, "disclosure": spec.disclosure, "files": len(files)}
+    if spec.shape == "document_corpus":
+        library = Library(out_dir)
+        try:
+            entries = [library.add(path) for path in files]
+        except DocumentError as exc:
+            raise DatasetError(f"dataset `{name}`: {exc}") from exc
+        counts = {"documents": len({e["id"] for e in entries}),
+                  "passages": sum(e["passages"] for e in entries),
+                  "unread_pages": sum(e["unread_pages"] for e in entries)}
+        message = f"corpus `{name}` read into the evidence library"
+    elif spec.one("text") is None and any(p.suffix.lower() in TABLES for p in files):
+        ctx.log("dataset", "corpus", f"corpus `{name}` located and not read: it declares no `text` column",
+                files=len(files))
+        return {**summary, "prepared": False}
+    else:
+        try:
+            found, counts = read_contributions(name, spec, files, data_dir)
+        except QualitativeError as exc:
+            raise DatasetError(str(exc)) from exc
+        # Numbers run on from one corpus to the next.
+        before = len(contributions)
+        contributions += [replace(c, id=f"C-{before + i:05d}") for i, c in enumerate(found, start=1)]
+        write_contributions(out_dir, contributions)
+        message = f"corpus `{name}` read; contact details and declared names removed"
+    ctx.log("dataset", "corpus", message, **{**counts, "files": len(files)})
+    return {**summary, "prepared": True, **counts}
+
+
 def prepare_datasets(
     pack: Pack,
     tables: dict[str, pd.DataFrame],
@@ -264,24 +314,13 @@ def prepare_datasets(
     """Check and write every dataset other than the registry. Returns the summary by dataset."""
     summaries: dict[str, Any] = {}
     target = out_dir / "results" / DIRECTORY
+    contributions: list[Contribution] = []
     for name, spec in pack.datasets.items():
         if spec.registry:
             continue
         ctx.source = name
         if spec.shape in CORPUS_SHAPES:
-            files = corpus_files(spec, data_dir)
-            summaries[name] = {
-                "shape": spec.shape,
-                "disclosure": spec.disclosure,
-                "files": len(files),
-                "prepared": False,
-            }
-            ctx.log(
-                "dataset",
-                "corpus",
-                f"corpus `{name}` located; its content is not read at this stage",
-                files=len(files),
-            )
+            summaries[name] = _corpus(name, spec, data_dir, out_dir, ctx, contributions)
             continue
         if spec.shape not in (*AGGREGATE_SHAPES, *UNIT_SHAPES):
             raise DatasetError(f"dataset `{name}`: preparing a `{spec.shape}` dataset is not available yet")

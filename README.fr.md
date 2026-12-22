@@ -160,6 +160,9 @@ un constat, et toute formulation causale ou étiquetante est refusée. Le texte
 reste un brouillon tant qu'un relecteur ne l'a pas accepté. Un serveur situé
 hors du réseau est refusé. Voir `docs/LLM.md`.
 
+Deux autres tâches lui donnent des textes, jamais les lignes d'un fichier : les réponses
+tirées des documents, et le codage de réponses ouvertes (plus bas).
+
 ### Des effets, sous un plan verrouillé
 
 Lorsque la politique et les données permettent un plan d'évaluation, PoliSight
@@ -202,6 +205,23 @@ crédible** et personne ne peut l'accepter.
 
 Aucun taux d'actualisation, prix ou valeur n'est fourni d'office : chacun est déclaré avec
 sa source et accompagne le résultat.
+
+### Ce que disent les documents, et ce que disent les gens
+
+- **Bibliothèque de documents** : lois, décrets, règlements et évaluations passées (PDF
+  avec une couche de texte, Word, HTML, texte) sont conservés sur le serveur et cherchés
+  par les mots, et par le sens quand le serveur de modèles fournit des plongements. Une
+  réponse cite les documents, avec l'article et la page. Chaque citation est retrouvée
+  dans le texte, chaque chiffre aussi. Quand rien n'appuie une réponse, c'est « Non trouvé
+  dans les documents ».
+- **Réponses ouvertes, entretiens, contributions** : les coordonnées sont retirées, une
+  personne approuve une grille de codage, et le modèle local code chaque contribution avec
+  cette liste fermée. Une personne code un échantillon tiré au sort sans voir les codes du
+  modèle. Un thème sur lequel les deux ne s'accordent pas assez est **non crédible** ; sans
+  l'échantillon, il reste candidat.
+
+Les thèmes sont des nombres de contributions, sous la règle de la cellule minimale. Aucune
+contribution n'est citée dans un constat, un rapport ou un export.
 
 ### Quel plan d'évaluation les données permettent
 
@@ -369,7 +389,9 @@ polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run 
 
 Des effets sous un plan verrouillé : `packs/reminder_letter_trial/README.md` et
 `packs/school_meals_rollout/README.md` donnent les commandes, des données synthétiques
-jusqu'au rapport.
+jusqu'au rapport. Questions aux documents : `packs/clean_air_regulation/README.md`. Codage
+de réponses ouvertes : `packs/school_meals_rollout/README.md`. La lecture des PDF demande
+l'extra `library` (`pip install -e ".[library]"`) ; l'image du conteneur l'a déjà.
 
 Pour servir l'application sur une instance à vous plutôt que sur la
 démonstration :
@@ -407,6 +429,8 @@ Chaque promesse est un test exécuté à chaque changement.
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
+| Pas de codage sans grille approuvée, accord mesuré, aucune citation dans un export | `pytest -m qualitative` |
+| Les réponses citent des mots présents dans les documents, ou disent que rien n'a été trouvé | `pytest tests/test_library.py` |
 | Démonstration, version du schéma, fichier Compose, fichiers open source | `pytest -m packaging` |
 | Aucun fichier de données hors des répertoires réservés aux données synthétiques et aux agrégats publics | `python tools/check_data_files.py` |
 

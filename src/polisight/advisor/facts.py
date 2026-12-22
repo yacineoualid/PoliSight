@@ -17,7 +17,10 @@ import pandas as pd
 from polisight.core.datasets import DatasetSpec
 from polisight.core.pack import Pack
 from polisight.core.rules import evaluate
+from polisight.library.store import Library
 from polisight.prep.datasets import DIRECTORY, period_of, to_periods
+from polisight.qualitative.codebook import approved
+from polisight.qualitative.records import MIN_SAMPLE, human_coding
 
 CYCLE = {"quarter": 4, "month": 12, "week": 52, "day": 365}
 
@@ -304,11 +307,16 @@ def dataset_facts(pack: Pack, run_dir: Path, name: str) -> Facts:
     base = replace(intake_facts(pack), dataset=name, shape=spec.shape)
     if spec.shape in ("document_corpus", "qualitative_corpus"):
         summary = run_dir / "results" / DIRECTORY / "summary.json"
-        files = json.loads(summary.read_text(encoding="utf-8"))[name]["files"] if summary.exists() else 0
+        counts = json.loads(summary.read_text(encoding="utf-8")).get(name, {}) if summary.exists() else {}
+        if spec.shape == "document_corpus":
+            # Documents added by hand after the preparation count as well.
+            return replace(base, documents=len(Library(run_dir).documents))
+        person = human_coding(run_dir)
         return replace(
             base,
-            documents=files if spec.shape == "document_corpus" else 0,
-            contributions=files if spec.shape == "qualitative_corpus" else 0,
+            contributions=int(counts.get("contributions", 0)),
+            codebook_approved=approved(run_dir) is not None,
+            agreement_sample_coded=person is not None and len(person["codes"]) >= MIN_SAMPLE,
         )
     path = dataset_path(run_dir, name, spec)
     if not path.exists():

@@ -19,10 +19,21 @@ from typing import Any
 
 import pytest
 
+from polisight.core.pack import load_pack
+from polisight.library.answers import ask
+from polisight.library.store import Library
+from polisight.llm.client import Client, LLMConfig
 from polisight.llm.stub import StubServer
+from polisight.methods.runner import run_methods
+from polisight.prep.pipeline import prepare
+from polisight.qualitative.agreement import read_sample, write_sample
+from polisight.qualitative.codebook import approve
+from polisight.qualitative.coding import code_corpus
+from polisight.reports import write_reports
 from polisight.synth import generate
 from polisight.synth.dz_startup_label import SyntheticStudy
 from tests.conftest import PACK_DIR, REPO
+from tests.test_qualitative import fill
 
 SCRIPT = REPO / "web" / "e2e" / "demo.cjs"
 STATIC = REPO / "src" / "polisight" / "api" / "static"
@@ -36,8 +47,10 @@ def _playwright_available(node: str) -> bool:
     return done.returncode == 0
 
 
-def _drive(script: str, tmp_path: Path, data: list[Path]) -> dict[str, Any]:
-    """Serve an instance on synthetic data and run a browser script against it."""
+def _drive(script: str, tmp_path: Path, data: list[Path], runs: list[tuple[Path, Path]] | None = None
+           ) -> dict[str, Any]:
+    """Serve an instance on synthetic data and run a browser script against it. `runs` are runs made on
+    the command line (pack, run directory), registered in the instance before it is driven."""
     node = shutil.which("node")
     required = os.environ.get("POLISIGHT_REQUIRE_E2E") == "1"      # set by CI: a skip there is a failure
     if node is None or not (STATIC / "index.html").is_file():
@@ -49,13 +62,20 @@ def _drive(script: str, tmp_path: Path, data: list[Path]) -> dict[str, Any]:
     import uvicorn
 
     from polisight.api.app import Settings, create_app
-    from polisight.store.db import create_user
+    from polisight.store.db import Run, Study, create_user
 
     app = create_app(Settings(home=tmp_path / "home", packs_dirs=[PACK_DIR.parent],
                               data_roots=data))
     for name, role in (("admin", "administrator"), ("analyst", "analyst"), ("reviewer", "reviewer"),
                        ("decider", "decision_maker")):
         create_user(app.state.db, name, role, PASSWORD)
+    for number, (folder, run) in enumerate(runs or [], start=1):
+        with app.state.db.session() as session:
+            session.add(Study(id=number, title=folder.name, pack_path=str(folder), pack_id=folder.name,
+                              data_dir=str(data[0]), created_by="analyst"))
+            session.flush()
+            session.add(Run(study_id=number, directory=str(run), vault="", status="done",
+                            created_by="analyst"))
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -98,3 +118,27 @@ def test_effects_in_the_browser(tmp_path: Path) -> None:
                                 ("school_meals_rollout", 200), ("study_grant_threshold", 2000),
                                 ("clean_air_regulation", 40))]
     assert _drive("effects.cjs", tmp_path, data)["steps"] >= 26
+
+
+def test_texts_in_the_browser(tmp_path: Path) -> None:
+    """What a document says is shown with its words and their place; a theme with its agreement."""
+    air, meals = PACK_DIR.parent / "clean_air_regulation", PACK_DIR.parent / "school_meals_rollout"
+    data = [generate(folder.name, tmp_path / folder.name, n_units=24, seed=42).out_dir
+            for folder in (air, meals)]
+    runs = [(folder, tmp_path / f"run-{folder.name}") for folder in (air, meals)]
+    for (folder, run), source in zip(runs, data, strict=True):
+        prepare(load_pack(folder), source, run, tmp_path / f"vault-{folder.name}")
+    with StubServer(ollama=True) as stub:
+        client = Client(LLMConfig(stub.base_url, "stub"))
+        library = Library(runs[0][1])
+        answer = ask(library, client, "Who carries out the controls?", question_id="EQ1")
+        library.keep(answer["id"], "analyst")
+        approve(runs[1][1], meals / "codebook.yaml", "analyst")
+        code_corpus(runs[1][1], client, seed=42)
+    write_sample(runs[1][1], seed=42)
+    fill(runs[1][1], {"attendance": 60})                       # the person reads this code otherwise
+    read_sample(runs[1][1], "person")
+    for (folder, run), method in zip(runs, ("library.documents", "qualitative.themes"), strict=True):
+        run_methods(run, load_pack(folder), [method])
+        write_reports(run, load_pack(folder), formats=["html"])
+    assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 11

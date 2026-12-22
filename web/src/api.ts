@@ -37,8 +37,22 @@ export interface Finding {
   expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
   robustness: Record<string, unknown>;
   questions?: string[]; simulation?: Simulation; cost?: Cost;
+  document?: DocumentEvidence; qualitative?: Theme;
   family?: string; impact?: Impact; plan?: { status: string; role: string };
   signatures?: { given: number; needed: number };
+}
+/** What a document says: the claim read by the model, and the document's own words with their place. */
+export interface DocumentEvidence {
+  question: string; claim: string; language: Lang; wording: "model" | "quotation"; model: string; kept_by: string;
+  sources: { document: string; title: string; section: string; page: number | null; last_page: number | null; passage: string; quote: string }[];
+}
+/** A theme of the contributions: a code of an approved codebook, and how far its coding can be trusted. */
+export interface Theme {
+  code: string; label: { en: string; fr?: string }; definition: string; diagnostics: Diagnostic[];
+  codebook: { hash: string; approved_by: string; at: string; codes: number };
+  coding: { model: string; contributions: number; coded: number; not_coded: number };
+  agreement: { contributions: number; kappa: number | null; coded_by: string;
+               by_language: Record<string, { contributions: number; kappa: number | null }> };
 }
 export interface Impact {
   estimate: string; detected: boolean; design: { id: string; label: Text2 };

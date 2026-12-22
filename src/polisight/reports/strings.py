@@ -220,6 +220,8 @@ STRINGS: dict[str, tuple[str, str]] = {
     "fam_data": ("data", "données"),
     "fam_method": ("method", "méthode"),
     "fam_scope": ("scope", "périmètre"),
+    "fam_documents": ("documents", "documents"),
+    "fam_qualitative": ("contributions", "contributions"),
     "h_rejected": ("Structures examined and not retained",
                    "Structures examinées et non retenues"),
     "rejected_intro": (

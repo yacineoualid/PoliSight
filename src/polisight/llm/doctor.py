@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import numpy as np
+
 from polisight.llm.client import CLOUD_REMEDY, Client, LLMConfig, LLMError
 from polisight.llm.egress import EgressError, check_model_tag, check_target
 
@@ -85,6 +87,19 @@ def diagnose(config: LLMConfig) -> tuple[list[str], bool]:
     except (LLMError, json.JSONDecodeError) as exc:
         ok = False
         line("structured-output round trip", "FAIL", str(exc))
+    if not config.embedding_model:
+        line("embeddings", "not checked",
+             "pass --embedding-model; without one, documents are searched by words")
+    else:
+        try:
+            vectors = client.embed(["a rule on vehicles", "a rule on vehicles", "school meals"])
+            same = float(np.abs(vectors[0] - vectors[1]).max()) < 1e-3
+            line("embeddings", "PASS" if same else "WARN",
+                 f"{config.embedding_model}, {vectors.shape[1]} dimensions"
+                 + ("" if same else "; the same text gave two vectors"))
+        except (LLMError, EgressError) as exc:
+            ok = False
+            line("embeddings", "FAIL", str(exc))
     if tags is not None:
         line("cloud features disabled", "not checked")
         lines.append(f"  {CLOUD_REMEDY}")

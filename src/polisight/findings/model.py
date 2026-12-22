@@ -10,7 +10,14 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, SerializerFunctionWrapHandler, model_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 FilterState = Literal["pass", "fail", "pending", "not_assessed", "accepted", "amended", "rejected"]
 Status = Literal["candidate", "validated", "rejected", "artefact", "not_credible"]
@@ -59,7 +66,8 @@ PHASE2_KINDS: dict[str, str] = {
 }
 # Fields added in phase 2. They are written only when set, so that the findings of the
 # exploratory analysis keep the exact content they had in phase 1.
-PHASE2_FIELDS = ("family", "method", "questions", "plan", "impact", "simulation", "cost")
+PHASE2_FIELDS = ("family", "method", "questions", "plan", "impact", "simulation", "cost", "document",
+                 "qualitative")
 # Statuses that may support a recommendation, a cost analysis or a causal claim.
 CITABLE = {"validated"}
 
@@ -166,6 +174,42 @@ class CostBlock(_Model):
         return self
 
 
+class DocumentSource(_Model):
+    document: str                       # D-0003
+    title: str
+    section: str = ""
+    page: int | None = None
+    last_page: int | None = None        # when the passage runs over the turn of a page
+    passage: str                        # D-0003#p12
+    quote: str                          # words of the document, as it writes them
+
+
+class DocumentBlock(_Model):
+    """What a document says, with its own words and where they stand."""
+
+    question: str                       # as it was asked
+    answer: str                         # the recorded answer it comes from
+    claim: str                          # empty when the finding is given in the document's words
+    language: str
+    wording: Literal["model", "quotation"]
+    sources: list[DocumentSource] = Field(min_length=1)
+    model: str
+    kept_by: str
+
+
+class QualitativeBlock(_Model):
+    """A theme: a code of an approved codebook, how often it was given, and how far the model's coding
+    agrees with a person's. No contribution is quoted."""
+
+    code: str
+    label: dict[str, str]
+    definition: str
+    codebook: dict[str, Any]            # hash, who approved it, when
+    coding: dict[str, Any]              # model, seed, contributions coded and not coded
+    agreement: dict[str, Any]           # contributions that both coded, kappa, by language, who coded
+    diagnostics: list[Diagnostic]
+
+
 class PlanRef(_Model):
     status: Literal["prespecified", "exploratory", "deviation"]
     role: Literal["primary", "secondary", "subgroup", "none"] = "none"
@@ -199,6 +243,8 @@ class Finding(_Model):
     impact: ImpactBlock | None = None
     simulation: SimulationBlock | None = None
     cost: CostBlock | None = None
+    document: DocumentBlock | None = None
+    qualitative: QualitativeBlock | None = None
 
     @model_validator(mode="after")
     def _family_rules(self) -> Finding:
@@ -213,7 +259,9 @@ class Finding(_Model):
                              "diagnostics and interval")
         if family != "impact" and self.impact is not None:
             raise ValueError("only an impact finding carries an `impact` block")
-        for name, block in (("simulation", self.simulation), ("cost", self.cost)):
+        blocks = (("simulation", self.simulation), ("cost", self.cost), ("document", self.document),
+                  ("qualitative", self.qualitative))
+        for name, block in blocks:
             if (family == name) != (block is not None):
                 raise ValueError(f"a `{name}` finding, and only it, carries a `{name}` block")
         if self.impact is not None:
@@ -226,7 +274,7 @@ class Finding(_Model):
             raise ValueError("findings of phase 2 families use schema_version 2")
         if self.status == "not_credible" and family == "descriptive":
             raise ValueError("a descriptive finding that fails a filter is rejected, not `not_credible`")
-        checks = self.impact or self.simulation or self.cost
+        checks = self.impact or self.simulation or self.cost or self.qualitative
         failed = failed_diagnostics(checks.diagnostics) if checks is not None else []
         if self.status == "validated" and failed:
             raise ValueError("a finding with a failed diagnostic cannot be validated")
@@ -306,6 +354,13 @@ class StatisticBuilder:
             denominator_n=None if small_denominator else denominator_n,
             suppressed=suppressed,
         )
+        self.items.append(item)
+        return item
+
+    def withhold(self, name: str, *, unit: str = "", group: str = "") -> Statistic:
+        """A statistic that the disclosure gate withheld for another reason than its own size."""
+        item = Statistic(id=f"{self.finding_id}.s{len(self.items) + 1}", name=name, value=None, unit=unit,
+                         group=group, suppressed=True)
         self.items.append(item)
         return item
 

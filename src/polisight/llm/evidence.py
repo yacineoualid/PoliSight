@@ -35,8 +35,12 @@ FAMILIES: dict[str, tuple[str, ...]] = {
     "accountability": ("selection_contrast", "data_quality"),
     "effects": ("impact_estimate", "impact_subgroup"),
     "value": ("simulation_result", "cost_result"),
+    "documents": ("document_evidence",),
+    "voices": ("qualitative_theme",),
 }
-MUST_SAY = {"static": ("static simulation", "simulation statique"), "scenario": ("scenario", "scénario")}
+MUST_SAY = {"static": ("static simulation", "simulation statique"), "scenario": ("scenario", "scénario"),
+            # A theme counts contributions: it is not a share of the population.
+            "contributions": ("contributions", "contributions")}
 TASK_KINDS: dict[str, tuple[str, ...] | None] = {
     "segment_naming": FAMILIES["structure"],
 }
@@ -80,6 +84,8 @@ def _slim(finding: dict[str, Any], language: str) -> dict[str, Any]:
         slim["must_say"] = "static"
     elif (finding.get("cost") or {}).get("basis") == "assumption":
         slim["must_say"] = "scenario"
+    elif finding.get("qualitative"):
+        slim["must_say"] = "contributions"
     return slim
 
 
@@ -242,9 +248,9 @@ def build_evidence(doc: dict[str, Any], pack: Pack, task: str, language: str = "
     statuses = _statuses(include_candidates)
     chosen = [_slim(f, language) for f in released
               if f["status"] in statuses and (kinds is None or f["kind"] in kinds)
-              # An effect, a simulation or a cost result reaches a model only once a reviewer has accepted
-              # it, whatever the caller asks.
-              and (f.get("family") not in ("impact", "simulation", "cost") or f["status"] == "validated")]
+              # A result of a phase 2 family reaches a model only once a reviewer has accepted it,
+              # whatever the caller asks.
+              and (f.get("family") in (None, "descriptive") or f["status"] == "validated")]
     if task == "limits":
         # The register is drafted limit by limit; findings are not needed and are not sent.
         return [_pack(doc, pack, task, language, [], "all", question)] if doc.get("limits") else []

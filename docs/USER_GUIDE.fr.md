@@ -181,6 +181,49 @@ Lisez un résultat de coût dans cet ordre :
 politique ne coûte rien. Un résultat qui commence par « Scénario » repose sur un effet
 saisi : il n'appuie aucune recommandation.
 
+## Documents et réponses ouvertes (analyste, expert relecteur)
+
+Dans cette version, l'analyste travaille sur les deux en ligne de commande ; les constats
+sont examinés dans l'application comme tous les autres.
+
+**Questions aux documents** (`polisight library`). Les documents que déclare le pack d'étude
+sont lus à la préparation des données ; on peut en ajouter. Ce sont des textes de politique
+publique : un fichier qui contient des données personnelles n'y a pas sa place. Une réponse
+donne des énoncés, chacun avec les mots exacts du document et leur emplacement. L'analyste
+garde les réponses qui méritent un examen.
+
+Le relecteur compare l'énoncé avec les mots placés dessous. L'application a vérifié que ces
+mots figurent dans le document et qu'aucun chiffre n'a été ajouté. Elle ne peut pas vérifier
+qu'ils appuient l'énoncé. « Non trouvé dans les documents » veut dire que la recherche et le
+modèle n'ont rien trouvé, non que rien n'est écrit : regardez les passages les plus proches,
+et reposez la question avec les mots des documents.
+
+**Réponses ouvertes** (`polisight qual`), dans cet ordre :
+
+1. `propose` (facultatif) : le modèle ébauche une grille de codage à partir d'un échantillon.
+   Réécrivez-la : un sujet par code, une définition dans vos propres mots.
+2. `approve` : une personne approuve la grille en son nom. Une définition qui reprend une
+   contribution est refusée, car les définitions sont imprimées.
+3. `code` : le modèle donne à chaque contribution des codes de la liste, ou aucun.
+4. `sample` : écrit dans un tableau 100 contributions tirées au sort. Une personne qui n'a
+   pas vu les codes du modèle le remplit. Il en faut au moins 50.
+5. `agreement` : compare les deux codages. Le kappa vaut 1 quand ils s'accordent toujours, et
+   0 quand ils ne s'accordent pas plus que par hasard. Sous 0,60, le thème est non crédible.
+6. `run --method qualitative.themes` : écrit les constats.
+
+Si l'accord est faible, c'est le plus souvent que la définition n'est pas claire. Corrigez la
+grille, approuvez-la, codez à nouveau et tirez un nouvel échantillon : l'ancien a servi à
+corriger la grille, il ne dit donc plus ce qu'elle vaut.
+
+Lire un thème : 22 % est une part des contributions, non de la population. Celles et ceux qui
+répondent à une consultation ne sont pas un échantillon des personnes concernées. Un thème dont
+l'accord n'est pas évalué reste candidat : un relecteur ne peut pas l'accepter, et peut signer
+la revue sans lui.
+
+L'analyste peut lire les contributions d'un code (`polisight qual read`). Elles sont écrites
+dans un fichier sur le serveur, et cette lecture est notée. Les relecteurs et les décideurs ne
+les voient pas, et aucune ne peut être citée.
+
 ## Rapports
 
 Chaque exécution produit un rapport en français et en anglais, sous forme de

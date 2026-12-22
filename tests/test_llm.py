@@ -668,7 +668,7 @@ def test_stub_serves_recorded_answers(stub: StubServer) -> None:
     finally:
         stub.recorded.clear()
     status, data = _client(stub)._json("POST", f"{stub.base_url}/embeddings", {"model": "stub", "input": "a"})
-    assert status == 200 and len(data["data"][0]["embedding"]) == 16
+    assert status == 200 and len(data["data"][0]["embedding"]) == 256
     assert "stub" in _client(stub).models()
 
 

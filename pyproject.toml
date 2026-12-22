@@ -26,6 +26,8 @@ dependencies = [
 umap = ["umap-learn>=0.5.6"]
 # PDF reports. WeasyPrint needs Pango, which pip cannot install on every system.
 pdf = ["weasyprint>=62"]
+# Reading policy documents in PDF. Word, HTML and plain text need nothing more.
+library = ["pypdf>=6.0"]
 # Web application. The analytics library and the command line work without it.
 web = ["fastapi>=0.115", "uvicorn>=0.30", "sqlalchemy>=2.0"]
 # PostgreSQL driver, for a server installation (the Compose stack). SQLite needs nothing.
@@ -67,6 +69,7 @@ markers = [
     "impact: what impact methods refuse, how effects are corrected, reviewed, reported and served",
     "simulation: rules as data; who would enter and leave under another rule; surveys",
     "economics: costs, discounting, cost-effectiveness and cost-benefit against figures worked out apart",
+    "qualitative: codebook approval, closed codes, agreement, themes; no quotation leaves zone A",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]
 

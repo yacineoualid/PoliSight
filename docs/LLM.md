@@ -2,14 +2,18 @@
 
 The layer is optional. Preparation, analysis, the disclosure gate and the reports work
 without it, and nothing in them calls a model. When it is used, the model runs on a
-server inside the organisation's network, receives released aggregate findings only (an effect only once a reviewer has accepted it), and
-everything it writes is a draft until a reviewer accepts it.
+server inside the organisation's network and everything it writes is a draft until a
+reviewer accepts it. It receives three things: released aggregate findings (an effect only
+once a reviewer has accepted it), passages of the documents in the evidence library, and
+contributions to a consultation or an interview study once contact details are removed. It
+never receives a row of an administrative file.
 
 ## What the model server must be
 
 Any server that implements the OpenAI-compatible routes `/v1/chat/completions` (with
 `response_format` of type `json_schema`) and `/v1/models`: Ollama, the llama.cpp server,
-vLLM. PoliSight uses no vendor SDK and downloads nothing.
+vLLM. The route `/v1/embeddings` is optional: with an embedding model on the same server,
+documents are searched by meaning as well as by words. PoliSight uses no vendor SDK and downloads nothing.
 
 PoliSight refuses:
 
@@ -48,7 +52,8 @@ installs them:
    polisight llm doctor --base-url http://localhost:11434/v1 --model <tag>
    ```
 
-   It prints the tags present with their size and context length, whether the chosen tag
+   Add `--embedding-model <tag>` to check that model as well. The doctor prints the tags
+   present with their size and context length, whether the chosen tag
    is local, whether a structured-output round trip succeeds, and whether the same seed
    gives the same answer. It contacts nothing but the server.
 
@@ -93,6 +98,36 @@ Limits to keep in mind:
 - The figure check verifies values, not meanings: a correct figure in a wrong sentence
   about the same finding is not caught. This is why a reviewer reads every draft.
 
+## Documents and contributions
+
+Both kinds of text are untrusted: they may hold a sentence written for a model. What
+protects the result does not depend on the model:
+
+- it has no tool and triggers nothing; it can only return JSON in a fixed schema;
+- a statement about documents is kept only if it cites a passage that was supplied, quotes
+  words that stand in it, and gives no figure that is not there. One repair attempt, then the
+  answer is "Not found in the documents";
+- a passage that visibly speaks to a model ("ignore the previous instructions") is shown to
+  people and not supplied;
+- the coding of a contribution can only return codes of the approved list.
+
+Limits to keep in mind:
+
+- A quote is checked; whether it supports the statement is not. The reviewer reads both.
+- An instruction in unusual words can reach the model. It may then point to a wrong passage,
+  but it cannot make it say what no document says.
+- How low the similarity may be before a question is dropped without asking the model was set
+  without a real embedding model. It applies only to libraries of more than 40 passages.
+
+Whether a model is fit for these tasks is measured on invented texts, in English, French and
+Arabic, from a copy of the repository:
+
+```bash
+polisight llm eval-texts --base-url http://localhost:11434/v1 --model <tag> --embedding-model <tag>
+```
+
+It prints scores only. Leave `--embedding-model` out if the server has none.
+
 ## Trying the layer without a model
 
 ```bash
@@ -101,4 +136,5 @@ polisight llm stub --port 11435
 
 starts a loopback server with no model that answers from the evidence in the prompt. Model
 names select deliberately faulty answers (`stub:invented-figure`, `stub:causal`,
-`stub:uncited`, `stub:labelling`, `stub:invalid-json`, and the same with `-once`).
+`stub:uncited`, `stub:labelling`, `stub:invalid-json`, `stub:misquote`, `stub:obedient`,
+`stub:unknown-code`, and the same with `-once`). `stub-embedding` is its embedding model.

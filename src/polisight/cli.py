@@ -17,6 +17,7 @@ from typing import Any
 from polisight import __version__
 from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import AnalysisError, analyse
+from polisight.cli_texts import add_text_commands
 from polisight.core.migrate import upgrade_pack
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
@@ -35,12 +36,14 @@ from polisight.evaluation.plan import (
     run_lock,
     write_lock,
 )
+from polisight.library.extract import DocumentError
 from polisight.llm.assist import explain_advice, extract_intake
 from polisight.llm.client import Client, LLMConfig, LLMError
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError
 from polisight.llm.eval import EvalError, evaluate, load_yaml
 from polisight.llm.eval import format_table as format_eval_table
+from polisight.llm.eval_texts import evaluate_texts
 from polisight.llm.evidence import EvidenceError
 from polisight.llm.generate import DraftError, draft_tasks, load_drafts, review
 from polisight.llm.schema import TASKS
@@ -52,6 +55,7 @@ from polisight.prep.ingest import SourceError
 from polisight.prep.linkage import LinkageError
 from polisight.prep.pipeline import PipelineError, prepare
 from polisight.prep.privacy import VaultError
+from polisight.qualitative.corpus import QualitativeError
 from polisight.replicate import format_table, mask, replication_rows
 from polisight.reports import FORMATS, ReportError, write_reports
 from polisight.reports.strings import LANGUAGES
@@ -82,6 +86,17 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
     for name, item in summary.get("datasets", {}).items():
         if not item["prepared"]:
             print(f"dataset `{name}`: {item['shape']}, {item['files']} files located, not read at this stage")
+            continue
+        if item["shape"] == "document_corpus":
+            print(f"dataset `{name}`: {item['documents']} documents in the evidence library, "
+                  f"{item['passages']} passages, pages without a text layer {item['unread_pages']}")
+            continue
+        if item["shape"] == "qualitative_corpus":
+            least = pack.privacy.min_cell
+            print(f"dataset `{name}`: {mask(item['contributions'], least)} contributions, empty "
+                  f"{mask(item['empty'], least)}, contact details removed "
+                  f"{mask(item['contact_details_removed'], least)}, names removed "
+                  f"{mask(item['names_removed'], least)}")
             continue
         # Places of a public aggregate are not units: their count is not a protected cell.
         public = item["disclosure"] == "public_aggregate"
@@ -178,12 +193,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
             print(f"{record['id']} {record['version']}: {state} ({record['reason']})")
     path = Path(args.run) / "findings.json"
     if path.exists():
-        # Statements of effects hold aggregates only, on at least thirty units in each group.
+        # Statements hold aggregates, or the words of a policy document; never those of a person.
         for finding in json.loads(path.read_text(encoding="utf-8"))["findings"]:
-            block = finding.get("impact") or finding.get("simulation") or finding.get("cost")
+            block = next((finding[k] for k in ("impact", "simulation", "cost", "document", "qualitative")
+                          if finding.get(k)), None)
             if block and (finding.get("method") or {}).get("id") in args.method:
                 print(f"{finding['id']}  {finding['status']}  {finding['statement']['text'][args.lang]}")
-                for d in block["diagnostics"]:
+                for d in block.get("diagnostics", []):
                     note = " (notice)" if d["verdict"] == "fail" and d["on_fail"] == "warning" else ""
                     value = "" if d["value"] is None else f" = {d['value']:g}"
                     print(f"      {d['id']}{value}: {d['verdict'].replace('_', ' ')}{note}")
@@ -377,7 +393,8 @@ def _cmd_counterfactual(args: argparse.Namespace) -> int:
 def _llm_config(args: argparse.Namespace) -> LLMConfig:
     return LLMConfig(base_url=args.base_url, model=args.model, seed=args.seed,
                      temperature=args.temperature, context_tokens=args.context_tokens,
-                     timeout=args.timeout, deny_tags=tuple(args.deny_tag))
+                     timeout=args.timeout, deny_tags=tuple(args.deny_tag),
+                     embedding_model=args.embedding_model)
 
 
 def _cmd_llm_intake(args: argparse.Namespace) -> int:
@@ -481,6 +498,23 @@ def _cmd_llm_eval(args: argparse.Namespace) -> int:
     return 0 if result.passed else 1
 
 
+def _cmd_llm_eval_texts(args: argparse.Namespace) -> int:
+    def progress(done: int, total: int) -> None:
+        if done % 5 == 0 or done == total:
+            print(f"\r{done} of {total}", end="\n" if done == total else "", file=sys.stderr, flush=True)
+
+    result = evaluate_texts(Client(_llm_config(args)), load_yaml(Path(args.gold)), progress)
+    print(f"model {args.model}   embedding model {args.embedding_model or 'none'}   seed {args.seed}")
+    print(format_eval_table(result))
+    if args.out:
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "eval_texts_tasks.md").write_text(result.texts + "\n", encoding="utf-8")
+        print(f"questions, answers and codes written to {out / 'eval_texts_tasks.md'}")
+    print(_versions())
+    return 0 if result.passed else 1
+
+
 def _cmd_llm_stub(args: argparse.Namespace) -> int:
     from polisight.llm.stub import StubServer
 
@@ -494,29 +528,32 @@ def _cmd_llm_stub(args: argparse.Namespace) -> int:
             return 0
 
 
+def _server(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--base-url", required=True,
+                        help="OpenAI-compatible endpoint inside the network, "
+                             "e.g. http://localhost:11434/v1")
+    parser.add_argument("--model", required=True, help="tag of a model stored on that server")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--temperature", type=float, default=0.1)
+    parser.add_argument("--context-tokens", type=int, default=8192,
+                        help="context window the server uses; evidence packs are sized to fit")
+    parser.add_argument("--timeout", type=float, default=600.0)
+    parser.add_argument("--deny-tag", action="append", default=[],
+                        help="additional pattern of model tags to refuse (repeatable)")
+    parser.add_argument("--embedding-model", default="",
+                        help="model of the same server that turns passages into vectors (optional)")
+
+
 def _add_llm_commands(commands: Any) -> None:
     llm = commands.add_parser("llm", help="local language-model layer (optional)")
     actions = llm.add_subparsers(dest="llm_command", required=True)
 
-    def server(parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--base-url", required=True,
-                            help="OpenAI-compatible endpoint inside the network, "
-                                 "e.g. http://localhost:11434/v1")
-        parser.add_argument("--model", required=True, help="tag of a model stored on that server")
-        parser.add_argument("--seed", type=int, default=42)
-        parser.add_argument("--temperature", type=float, default=0.1)
-        parser.add_argument("--context-tokens", type=int, default=8192,
-                            help="context window the server uses; evidence packs are sized to fit")
-        parser.add_argument("--timeout", type=float, default=600.0)
-        parser.add_argument("--deny-tag", action="append", default=[],
-                            help="additional pattern of model tags to refuse (repeatable)")
-
     doctor = actions.add_parser("doctor", help="check the model server (run on its machine)")
-    server(doctor)
+    _server(doctor)
     doctor.set_defaults(run_command=_cmd_llm_doctor)
 
     draft = actions.add_parser("draft", help="draft texts from the released findings of a run")
-    server(draft)
+    _server(draft)
     draft.add_argument("--pack", required=True)
     draft.add_argument("--run", required=True, help="run directory after `polisight report`")
     draft.add_argument("--task", nargs="+", choices=TASKS, default=None)
@@ -535,7 +572,7 @@ def _add_llm_commands(commands: Any) -> None:
     rev.set_defaults(run_command=_cmd_llm_review)
 
     ev = actions.add_parser("eval", help="score the model against a gold file (aggregates only)")
-    server(ev)
+    _server(ev)
     ev.add_argument("--pack", required=True)
     ev.add_argument("--gold", required=True)
     ev.add_argument("--evidence", default=None,
@@ -545,16 +582,23 @@ def _add_llm_commands(commands: Any) -> None:
     ev.add_argument("--show-text", action="store_true", help="also print the generated texts")
     ev.set_defaults(run_command=_cmd_llm_eval)
 
+    texts = actions.add_parser(
+        "eval-texts", help="score the model on documents and contributions (invented texts; aggregates only)")
+    _server(texts)
+    texts.add_argument("--gold", default="reference/gold/texts.gold.yaml")
+    texts.add_argument("--out", default=None, help="directory for the answers, to read them")
+    texts.set_defaults(run_command=_cmd_llm_eval_texts)
+
     intake = actions.add_parser(
         "intake", help="propose intake fields from a policy text (nothing is saved)")
-    server(intake)
+    _server(intake)
     intake.add_argument("--text", required=True, help="file that holds the policy text")
     intake.add_argument("--lang", choices=LANGUAGES, default="en")
     intake.set_defaults(run_command=_cmd_llm_intake)
 
     explain = actions.add_parser(
         "explain", help="explain the advisor's verdicts in plain language (the verdicts do not change)")
-    server(explain)
+    _server(explain)
     explain.add_argument("--pack", required=True)
     explain.add_argument("--run", required=True)
     explain.add_argument("--data", help="data directory that holds a declared comparison pool, if any")
@@ -865,6 +909,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="compare the preparation targets only (faster)")
     rep.set_defaults(run_command=_cmd_replicate)
     _add_llm_commands(commands)
+    add_text_commands(commands, _server, _llm_config)
     _add_web_commands(commands)
     return parser
 
@@ -876,7 +921,7 @@ def main(argv: list[str] | None = None) -> int:
     except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
             DisclosureError, ReportError, ReviewError, EgressError, LLMError, DraftError, EvidenceError,
             EvalError, DatasetError, PlanError, MethodError,
-            RegistryError) as exc:
+            RegistryError, DocumentError, QualitativeError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)
         return 2

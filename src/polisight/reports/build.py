@@ -18,6 +18,7 @@ from polisight.disclosure.gate import OTHER, WITHHELD
 from polisight.reports import charts, effects
 from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
 from polisight.reports.strings import REASONS_FR, text
+from polisight.reports.texts import add_texts
 from polisight.reports.value import add_value
 
 FUNCTIONS = ("allocation", "steering", "vigilance", "accountability")
@@ -409,6 +410,7 @@ def build_report(bundle: ExportBundle, pack: Pack, lang: str) -> Report:
         builder.coverage()
     effects.add_effects(builder.report, bundle, lang)
     add_value(builder.report, bundle, lang)
+    add_texts(builder.report, bundle, lang)
     builder.limits()
     builder.annex()
     return builder.report

@@ -82,7 +82,8 @@ def test_languages_have_the_same_structure(product_exports: ExportBundle, pack: 
     for a, b in zip(english.tables(), french.tables(), strict=True):
         assert len(a.rows) == len(b.rows) and a.count_columns == b.count_columns
     same = {"mode", "k", "silhouette", "davies_bouldin", "calinski_harabasz", "segment",
-            "variable", "iforest", "documents", "version", "f_expert"}  # the same word in both languages
+            "variable", "iforest", "documents", "version", "f_expert",
+            "fam_documents", "fam_qualitative"}  # the same word in both languages
     assert [key for key, (en, fr) in STRINGS.items()
             if not en or not fr or (en == fr and key not in same)] == []
 

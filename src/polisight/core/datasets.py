@@ -42,6 +42,8 @@ SINGLE_ROLES = (
     "respondent_group",
     "contribution_id",
     "entry_period",
+    "text",
+    "language",
 )
 LIST_ROLES = ("outcome", "covariate", "cost", "equity_dimension")
 ROLES = SINGLE_ROLES + LIST_ROLES
@@ -89,6 +91,10 @@ class DatasetSpec(_Model):
     registry: bool = False  # the unit table built by the preparation engine
     source: str | None = None  # a declared source; none for the registry and for corpora
     files: list[str] = []  # corpora: file patterns in the data directory
+    # Qualitative corpora kept in tables: header of the file for each variable that has a role. Without a
+    # `text` role, each file is one contribution (the transcript of an interview, for instance).
+    columns: dict[str, str] = {}
+    names: list[str] = []  # files with one name per line, removed from the contributions; never in a pack
     period: PeriodSpec | None = None
     roles: dict[str, str | list[str]] = {}
     measured_after: list[str] = []  # cross-sections: outcomes measured after the policy started
@@ -117,6 +123,15 @@ class DatasetSpec(_Model):
                 raise ValueError("a corpus names its files with `files`")
         elif not self.registry and self.source is None:
             raise ValueError("a dataset names its `source`")
+        if self.shape != "qualitative_corpus" and (self.columns or self.names or {"text", "language"} & set(
+                self.roles)):
+            raise ValueError("`columns`, `names` and the roles `text` and `language` are for contributions")
+        if self.columns:
+            unnamed = sorted(set(variables) - set(self.columns))
+            if unnamed:
+                raise ValueError(f"`columns` gives no header for {unnamed}")
+        if "text" in self.roles and not self.columns:
+            raise ValueError("a corpus with a `text` role gives the headers of its table with `columns`")
         if self.shape in PERIOD_SHAPES and self.period is None:
             raise ValueError(f"a `{self.shape}` dataset declares the frequency of its periods")
         # Disclosure (section 3.6).

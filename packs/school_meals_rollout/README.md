@@ -7,7 +7,7 @@ are no real data behind it.
 | Dataset | Shape | File | Content |
 |---|---|---|---|
 | `schools_by_year` | unit panel, clustered by district | `school_year_records.csv` | one row per school and school year: attendance, pupils, rural or not, first year with meals |
-| `parent_consultation` | qualitative corpus | `consultation_answers.csv` | open answers of parents and teachers; located at preparation, read from the milestone that builds the qualitative analysis |
+| `parent_consultation` | qualitative corpus | `consultation_answers.csv`, `names_to_remove.txt` | 240 open answers of parents and teachers, in English and French; contact details and the listed names are removed at preparation |
 
 School codes are replaced by pseudonyms at preparation; the correspondence is written to
 the encrypted vault.
@@ -67,3 +67,45 @@ polisight report --pack packs/school_meals_rollout --run /tmp/polisight-meals/ru
 The first result gives the cost of one point of attendance for the public budget. The
 second sets the value of attendance against all costs, teachers' time included, and
 lists what is not valued. All prices, rates and values are invented.
+
+## Coding the consultation
+
+`codebook.yaml` is an example of a codebook that a person wrote. Keep yours outside the
+pack: a change to a file of the pack makes it another version of the study. The stub that
+ships with PoliSight stands for a model server here; it only matches words, and codes
+worse than a model. In another terminal:
+
+```bash
+polisight llm stub --port 11435
+```
+
+```bash
+polisight qual approve --run /tmp/polisight-meals/run --codebook packs/school_meals_rollout/codebook.yaml --by analyst
+```
+
+```bash
+polisight qual code --run /tmp/polisight-meals/run --base-url http://127.0.0.1:11435/v1 --model stub
+```
+
+```bash
+polisight qual sample --run /tmp/polisight-meals/run
+```
+
+A person now opens `qualitative/sample.csv` in the run directory, writes 1 under each code
+that applies, and 1 under `done` for each contribution read, for 50 contributions at least.
+Then:
+
+```bash
+polisight qual agreement --run /tmp/polisight-meals/run --pack packs/school_meals_rollout --by person
+```
+
+```bash
+polisight run --pack packs/school_meals_rollout --run /tmp/polisight-meals/run --method qualitative.themes
+```
+
+```bash
+polisight report --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
+```
+
+Without the filled sheet the last three commands work as well: every theme stays a candidate,
+"agreement not assessed".
