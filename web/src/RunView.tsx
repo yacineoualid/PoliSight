@@ -6,13 +6,15 @@ import {
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
   type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { useI18n } from "./i18n";
+import { PlanEditor } from "./PlanEditor";
 import { PolicyTab, QuestionsTab } from "./Questions";
 import { WriteRecommendation } from "./Recommendations";
+import { LibraryTab, LinkageTab, VoicesTab } from "./Texts";
 import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
   | "advisor"
-  | "reports" | "compare" | "questions" | "policy";
+  | "reports" | "compare" | "questions" | "policy" | "plan" | "library" | "voices" | "linkage";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
 const groupOf = (name: string): Tab => {
@@ -28,10 +30,17 @@ const tabsFor = (me: Me, overview: Overview): Tab[] => {
   const has = (tab: Tab) => overview.tables.some((name) => groupOf(name) === tab);
   const tabs: Tab[] = overview.questions > 0 ? ["overview", "questions", "policy"] : ["overview"];
   if (me.role === "analyst") tabs.push("quality");
+  if (me.role === "analyst" && overview.linkage) tabs.push("linkage");
+  if (me.role !== "decision_maker") {
+    tabs.push("advisor");
+    if (overview.questions > 0) tabs.push("plan");
+    tabs.push("library");
+    if (overview.contributions) tabs.push("voices");
+  }
   for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
   tabs.push("findings", "insights");
   if (me.role !== "decision_maker" || overview.reviewed_reports.length > 0) tabs.push("reports");
-  if (me.role !== "decision_maker") tabs.push("compare", "advisor");
+  if (me.role !== "decision_maker") tabs.push("compare");
   return tabs;
 };
 
@@ -552,37 +561,38 @@ function PlanCard({ run, me, onChange }: { run: number; me: Me; onChange: () => 
   const [plan, reload] = useLoad(() => api.plan(run), [run]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const start = async (locked: boolean) => {
+  const start = async (begin: () => Promise<{ job: number }>) => {
     setBusy(true); setError("");
     try {
-      const { job } = await (locked ? api.continuePlan(run) : api.lockPlan(run));
+      const { job } = await begin();
       const done = await waitForJob(job, () => undefined);
       if (done.status !== "done") setError(done.error);
       reload(); onChange();
     } catch (caught) { setError((caught as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Async value={plan}>{(data) => data.entries.length === 0 ? null : (
+    <Async value={plan}>{(data) => (
       <section className="card" data-testid="plan-card" data-locked={data.lock !== null}>
         <h2>{t("planTitle")}</h2>
-        <ul>{data.entries.map((entry) => (
-          <li key={`${entry.question}${entry.method}`}>
+        {(data.lock || me.role !== "analyst") && <ul>{data.entries.map((entry, index) => (
+          <li key={index}>
             {data.questions[entry.question]?.[lang] ?? data.questions[entry.question]?.en ?? entry.question}{" — "}
             {data.methods[entry.method]?.[lang] ?? entry.method};{" "}
             {data.outcomes[entry.primary_outcome ?? ""]?.[lang] ?? entry.primary_outcome}
-          </li>))}</ul>
+          </li>))}</ul>}
         {data.lock
           ? <p className="muted">{t("planLocked", { who: data.lock.by, when: date(data.lock.at) })} <code>{data.lock.hash.slice(0, 16)}</code></p>
-          : <p className="muted">{t("planHelp")}</p>}
+          : <p className="muted">{me.role === "analyst" ? t("planEditHelp") : ""} {t("planHelp")}</p>}
         {data.deviations.map((d) => <p key={d.id} className="muted">{d.id}: {d.what}. {d.why}</p>)}
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && !data.stopped && <p className="error" role="alert">{error}</p>}
+        {data.stopped && <div data-testid="plan-stopped"><p className="error" role="alert">{t("planStopped")} {data.stopped}</p>
+          {me.role === "analyst" && <button type="button" disabled={busy} onClick={() => void start(() => api.continuePlan(run))}>{t(busy ? "planRunning" : "planAgain")}</button>}</div>}
         {me.role === "analyst" && !data.lock &&
-          <button type="button" className="primary" disabled={busy} onClick={() => start(false)} data-testid="lock-plan">
-            {t(busy ? "planRunning" : "planLock")}</button>}
+          <PlanEditor run={run} proposed={data.entries} busy={busy} onLock={(body) => void start(() => api.lockPlan(run, body))} />}
         {data.lock && data.waiting.length > 0 && (
           <div data-testid="waiting">
             <p className="muted">{t("planWaiting")} {data.waiting.map((id) => data.methods[id]?.[lang] ?? id).join(", ")}.</p>
-            {me.role === "analyst" && <button type="button" className="primary" disabled={busy} onClick={() => start(true)}
+            {me.role === "analyst" && <button type="button" className="primary" disabled={busy} onClick={() => void start(() => api.continuePlan(run))}
               data-testid="continue-plan">{t(busy ? "planRunning" : "planContinue")}</button>}
           </div>)}
       </section>)}</Async>
@@ -1015,7 +1025,11 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           {current === "insights" && <InsightsTab run={run} me={me} />}
           {current === "reports" && <ReportsTab run={run} overview={data} />}
           {current === "compare" && <CompareTab run={run} overview={data} />}
-          {current === "advisor" && <><AdvisorTab run={run} /><PlanCard run={run} me={me} onChange={reload} /></>}
+          {current === "advisor" && <AdvisorTab run={run} />}
+          {current === "plan" && <PlanCard run={run} me={me} onChange={reload} />}
+          {current === "library" && <LibraryTab run={run} me={me} onChange={reload} />}
+          {current === "voices" && <VoicesTab run={run} me={me} onChange={reload} />}
+          {current === "linkage" && <LinkageTab run={run} />}
         </>
       );
     }}</Async>

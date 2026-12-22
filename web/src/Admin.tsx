@@ -113,6 +113,7 @@ function LanguageModel() {
   const [current, reload] = useLoad(api.llm, []);
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
+  const [embedding, setEmbedding] = useState("");
   const [error, setError] = useState("");
   const [check, setCheck] = useState<{ usable: boolean; lines: string[] } | null>(null);
   const guard = async (action: () => Promise<unknown>) => {
@@ -124,7 +125,7 @@ function LanguageModel() {
       <p className="note">{t("llmNote")}</p>
       <Async value={current}>{(settings) => (
         <p data-testid="llm-current">{settings.base_url
-          ? <><code>{settings.base_url}</code> · <code>{settings.model}</code></>
+          ? <><code>{settings.base_url}</code> · <code>{settings.model}</code>{settings.embedding_model && <> · <code>{settings.embedding_model}</code></>}</>
           : <span className="muted">{t("notConfigured")}</span>}</p>
       )}</Async>
       <label>{t("baseUrl")}
@@ -132,9 +133,10 @@ function LanguageModel() {
                onChange={(e) => setBaseUrl(e.target.value)} />
       </label>
       <label>{t("modelTag")}<input name="model" value={model} dir="ltr" onChange={(e) => setModel(e.target.value)} /></label>
+      <label>{t("embeddingModel")}<input name="embedding_model" value={embedding} dir="ltr" onChange={(e) => setEmbedding(e.target.value)} /></label>
       {error && <p className="error" role="alert" data-testid="llm-error">{error}</p>}
       <div className="actions">
-        <button type="button" className="primary" onClick={() => guard(() => api.setLlm(baseUrl, model))} data-testid="llm-save">{t("save")}</button>
+        <button type="button" className="primary" onClick={() => guard(() => api.setLlm(baseUrl, model, embedding))} data-testid="llm-save">{t("save")}</button>
         <button type="button" onClick={() => guard(async () => setCheck(await api.checkLlm()))}>{t("check")}</button>
         <button type="button" onClick={() => guard(api.clearLlm)}>{t("remove")}</button>
       </div>
@@ -148,9 +150,37 @@ function LanguageModel() {
   );
 }
 
+/** Raw files that analysts sent: what is there, since when, and a way to remove it. Never what they hold. */
+function Uploads() {
+  const { t, num, day } = useI18n();
+  const [state, reload] = useLoad(api.uploads, []);
+  const [error, setError] = useState("");
+  return (
+    <section className="card" data-testid="uploads">
+      <p className="note">{t("uploadsAdmin")}</p>
+      <Async value={state}>{(data) => (
+        <>
+          <p>{t("uploadsAre")} <Badge tone={data.enabled ? "candidate" : "validated"}>{t(data.enabled ? "uploadsOn" : "uploadsClosed")}</Badge> <span className="muted">{t("uploadsSetting")}</span></p>
+          {data.files.length === 0 ? <p className="muted">{t("noUploads")}</p> : (
+            <div className="table-wrap"><table>
+              <thead><tr><th>{t("study")}</th><th>{t("file")}</th><th className="num">{t("size")}</th><th className="num">{t("age")}</th><th /></tr></thead>
+              <tbody>{data.files.map((file) => (
+                <tr key={`${file.draft}-${file.name}`}><td>{file.title}</td><td dir="ltr">{file.name}</td>
+                  <td className="num">{num(Math.ceil(file.size / 1024), 0)} kB</td><td className="num">{day(file.at)}</td>
+                  <td><button type="button" onClick={async () => {
+                    setError("");
+                    try { await api.deleteFile(file.draft, file.name); reload(); } catch (caught) { setError((caught as Error).message); }
+                  }}>{t("delete")}</button></td></tr>))}</tbody></table></div>)}
+        </>)}</Async>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export function Admin({ tab }: { tab: string }) {
   const { t } = useI18n();
-  const tabs: [string, string][] = [["users", t("users")], ["audit", t("auditLog")], ["llm", t("languageModel")]];
+  const tabs: [string, string][] = [["users", t("users")], ["audit", t("auditLog")], ["llm", t("languageModel")],
+    ["uploads", t("uploadedFiles")]];
   const current = tabs.some(([name]) => name === tab) ? tab : "users";
   return (
     <>
@@ -165,6 +195,7 @@ export function Admin({ tab }: { tab: string }) {
       {current === "users" && <Users />}
       {current === "audit" && <AuditLog />}
       {current === "llm" && <LanguageModel />}
+      {current === "uploads" && <Uploads />}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Admin } from "./Admin";
+import { Builder } from "./Builder";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { DIRECTION, I18nContext, LANGS, makeI18n, useI18n } from "./i18n";
 import { Recommendations } from "./Recommendations";
@@ -98,6 +99,7 @@ export function App() {
   if (me) {
     if (me.role === "administrator") page = <Admin tab={route[1] ?? "users"} />;
     else if (route[0] === "runs" && route[1]) page = <RunView me={me} run={Number(route[1])} tab={route[2] ?? ""} />;
+    else if (route[0] === "drafts" && route[1] && me.role === "analyst") page = <Builder key={route[1]} draft={Number(route[1])} />;
     else if (route[0] === "recommendations") page = <Recommendations />;
     else page = <Studies me={me} />;
   }

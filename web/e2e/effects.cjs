@@ -51,7 +51,7 @@ async function study(page, title, pack, data, number) {
   await page.click(`[data-testid="study-${number}"] [data-testid="start-run"]`);
   await page.waitForSelector(`[data-testid="run-${number}"] a`, { timeout: 300000 });
   await page.click(`[data-testid="run-${number}"] a`);
-  await openTab(page, "advisor");
+  await openTab(page, "plan");
   await page.waitForSelector('[data-testid="plan-card"][data-locked="false"]');
   await page.click('[data-testid="lock-plan"]');
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });

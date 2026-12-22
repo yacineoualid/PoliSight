@@ -27,7 +27,7 @@ LETTERS = REPO / "packs" / "reminder_letter_trial"
 
 
 def column(header: str, name: str, kind: str = "number", **more: Any) -> dict[str, Any]:
-    return {"header": header, "name": name, "type": kind, **more}
+    return {"header": header, "name": name, "type": kind, "when": "before", **more}
 
 
 def trial(file: str) -> dict[str, Any]:

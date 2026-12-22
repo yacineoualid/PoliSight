@@ -24,6 +24,11 @@ Text = dict[str, str]
 NAME = r"^[a-z][a-z0-9_]{0,49}$"
 
 
+# When a variable of the register must have been recorded, by role.
+MOMENTS = {"covariate": "before", "equity_dimension": "before", "stratum": "before",
+           "running_variable": "before", "treatment": "policy", "treatment_received": "policy"}
+
+
 class DraftError(ValueError):
     """What is declared does not make a study yet. The message says what to change."""
 
@@ -39,8 +44,9 @@ class DraftColumn(_Model):
     type: Literal["number", "yes_no", "date", "label", "text"] = "label"
     identifier: Literal["none", "direct", "quasi"] = "none"
     role: str = ""  # a role of the dataset, or empty
-    # Characteristic recorded before, what the policy gives, or result measured after.
-    when: Literal["before", "policy", "after"] = "before"
+    # Characteristic recorded before, what the policy gives, or result measured after. It is never assumed:
+    # a result taken for a characteristic would describe the population by what the policy did to it.
+    when: Literal["", "before", "policy", "after"] = ""
     yes: str = ""  # the word that means yes, when the column is not written 1 and 0
     no: str = ""
 
@@ -97,6 +103,7 @@ class Draft(_Model):
     documents: list[str] = []  # files of the evidence library
     names: str = ""  # a file with one name per line, removed from the contributions
     evaluation: dict[str, Any] = {}
+    economics: dict[str, Any] = {}  # discount rate and worth of a result, each with its source
     min_cell: int = Field(default=MIN_CELL_FLOOR, ge=MIN_CELL_FLOOR, le=100)
 
     @model_validator(mode="after")
@@ -205,12 +212,23 @@ def _register(draft: Draft, table: DraftTable, pack: dict[str, Any]) -> None:
         origin |= {c.name: other.id for c in taken}
     # A date is a step towards another variable, not a characteristic that can be compared.
     kept = [c for c in kept if c.type != "date"]
+    unsaid = [c.name for c in kept if not c.when]
+    if unsaid:
+        raise DraftError(f"say when each column was recorded (before the policy, by it, or after it): "
+                         f"{', '.join(unsaid)}")
+    for column in kept:
+        needed = MOMENTS.get(column.role)
+        if needed and column.when != needed:
+            raise DraftError(f"`{column.name}`: " + (
+                "a characteristic that serves to compare units was recorded before the policy. One recorded "
+                "later may be a consequence of it" if needed == "before" else
+                "what the policy gives is recorded by the policy itself"))
     before = [c for c in kept if c.when == "before" and c.role not in ("cluster", "stratum", "entry_period")]
     if len([c for c in before if c.type in ("number", "yes_no", "label")]) < 2:
         raise DraftError("the register needs at least two characteristics recorded before the policy: the "
                          "description of the population is built on them")
     pack["population"] = table.id
-    pack["unit"] = {"id": "unit", "label": draft.unit or {"en": "unit", "fr": "unité"}}
+    pack["unit"] = {"id": "unit", "label": table.entity or draft.unit or {"en": "unit", "fr": "unité"}}
     pack["blocks"] = {block: [c.name for c in kept if c.when == when]
                       for block, when in (("A", "before"), ("B", "policy"), ("C", "after"), ("D", ""))}
     pack["study_table"] = {"keep": [c.name for c in kept]}
@@ -224,7 +242,7 @@ def _register(draft: Draft, table: DraftTable, pack: dict[str, Any]) -> None:
     block_of = {"before": "A", "policy": "B", "after": "C"}
     pack["dictionary"] = [{
         "variable": c.name, "block": block_of[c.when], "source": origin[c.name],
-        "transformation": said[c.type], "measured": "after" if c.when == "after" else "before"} for c in kept]
+        "transformation": said[c.type], **({} if c.when == "policy" else {"measured": c.when})} for c in kept]
     equity = [c.name for c in kept if c.role == "equity_dimension"]
     if equity:
         pack["equity_dimensions"] = equity
@@ -287,8 +305,9 @@ def to_pack(draft: Draft) -> dict[str, Any]:
                                          "files": list(draft.documents)}
     if not pack["datasets"]:
         raise DraftError("the study has no data yet: add a file")
-    if draft.evaluation:
-        pack["evaluation"] = draft.evaluation
+    for name, declared in (("evaluation", draft.evaluation), ("economics", draft.economics)):
+        if declared:
+            pack[name] = declared
     return {k: v for k, v in pack.items() if v not in ({}, [])}
 
 

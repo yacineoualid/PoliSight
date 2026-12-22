@@ -96,8 +96,8 @@ fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; font-s
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
 .tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-block-end: 1px solid var(--line); margin-block-end: 1.25rem; }
-.tabs a { padding: 0.5rem 0.75rem; text-decoration: none; color: var(--ink-2); white-space: nowrap; border-block-end: 2px solid transparent; }
-.tabs a[aria-current="page"] { color: var(--ink); border-block-end-color: var(--accent); font-weight: 600; }
+.tabs a, .tabs .tab { padding: 0.5rem 0.75rem; text-decoration: none; color: var(--ink-2); white-space: nowrap; border-block-end: 2px solid transparent; }
+.tabs a[aria-current="page"], .tabs .tab[aria-current="step"] { color: var(--ink); border-block-end-color: var(--accent); font-weight: 600; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin-block-end: 1rem; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1rem; display: grid; }
@@ -193,3 +193,22 @@ section > h2 { margin-block-start: 1.5rem; }
 .follow { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.6rem; align-items: end; }
 .follow input, .follow select { width: 100%; min-width: 0; }
 .follow { max-width: 62rem; }
+
+/* Forms made of short lines: creation of a study, plan, rules. */
+.nested { background: var(--wash); display: grid; gap: 0.7rem; padding: 0.8rem 1rem; margin-block: 0.7rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; margin-block: 0.5rem; }
+.row > label { flex: 1 1 11rem; max-inline-size: 22rem; min-inline-size: 0; }
+.row > label > select, .row > label > input { inline-size: 100%; }
+.row > strong { min-inline-size: 2.6rem; align-self: center; }
+.row > input:not([size]) { flex: 1 1 14rem; }
+.rule { display: grid; gap: 0.3rem; justify-items: start; margin-block: 0.4rem; }
+.form > *, .nested > * { min-inline-size: 0; }
+[data-testid="builder"] fieldset, [data-testid="builder"] details { margin-block: 0.9rem; }
+[data-testid="step-policy"] { max-inline-size: 52rem; }
+.mapping td { vertical-align: top; }
+.mapping select, .mapping input:not([type="checkbox"]) { max-inline-size: 11rem; }
+.mapping .unused { opacity: 0.55; }
+.plain { list-style: none; padding: 0; display: grid; gap: 0.4rem; }
+.contribution { margin: 0.7rem 0; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.tabs .tab { border: 0; border-block-end: 2px solid transparent; background: none; font: inherit; border-radius: 0; }
+.tabs .tab[aria-current="step"] { border-block-end-color: var(--accent); font-weight: 600; }

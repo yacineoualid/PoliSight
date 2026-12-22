@@ -113,6 +113,14 @@ def _type(values: pd.Series) -> str:
     return "text" if sample.str.split().str.len().mean() > 6 else "label"
 
 
+def _words(filled: pd.Series) -> dict[str, str]:
+    """How yes and no are written, when it is not 1 and 0. Both come from a closed list of words."""
+    said = {str(v).strip() for v in filled.unique()}
+    yes = [w for w in said if w.lower() in YES - {"1"}]
+    no = [w for w in said if w.lower() in NO - {"0"}]
+    return {"yes": yes[0], "no": no[0]} if len(yes) == len(no) == 1 else {}
+
+
 def describe(path: Path, sheet: str | None = None, skip_rows: int = 0) -> dict[str, Any]:
     """Columns of a file: type, share of empty cells, number of distinct values, and what each may be."""
     table = read(path, sheet, skip_rows)
@@ -143,7 +151,8 @@ def describe(path: Path, sheet: str | None = None, skip_rows: int = 0) -> dict[s
         out.append({
             "header": str(header), "name": variable_name(str(header), taken), "type": kind,
             "empty_pct": round(100 * float(values.isna().mean()), 1), "distinct": int(filled.nunique()),
-            "period": period, "identifier": "direct" if direct else "none", "reasons": reasons})
+            "period": period, "identifier": "direct" if direct else "none", "reasons": reasons,
+            **(_words(filled) if kind == "yes_no" else {})})
     return {"file": path.name, "sheet": sheet, "skip_rows": skip_rows,
             "rows": rows, "complete": rows < SAMPLE, "columns": out,
             **(dialect(path) if path.suffix == ".csv" else {})}

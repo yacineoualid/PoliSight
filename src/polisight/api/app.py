@@ -405,7 +405,8 @@ def create_app(settings: Settings) -> FastAPI:
             counts[finding["status"]] = counts.get(finding["status"], 0) + 1
         return {**run_public(run), "study": {"id": study.id, "title": study.title, "pack": pack.title,
                                              "unit": pack.unit.get("label", {})},
-                "questions": len(pack.evaluation.questions),
+                "questions": len(pack.evaluation.questions), "linkage": bool(pack.linkage),
+                "contributions": any(d.shape == "qualitative_corpus" for d in pack.datasets.values()),
                 "min_cell": files["min_cell"], "tables": sorted(files["tables"]),
                 "withheld_cells": files["withheld_cells"], "reports": reports,
                 "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
@@ -451,14 +452,21 @@ def create_app(settings: Settings) -> FastAPI:
         waiting = {r["id"] for r in records if r["status"] == "waiting"}
         return [m for m in dict.fromkeys(e.method for e in lock.plan.entries) if m in waiting]
 
+    def stopped(run: Run) -> str:
+        with db.session() as session:
+            last = session.scalars(select(Job).where(Job.run_pk == run.id, Job.kind == "impact")
+                                   .order_by(Job.id.desc()).limit(1)).first()
+        return last.error if last is not None and last.status == "failed" else ""
+
     @app.get("/api/runs/{run_pk}/plan")
     def analysis_plan(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
-        """The locked plan of the run, or the analyses that the pack proposes."""
+        """The locked plan of the run, or the analyses that the pack proposes; and why its analyses
+        stopped, when they did."""
         run = get_run(run_pk, user, "plan")
         pack, lock = pack_of(run), run_lock(Path(run.directory))
         entries = [e.model_dump() for e in lock.plan.entries] if lock else pack_entries(pack)
         return {"entries": entries, "lock": lock.lock.model_dump() if lock else None,
-                "waiting": waiting_methods(Path(run.directory)),
+                "waiting": waiting_methods(Path(run.directory)), "stopped": stopped(run) if lock else "",
                 "deviations": deviations(Path(run.directory)),
                 "questions": {q.id: q.text for q in pack.evaluation.questions},
                 "outcomes": {i.id: i.label for i in pack.evaluation.indicators},
@@ -466,12 +474,14 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/runs/{run_pk}/plan/continue")
     def run_what_waited(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
-        """Run the analyses of the locked plan that needed an accepted effect."""
+        """Run the analyses of the locked plan that needed an accepted effect, or all of them again when
+        they stopped before their end."""
         run = get_run(run_pk, user, "plan")
         waiting = waiting_methods(Path(run.directory))
-        if not waiting:
+        if not waiting and not stopped(run):
             raise HTTPException(400, "no analysis of the plan is waiting")
-        job = enqueue(db, "impact", run.id, user.username, by=user.username, methods=waiting)
+        some = {"methods": waiting} if waiting else {}
+        job = enqueue(db, "impact", run.id, user.username, by=user.username, **some)
         db.audit(user.username, user.role, "plan_continued", study_id=run.study_id, run_pk=run.id,
                  methods=len(waiting))
         return {"job": job}

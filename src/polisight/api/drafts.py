@@ -180,7 +180,7 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
     def remove(number: int, name: str, user: User = Depends(tools.require("analyst", "administrator"))
                ) -> dict[str, bool]:
         path = path_of(number, name)
-        path.unlink()
+        files.delete(folder(number), path.name)
         db.audit(user.username, user.role, "file_deleted", draft=number, name=path.name)
         return {"ok": True}
 

@@ -80,7 +80,7 @@ async function openRun(page, tab, selector) {
 
   await signIn(page, SECOND, "analyst");
   // The proposed plan is locked and run, then the first effect is shown with its chart.
-  await openRun(page, "advisor", '[data-testid="plan-card"]');
+  await openRun(page, "plan", '[data-testid="plan-card"]');
   await shot("advisor");
   if (await page.locator('[data-testid="lock-plan"]').count()) await page.click('[data-testid="lock-plan"]');
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
