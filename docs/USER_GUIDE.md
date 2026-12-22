@@ -95,6 +95,12 @@ of the beneficiaries only, a group too small to describe.
 
 ## Preparing an impact evaluation (analyst, reviewer)
 
+The tab *Design advisor* lists every evaluation design PoliSight knows and
+says, for this study, whether it is feasible, feasible on conditions or not
+feasible, with the reason and the data that would change the answer. The
+verdicts come from a table of rules, not from a model; their thresholds are
+conventions. No effect is estimated there.
+
 The tab *Impact evaluation: readiness* is not part of the analysis. It
 answers one question: if the organisation wants to measure what the programme
 changes, what is needed, and what is already there?

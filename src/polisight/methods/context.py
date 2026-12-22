@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 import pandas as pd
 
+from polisight.advisor.facts import dataset_path
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack
 from polisight.evaluation.plan import LockedPlan, PlanError
@@ -24,7 +25,6 @@ from polisight.findings.model import (
     resolve_status,
 )
 from polisight.methods.spec import MethodSpec
-from polisight.prep.datasets import DIRECTORY as DATASETS
 from polisight.prep.datasets import period_of, to_periods
 
 STUDY_ID = "study_id"
@@ -175,11 +175,7 @@ class MethodContext:
         columns: list[str] = []
         for role in wanted:
             columns += spec.many(role) or [str(spec.one(role))]
-        path = (
-            self.run_dir / "store" / "study_table.csv"
-            if spec.registry
-            else self.run_dir / "results" / DATASETS / f"{name}.csv"
-        )
+        path = dataset_path(self.run_dir, name, spec)
         if not path.exists():
             raise MethodError(f"dataset `{name}` was not prepared in this run")
         table = pd.read_csv(path)

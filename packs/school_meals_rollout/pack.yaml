@@ -1,0 +1,120 @@
+# Study pack: school meals rolled out by district in phases (fictional).
+# A fifth case: a phased roll-out. Schools are observed every year; districts enter the
+# programme at three dates and some never do. There are no real data behind it;
+# `polisight synth` writes them.
+
+schema_version: 2
+id: school_meals_rollout
+version: 1.0.0
+title:
+  en: School meals rolled out by district (fictional)
+  fr: Repas scolaires déployés par district (fictif)
+seed: 42
+
+policy:
+  title: {en: Free school meals in primary schools}
+  summary:
+    en: >-
+      Primary schools of a district serve a free meal from the year their district enters the
+      programme. Districts entered in three waves; the remaining districts are not covered yet.
+  kind: service
+  applies_to:
+    level: place
+    entity: {id: school_district, label: {en: district}}
+    eligibility:
+      text: {en: Every primary school of a district that has entered the programme}
+  timing:
+    start: 2019-09-01
+    phases:
+      - {id: wave1, start: 2019-09-01, covers: {en: First wave of districts}}
+      - {id: wave2, start: 2021-09-01, covers: {en: Second wave}}
+      - {id: wave3, start: 2023-09-01, covers: {en: Third wave}}
+  assignment:
+    mechanism: phased_rollout
+    rollout: {level: place, order_decided_by: criteria}
+  objectives:
+    - {id: O1, text: {en: Raise attendance in primary schools}}
+  intended_outcomes:
+    - {id: Y1, text: {en: Attendance rises in schools that serve the meal}, direction: increase,
+       objective: O1}
+  costs:
+    currency: fictional unit
+    price_year: 2019
+    items:
+      - {id: c_meals, label: {en: Meals and kitchens}, kind: budget,
+         by_year: {2019: 900000, 2020: 950000, 2021: 1900000, 2022: 1950000, 2023: 2900000, 2024: 2950000},
+         source: {text: Programme budget (fictional)}}
+  jurisdiction: none (fictional)
+
+sources:
+  school_years:
+    description: Yearly records of the education authority, one row per school and school year
+    file: {patterns: ["school_year_records*.csv"]}
+    columns:
+      school_code: {source: "School code", identifier: direct}
+      school_district: {source: "District", identifier: quasi}
+      school_year: {source: "School year (start)"}
+      meals_first_year: {source: "First year with meals"}
+      attendance_rate_pct: {source: "Attendance rate (%)"}
+      pupils_enrolled: {source: "Pupils enrolled"}
+      rural_school: {source: "Rural (1/0)"}
+
+datasets:
+  schools_by_year:
+    description: Attendance by school and school year
+    shape: unit_panel
+    entity: {id: school, kind: organisation, label: {en: school, fr: école}}
+    source: school_years
+    period: {frequency: year}
+    roles:
+      unit_id: school_code
+      period: school_year
+      cluster: school_district
+      treatment_start: meals_first_year
+      outcome: [attendance_rate_pct]
+      covariate: [pupils_enrolled, rural_school]
+  parent_consultation:
+    description: Open answers of parents and teachers to a consultation on the meals
+    shape: qualitative_corpus
+    files: ["consultation_answers*.csv"]
+    roles:
+      contribution_id: answer_number
+      respondent_group: respondent_kind
+
+evaluation:
+  theory_of_change:
+    nodes:
+      - {id: A1, level: activity, text: {en: A free meal is served every school day}}
+      - {id: P1, level: output, text: {en: Pupils eat at school}}
+      - {id: R1, level: outcome, text: {en: Attendance rises}, indicator: IND1}
+    links:
+      - {source: A1, target: P1}
+      - {source: P1, target: R1, assumption: {en: The meal is a reason to come to school}}
+  indicators:
+    - {id: IND1, label: {en: Attendance rate}, dataset: schools_by_year, variable: attendance_rate_pct,
+       unit: "%", direction: increase}
+  questions:
+    - id: EQ1
+      criterion: effectiveness
+      type: effect_on_outcome
+      text: {en: "Did the meals raise attendance in the schools that serve them?"}
+      nodes: [R1]
+      primary_outcome: IND1
+    - id: EQ2
+      criterion: sustainability
+      type: persistence
+      text: {en: "Does the gain in attendance last after the first year?"}
+      primary_outcome: IND1
+    - id: EQ3
+      criterion: relevance
+      type: perception_and_experience
+      text: {en: "What do parents and teachers say about the meals?"}
+    - id: EQ4
+      criterion: efficiency
+      type: value_for_money
+      text: {en: "What does one point of attendance cost?"}
+
+privacy:
+  profile: generic_minimum_cell
+  min_cell: 5
+  pseudonym: {prefix: SC, width: 4}

@@ -135,6 +135,19 @@ Evidence that the existing packs are unchanged: on the same data files and the s
 
 Not delivered in milestone 8 (section 18): preparation of unit panels, surveys and event logs; reading of corpora; the advisor's verdicts; reports by question; database tables and views for plans; the installable example plug-in. A study without a unit registry is not offered in the web interface yet.
 
+Milestone 9 (design advisor)
+
+- `polisight.advisor`: facts (intake and counts), the decision table (65 rows, each with reason and remedy in English and French), thresholds, minimum detectable effect, advice by design and by evaluation question. `polisight advise`; `evaluation/advice.json`; the evaluation matrix carries the verdicts.
+- Unit panels are prepared: pseudonymised identifiers, correspondence in the vault, table in zone A.
+- Packs `study_grant_threshold` (threshold rule, partial take-up, unit registry) and `school_meals_rollout` (phased roll-out by district, unit panel, consultation), each with a generator and planted effects.
+- Language layer: `polisight llm intake` (proposals for the intake, each quoting the text) and `polisight llm explain` (explanation of the verdicts that cannot change them); the stub answers both.
+- Web application: a "Design advisor" tab for analysts and reviewers, route `/api/runs/{id}/advice`.
+- Verdicts on the shipped packs (synthetic data): regulation on places: difference in differences on places, synthetic control and interrupted series feasible on conditions, six treated places so resampling inference; threshold rule: fuzzy discontinuity preferred to matching; roll-out: staggered entry feasible, plain difference in differences not; second pack: matching and difference in differences on conditions, with the six readiness conditions of milestone 7 unchanged; first pack: no impact design, and what to collect.
+- Tests: 335 (83 new): `pytest -m advisor` (81 in `tests/test_advisor.py`), one API test, one changed test of milestone 8.
+- No dependency added. Decisions: `docs/SPEC_PHASE2.md` section 19.
+
+Not delivered in milestone 9 (section 19): the smallest detectable effect of a synthetic control and of an interrupted series; the intake form in the browser.
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -188,7 +201,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestone 8 is built; the next step is milestone 9, the design advisor: facts, the decision table with one test per row, the minimum detectable effect, and the two remaining synthetic packs. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 and 9 are built; the next step is milestone 10, impact designs on unit-level data (to be split in two pull requests, 10a and 10b), which adds the first dependencies of phase 2 and applies the rule changes of section 12. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

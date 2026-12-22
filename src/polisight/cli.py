@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from polisight import __version__
+from polisight.advisor.advise import needs_readiness, write_advice
 from polisight.analysis.pipeline import AnalysisError, analyse
 from polisight.core.migrate import upgrade_pack
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
-from polisight.counterfactual import CounterfactualError
+from polisight.counterfactual import CounterfactualError, assess
 from polisight.disclosure.export import DisclosureError
 from polisight.disclosure.scan import scan_exports
 from polisight.evaluation.matrix import unanswerable, without_method
@@ -31,6 +32,7 @@ from polisight.evaluation.plan import (
     read_lock,
     write_lock,
 )
+from polisight.llm.assist import explain_advice, extract_intake
 from polisight.llm.client import Client, LLMConfig, LLMError
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError
@@ -79,12 +81,16 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
         # Places of a public aggregate are not units: their count is not a protected cell.
         public = item["disclosure"] == "public_aggregate"
         treated = item["treated_places"] if public else mask(item["treated_places"], pack.privacy.min_cell)
+        entity = item.get("entity", "place")
         print(f"dataset `{name}`: {item['shape']}, {item['disclosure']}, {item['rows']} rows, "
-              f"{item['places']} places, {item['periods']} periods "
+              f"{item['places']} {entity}s, {item['periods']} periods "
               f"({item['first_period']} to {item['last_period']}), "
-              f"missing periods {item['missing_periods']}, treated places {treated}")
+              f"missing periods {item['missing_periods']}, treated {entity}s {treated}")
     if not pack.has_registry:
-        print("no unit registry in this study: no study table, no vault")
+        units = any(item.get("entity") == "unit" for item in summary.get("datasets", {}).values())
+        print("no unit registry in this study: no study table"
+              + ("; unit identifiers are pseudonymised, their correspondence is in the vault" if units
+                 else ", no vault"))
         print(f"journal entries: {summary['journal_entries']}   audit checkpoints: "
               f"{summary['audit_checkpoints']}")
         return 0
@@ -246,6 +252,59 @@ def _cmd_pack_upgrade(args: argparse.Namespace) -> int:
     return 0
 
 
+def _readiness(pack: Any, run: Path, data: str | None) -> dict[str, Any] | None:
+    """Readiness of a declared comparison pool, read by its own module and handed to the advisor."""
+    if not needs_readiness(pack, run):
+        return None
+    return assess(run, pack, Path(data) if data else None)
+
+
+def _cmd_advise(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    run = Path(args.run)
+    if not (run / "registry.json").exists():
+        raise MethodError("not a prepared run directory")
+    advice = write_advice(pack, run, _readiness(pack, run, args.data), methods=load_registry())
+    lang = args.lang
+    print(f"pack {pack.id} {pack.version}  advice written to evaluation/advice.json")
+    if advice["intake_undeclared"]:
+        print(f"intake fields left undeclared (read as unknown): {', '.join(advice['intake_undeclared'])}")
+    for condition in advice["readiness"]:
+        print(f"readiness  {condition['id']}: {condition['status']}  ({condition['detail'][lang]})")
+    for entry in advice["designs"]:
+        where = f" on `{entry['dataset']}`" if entry["dataset"] else ""
+        pending = entry["verdict"] != "N" and not entry["method_registered"]
+        print(f"{entry['verdict']}  {entry['design']}{where}  row {entry['row']}: {entry['reason'][lang]}"
+              + ("  [method not yet available]" if pending else ""))
+        if entry["verdict"] == "N" and entry["remedy"]:
+            print(f"     would change it: {entry['remedy'][lang]}")
+        for condition in entry["conditions"]:
+            print(f"     {condition['row']}: {condition['text'][lang]}")
+        mde = entry.get("minimum_detectable_effect")
+        if mde and mde["in_standard_deviations"] is not None:
+            units = mde["in_outcome_units"]
+            print(f"     smallest detectable effect: {mde['in_standard_deviations']} standard deviations"
+                  + (f" = {units} in the unit of the outcome" if units else "")
+                  + f" (variance from: {mde['variance_from']}; {mde['note']})")
+        elif mde:
+            print(f"     smallest detectable effect: {mde['note']}")
+    for question in advice["questions"]:
+        if question["answerable"]:
+            designs = ", ".join(f"{d['design']} ({d['verdict']})" for d in question["feasible"])
+            print(f"question {question['question']} ({question['criterion']}): {designs}; "
+                  f"preferred {question['preferred']}")
+        else:
+            print(f"question {question['question']} ({question['criterion']}): cannot be answered with the "
+                  f"data declared")
+            for blocked in question["not_feasible"]:
+                extra = f" Would change it: {blocked['remedy'][lang]}" if blocked["remedy"] else ""
+                print(f"     {blocked['design']} row {blocked['row']}: {blocked['reason'][lang]}{extra}")
+    print(f"questions that cannot be answered with the data declared: "
+          f"{', '.join(advice['unanswerable']) or 'none'}")
+    print(advice["note"])
+    return 0
+
+
 def _cmd_replicate(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     rows = replication_rows(pack, Path(args.data), analysis=not args.preparation_only)
@@ -305,6 +364,34 @@ def _llm_config(args: argparse.Namespace) -> LLMConfig:
     return LLMConfig(base_url=args.base_url, model=args.model, seed=args.seed,
                      temperature=args.temperature, context_tokens=args.context_tokens,
                      timeout=args.timeout, deny_tags=tuple(args.deny_tag))
+
+
+def _cmd_llm_intake(args: argparse.Namespace) -> int:
+    try:
+        text = Path(args.text).read_text(encoding="utf-8")
+    except OSError:
+        print("error: the text file cannot be read", file=sys.stderr)
+        return 2
+    result = extract_intake(Client(_llm_config(args)), text, args.lang)
+    # A policy text is not personal data: proposals are printed with the words that support them.
+    print(f"proposals: {len(result['proposals'])}   rejected by the checks: {result['rejected']}"
+          + (f"   ({result['reason']})" if result["reason"] else ""))
+    for item in result["proposals"]:
+        print(f"  {item['field']} = {item['value']}    supported by: \"{item['span']}\"")
+    print("nothing is saved: each proposal is for the evaluator to confirm in the pack")
+    return 0
+
+
+def _cmd_llm_explain(args: argparse.Namespace) -> int:
+    pack = load_pack(args.pack)
+    advice = write_advice(pack, Path(args.run), _readiness(pack, Path(args.run), args.data),
+                          methods=load_registry())
+    result = explain_advice(Client(_llm_config(args)), advice, args.lang)
+    print(f"source: {'local model' if result['source'] == 'model' else 'text of the decision table'}"
+          + (f"   (model answer not used: {'; '.join(result['problems'])})" if result["problems"] else ""))
+    for paragraph in result["paragraphs"]:
+        print(f"[{', '.join(paragraph['rows'])}] {paragraph['text']}")
+    return 0
 
 
 def _cmd_llm_doctor(args: argparse.Namespace) -> int:
@@ -431,6 +518,22 @@ def _add_llm_commands(commands: Any) -> None:
     ev.add_argument("--out", default=None, help="directory for the generated texts (outside the repository)")
     ev.add_argument("--show-text", action="store_true", help="also print the generated texts")
     ev.set_defaults(run_command=_cmd_llm_eval)
+
+    intake = actions.add_parser(
+        "intake", help="propose intake fields from a policy text (nothing is saved)")
+    server(intake)
+    intake.add_argument("--text", required=True, help="file that holds the policy text")
+    intake.add_argument("--lang", choices=LANGUAGES, default="en")
+    intake.set_defaults(run_command=_cmd_llm_intake)
+
+    explain = actions.add_parser(
+        "explain", help="explain the advisor's verdicts in plain language (the verdicts do not change)")
+    server(explain)
+    explain.add_argument("--pack", required=True)
+    explain.add_argument("--run", required=True)
+    explain.add_argument("--data", help="data directory that holds a declared comparison pool, if any")
+    explain.add_argument("--lang", choices=LANGUAGES, default="en")
+    explain.set_defaults(run_command=_cmd_llm_explain)
 
     stub = actions.add_parser("stub", help="run the stub model server (no model; for trying the layer)")
     stub.add_argument("--port", type=int, default=11435)
@@ -674,6 +777,14 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("old")
     diff.add_argument("new")
     plan.set_defaults(run_command=_cmd_plan)
+
+    adv = commands.add_parser(
+        "advise", help="which designs the policy and the data allow, and which questions cannot be answered")
+    adv.add_argument("--pack", required=True)
+    adv.add_argument("--run", required=True, help="run directory written by `prepare`")
+    adv.add_argument("--data", help="data directory that holds a declared comparison pool, if any")
+    adv.add_argument("--lang", choices=LANGUAGES, default="en")
+    adv.set_defaults(run_command=_cmd_advise)
 
     intake = commands.add_parser("intake", help="policy intake and evaluation framework of a pack")
     intake.add_argument("action", choices=("check",))

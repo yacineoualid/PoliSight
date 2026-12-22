@@ -91,7 +91,9 @@ def test_synthetic_generators_cover_every_shipped_pack() -> None:
 
 def _declared_names(pack_dir: Path) -> set[str]:
     data = yaml.safe_load((pack_dir / "pack.yaml").read_text(encoding="utf-8"))
-    names = {data["id"], *data["sources"], *data.get("spaces", {}), *data.get("datasets", {})}
+    # The unit registry is a dataset whose name the engine fixes; every other name is the pack's.
+    datasets = {name for name, spec in data.get("datasets", {}).items() if not spec.get("registry")}
+    names = {data["id"], *data["sources"], *data.get("spaces", {}), *datasets}
     if "unit" in data:
         names.add(data["unit"]["id"])
     for source in data["sources"].values():

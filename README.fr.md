@@ -182,20 +182,28 @@ qui manque et ne produit aucune estimation.
 Tout ce qui est propre à une politique se trouve dans un pack d'étude
 (`packs/`) : sources, en-têtes, règles de nettoyage, tables de
 correspondance, appariement, variables. Un pack est déclaratif et ne contient
-aucun code. Trois sont fournis :
+aucun code. Cinq sont fournis :
 
 | Pack | Unités | Sources | Texte |
 |---|---|---|---|
 | `dz_startup_label` (le cas de la thèse) | entreprises | quatre registres Excel | français et arabe |
 | `training_jobseekers` (un second cas, fictif) | personnes | fichiers CSV, avec une liste d'attente comme vivier de comparaison | anglais |
 | `clean_air_regulation` (fictif, phase 2) | lieux, sans liste de bénéficiaires | statistiques de type publié par district et par année, une série mensuelle, un décret | anglais |
+| `study_grant_threshold` (fictif, phase 2) | candidats des deux côtés d'un seuil de revenu | un fichier CSV de candidatures | aucun |
+| `school_meals_rollout` (fictif, phase 2) | écoles observées chaque année, districts entrant en trois vagues | fichiers CSV : relevés par école et par année, réponses à une consultation | anglais |
 
 Le second pack existe pour montrer, et pour tester, qu'un nouveau cas ne
-demande aucun changement du moteur. Le troisième relève de la phase 2, qui
-fait de PoliSight une boîte à outils générale d'évaluation des politiques
-publiques (`docs/SPEC_PHASE2.md`) : il n'a pas de liste de bénéficiaires, et
-pour l'instant la ligne de commande le prépare et indique lesquelles de ses
-questions évaluatives peuvent recevoir une réponse.
+demande aucun changement du moteur. Les trois derniers relèvent de la
+phase 2, qui fait de PoliSight une boîte à outils générale d'évaluation des
+politiques publiques (`docs/SPEC_PHASE2.md`) : une politique sans liste de
+bénéficiaires, une règle à seuil, un déploiement par phases. Pour eux, le
+conseil sur les plans d'évaluation indique quels plans les données permettent
+et quelles questions restent sans réponse ; les estimateurs eux-mêmes ne sont
+pas encore construits.
+
+```bash
+polisight advise --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
+```
 
 ### Conditionnement
 

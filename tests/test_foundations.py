@@ -383,15 +383,16 @@ def test_dataset_shape_is_checked_at_preparation(air: dict[str, Any], tmp_path: 
     with pytest.raises(DatasetError, match="do not parse"):
         prepare(air["pack"], data, tmp_path / "bad", None)
 
-    def unit_panel(raw: dict[str, Any]) -> None:
+    def survey(raw: dict[str, Any]) -> None:
         raw["datasets"]["air_by_district"].update(
-            shape="unit_panel", disclosure="unit_records", entity={"id": "school", "kind": "organisation"},
-            roles={"unit_id": "district", "period": "obs_year", "outcome": ["pm10_mean"]})
+            shape="survey", disclosure="unit_records", entity={"id": "household", "kind": "person"},
+            roles={"unit_id": "district", "weight": "inhabitants", "outcome": ["pm10_mean"]})
         raw["datasets"]["air_by_district"].pop("publication")
         raw["evaluation"] = {}
 
+    # Surveys and event logs are declared and validated; their preparation is not built yet.
     with pytest.raises(DatasetError, match="not available yet"):
-        prepare(load_pack(_variant(tmp_path, unit_panel)), air["study"].out_dir, tmp_path / "unit", None)
+        prepare(load_pack(_variant(tmp_path, survey)), air["study"].out_dir, tmp_path / "unit", None)
 
 
 def test_pack_errors_are_reported_without_a_traceback(tmp_path: Path) -> None:

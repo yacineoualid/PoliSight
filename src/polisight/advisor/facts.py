@@ -1,0 +1,319 @@
+"""Facts: what the advisor's table reads. Declared in the intake, or counted in the data.
+
+One `Facts` describes the policy together with one dataset. Counting uses identifiers,
+periods, treatment columns and whether an outcome is recorded; it never reads the value
+of an outcome measured after the start of the policy.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from polisight.core.datasets import DatasetSpec
+from polisight.core.pack import Pack
+from polisight.prep.datasets import DIRECTORY, period_of, to_periods
+
+CYCLE = {"quarter": 4, "month": 12, "week": 52, "day": 365}
+
+
+@dataclass(frozen=True)
+class Facts:
+    # ---- intake
+    mechanism: str = "undeclared"
+    compliance: str = "full"
+    randomisation_level: str = "unit"
+    rollout_order: str = "unknown"
+    criteria_recorded: bool = False
+    announced_before_start: bool = False
+    start_declared: bool = False
+    concurrent_events: int = 0
+    shared_cutoff: bool = False
+    costs_declared: bool = False
+    # ---- the dataset looked at
+    dataset: str = ""
+    shape: str = ""
+    comparison_units: bool = False  # units or places not covered are recorded
+    n_treated: int = 0
+    n_comparison: int = 0
+    cluster_role: bool = False
+    clusters_treated: int = 0
+    clusters_comparison: int = 0
+    treatment_received_recorded: bool = False
+    outcome_after: bool = False
+    outcome_before: bool = False
+    covariates_before: int = 0
+    pre_periods: int = 0
+    post_periods: int = 0
+    entry_dates: int = 0
+    never_treated: int = 0
+    untreated_while_others_treated: bool = False
+    reversals: int = 0
+    running_variable: bool = False
+    running_values_each_side: int = 0
+    n_each_side: int = 0
+    treatment_jump: float = 1.0  # difference in the share treated across the cut-off
+    treated_places: int = 0
+    donor_places: int = 0
+    series_points_before: int = 0
+    series_points_after: int = 0
+    seasonal: bool = False
+    full_cycles_before: int = 0
+    comparison_series: bool = False
+    # ---- other methods
+    unit_registry: bool = False
+    rule_variables_recorded: bool = False
+    covers_non_beneficiaries: bool = False
+    validated_impact_finding: bool = False
+    outcome_value_declared: bool = False
+    documents: int = 0
+    contributions: int = 0
+    codebook_approved: bool = False
+    agreement_sample_coded: bool = False
+
+
+def intake_facts(pack: Pack) -> Facts:
+    policy = pack.policy
+    assignment, timing = policy.assignment, policy.timing
+    return Facts(
+        mechanism=assignment.mechanism,
+        compliance=assignment.threshold.compliance if assignment.threshold else "full",
+        randomisation_level=assignment.randomisation.level if assignment.randomisation else "unit",
+        rollout_order=assignment.rollout.order_decided_by if assignment.rollout else "unknown",
+        criteria_recorded=bool(assignment.selection and assignment.selection.criteria_recorded),
+        announced_before_start=bool(timing.announced and timing.start and timing.announced < timing.start),
+        start_declared=timing.start is not None,
+        concurrent_events=len(policy.concurrent_events),
+        shared_cutoff=bool(assignment.threshold and assignment.threshold.shared_with),
+        costs_declared=bool(policy.costs and policy.costs.items),
+        unit_registry=pack.has_registry,
+    )
+
+
+def dataset_path(run_dir: Path, name: str, spec: DatasetSpec) -> Path:
+    if spec.registry:
+        return run_dir / "store" / "study_table.csv"
+    zone = "results" if spec.disclosure != "unit_records" else "store"
+    return run_dir / zone / DIRECTORY / f"{name}.csv"
+
+
+def _binary(values: pd.Series) -> pd.Series:
+    return pd.to_numeric(values, errors="coerce").fillna(0) > 0
+
+
+def _cross_section(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> Facts:
+    facts = base
+    treatment = spec.one("treatment")
+    outcomes = spec.many("outcome")
+    after = [name for name in outcomes if name in spec.measured_after]
+    before = [name for name in outcomes if name not in spec.measured_after]
+    if treatment:
+        treated = _binary(table[treatment])
+        facts = replace(
+            facts,
+            comparison_units=bool((~treated).any()),
+            n_treated=int(treated.sum()),
+            n_comparison=int((~treated).sum()),
+            treatment_received_recorded=True,
+        )
+        cluster = spec.one("cluster")
+        if cluster:
+            share = treated.groupby(table[cluster]).mean()
+            facts = replace(
+                facts,
+                cluster_role=True,
+                clusters_treated=int((share > 0).sum()),
+                clusters_comparison=int((share == 0).sum()),
+            )
+        facts = replace(
+            facts,
+            outcome_after=any(
+                table.loc[treated, name].notna().any() and table.loc[~treated, name].notna().any()
+                for name in after
+            ),
+            outcome_before=any(
+                table.loc[treated, name].notna().any() and table.loc[~treated, name].notna().any()
+                for name in before
+            ),
+        )
+    else:
+        facts = replace(facts, n_treated=len(table), outcome_after=bool(after), outcome_before=bool(before))
+    running = spec.one("running_variable")
+    threshold = pack.policy.assignment.threshold
+    if running and threshold is not None:
+        score = pd.to_numeric(table[running], errors="coerce").dropna()
+        window = float(score.std()) if len(score) > 1 else 0.0
+        below = score[(score < threshold.cutoff) & (score >= threshold.cutoff - window)]
+        above = score[(score >= threshold.cutoff) & (score <= threshold.cutoff + window)]
+        jump = 1.0
+        if treatment and len(below) and len(above):
+            received = _binary(table[treatment])
+            jump = abs(float(received.loc[below.index].mean() - received.loc[above.index].mean()))
+        facts = replace(
+            facts,
+            running_variable=True,
+            n_each_side=int(min(len(below), len(above))),
+            running_values_each_side=int(min(below.nunique(), above.nunique())),
+            treatment_jump=round(jump, 3),
+            comparison_units=bool(len(below) and len(above)) or facts.comparison_units,
+        )
+    return replace(facts, covariates_before=len(spec.many("covariate")))
+
+
+def _panel(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> Facts:
+    assert spec.period is not None
+    entity = spec.one("place_id") or spec.one("unit_id")
+    assert entity is not None
+    periods = to_periods(table[str(spec.one("period"))], spec.period.frequency)
+    ordinal = periods.map(lambda p: p.ordinal)
+    all_periods = sorted(ordinal.unique())
+    start_role, treatment_role = spec.one("treatment_start"), spec.one("treatment")
+    first: pd.Series
+    reversals = 0
+    if start_role:
+        raw = table.groupby(entity)[start_role].first()
+        known = raw.dropna()
+        first = pd.Series(float("nan"), index=raw.index)
+        if len(known):
+            first.loc[known.index] = to_periods(known, spec.period.frequency).map(lambda p: p.ordinal)
+    elif treatment_role:
+        treated_rows = _binary(table[treatment_role])
+        first = (
+            ordinal[treated_rows]
+            .groupby(table.loc[treated_rows, entity])
+            .min()
+            .reindex(table[entity].unique())
+        )
+        ordered = table.assign(_o=ordinal, _t=treated_rows.astype(int)).sort_values([entity, "_o"])
+        reversals = int((ordered.groupby(entity)["_t"].diff() < 0).groupby(ordered[entity]).any().sum())
+    else:
+        start = pack.policy.timing.start
+        cut = period_of(start, spec.period.frequency).ordinal if start else None
+        pre = sum(p < cut for p in all_periods) if cut is not None else 0
+        return replace(
+            base,
+            pre_periods=pre,
+            post_periods=len(all_periods) - pre if cut is not None else 0,
+            outcome_after=False,
+            outcome_before=False,
+            covariates_before=len(spec.many("covariate")),
+        )
+    treated = first.notna()
+    entries = sorted(first.dropna().unique())
+    earliest = entries[0] if entries else None
+    pre = sum(p < earliest for p in all_periods) if earliest is not None else 0
+    post = len(all_periods) - pre if earliest is not None else 0
+    complete = table.assign(_o=ordinal).groupby(entity)["_o"].nunique() == len(all_periods)
+    never = int((~treated).sum())
+    facts = replace(
+        base,
+        comparison_units=never > 0 or len(entries) > 1,
+        n_treated=int(treated.sum()),
+        n_comparison=never,
+        pre_periods=pre,
+        post_periods=post,
+        entry_dates=len(entries),
+        never_treated=never,
+        untreated_while_others_treated=never > 0 or len(entries) > 1,
+        reversals=reversals,
+        outcome_after=bool(spec.many("outcome")) and post > 0,
+        outcome_before=bool(spec.many("outcome")) and pre > 0,
+        covariates_before=len(spec.many("covariate")),
+        treatment_received_recorded=True,
+    )
+    cluster = spec.one("cluster")
+    if cluster:
+        by_cluster = pd.DataFrame({"c": table.groupby(entity)[cluster].first(), "t": treated})
+        share = by_cluster.groupby("c")["t"].mean()
+        facts = replace(
+            facts,
+            cluster_role=True,
+            clusters_treated=int((share > 0).sum()),
+            clusters_comparison=int((share == 0).sum()),
+        )
+    if spec.shape == "place_panel":
+        facts = replace(
+            facts,
+            treated_places=int(treated.sum()),
+            donor_places=int((~treated & complete.reindex(treated.index).fillna(False)).sum()),
+            cluster_role=True,
+            clusters_treated=int(treated.sum()),
+            clusters_comparison=never,
+        )
+    return facts
+
+
+def _series(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> Facts:
+    assert spec.period is not None
+    periods = to_periods(table[str(spec.one("period"))], spec.period.frequency)
+    start = pack.policy.timing.start
+    if start is None:
+        return replace(base, series_points_before=0, series_points_after=0)
+    cut = period_of(start, spec.period.frequency)
+    before = int((periods.map(lambda p: p < cut)).sum())
+    cycle = CYCLE.get(spec.period.frequency)
+    return replace(
+        base,
+        series_points_before=before,
+        series_points_after=len(periods) - before,
+        seasonal=cycle is not None,
+        full_cycles_before=before // cycle if cycle else 0,
+        comparison_series=bool(spec.many("covariate")),
+        outcome_after=len(periods) - before > 0,
+        outcome_before=before > 0,
+    )
+
+
+def dataset_facts(pack: Pack, run_dir: Path, name: str) -> Facts:
+    """Facts of the policy with one prepared dataset."""
+    spec = pack.datasets[name]
+    base = replace(intake_facts(pack), dataset=name, shape=spec.shape)
+    if spec.shape in ("document_corpus", "qualitative_corpus"):
+        summary = run_dir / "results" / DIRECTORY / "summary.json"
+        files = json.loads(summary.read_text(encoding="utf-8"))[name]["files"] if summary.exists() else 0
+        return replace(
+            base,
+            documents=files if spec.shape == "document_corpus" else 0,
+            contributions=files if spec.shape == "qualitative_corpus" else 0,
+        )
+    path = dataset_path(run_dir, name, spec)
+    if not path.exists():
+        return base
+    table = pd.read_csv(path)
+    if spec.shape in ("unit_cross_section", "survey"):
+        return _cross_section(base, pack, spec, table)
+    if spec.shape in ("unit_panel", "place_panel"):
+        return _panel(base, pack, spec, table)
+    if spec.shape == "time_series":
+        return _series(base, pack, spec, table)
+    return base
+
+
+def comparison_pool_facts(facts: Facts, design: dict[str, Any], covariates: int) -> Facts:
+    """Add what a declared comparison pool brings (the readiness assessment of the registry).
+
+    `design` is the output of `polisight.counterfactual.assess`: the pool is read in memory
+    and never stored, so its counts come from there.
+    """
+    status = {c["id"]: c["status"] for c in design["conditions"]}
+    if status.get("comparison") != "met":
+        return facts
+    detail = next(c["detail"]["en"] for c in design["conditions"] if c["id"] == "comparison")
+    found = re.search(r"\d+", detail)
+    pool = int(found.group()) if found else 0
+    return replace(
+        facts,
+        comparison_units=True,
+        n_comparison=pool,
+        covariates_before=covariates,
+        outcome_after=status.get("outcome") == "met",
+        outcome_before=status.get("baseline") == "met",
+        pre_periods=1 if status.get("baseline") == "met" else 0,
+        post_periods=1 if status.get("outcome") == "met" else 0,
+        entry_dates=1,
+    )

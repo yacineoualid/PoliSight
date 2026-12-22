@@ -108,6 +108,7 @@ export const api = {
   reviewDraft: (run: number, draft: string, state: string) =>
     call<Draft>("POST", `/api/runs/${run}/drafts/${draft}/review`, { state }),
   impactDesign: (run: number) => call<ImpactDesign>("GET", `/api/runs/${run}/impact-design`),
+  advice: (run: number) => call<Advice>("GET", `/api/runs/${run}/advice`),
   compare: (a: number, b: number) => call<Comparison>("GET", `/api/compare?a=${a}&b=${b}`),
   users: () => call<Account[]>("GET", "/api/admin/users"),
   addUser: (username: string, role: string, password: string) =>
@@ -146,6 +147,18 @@ export interface ImpactOutcome {
   by_segment: { segment: string; estimate: number | null; ci_low: number | null; ci_high: number | null;
                 n_participants: number | null }[];
   balance: { variable: string; baseline_outcome: boolean; before: number | null; after: number | null }[];
+}
+export interface Advice {
+  note: string; intake_undeclared: string[]; unanswerable: string[];
+  designs: {
+    design: string; title: Text2; dataset: string; verdict: "F" | "C" | "N"; row: string; reason: Text2;
+    remedy: Partial<Text2>; conditions: { row: string; text: Text2 }[]; rank: number;
+    minimum_detectable_effect?: { in_standard_deviations: number | null; in_outcome_units: number | null } | null;
+  }[];
+  questions: {
+    question: string; criterion: string; text: Partial<Text2>; answerable: boolean; preferred: string | null;
+    feasible: { design: string; verdict: string }[];
+  }[];
 }
 export interface ImpactDesign {
   label: Text2; comparison_pool: Text2 | null; estimates_produced: boolean;

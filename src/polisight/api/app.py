@@ -438,6 +438,18 @@ def create_app(settings: Settings) -> FastAPI:
         design: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
         return design
 
+    @app.get("/api/runs/{run_pk}/advice")
+    def advice(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
+        """Which designs the policy and the data allow. A table of rules, not a finding: no effect
+        is estimated here, and it holds counts only."""
+        run = get_run(run_pk, user, "advice")
+        path = Path(run.directory) / "evaluation" / "advice.json"
+        if not path.is_file():
+            raise HTTPException(404, "this run has no design advice")
+        found: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        found.pop("facts", None)        # the counts behind the verdicts stay with the run
+        return found
+
     @app.post("/api/runs/{run_pk}/findings/{finding_id}/review")
     def review_finding(run_pk: int, finding_id: str, body: ReviewBody,
                        user: User = Depends(require("reviewer"))) -> dict[str, Any]:

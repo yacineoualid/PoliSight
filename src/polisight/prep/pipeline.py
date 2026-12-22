@@ -103,7 +103,7 @@ def prepare(
     if not pack.has_registry:
         if mode != "product":
             raise PipelineError("replication mode needs a unit registry")
-        return _prepare_without_registry(pack, data_dir, out_dir, seed, overwrite)
+        return _prepare_without_registry(pack, data_dir, out_dir, vault_dir, seed, overwrite)
     if vault_dir is None:
         raise PipelineError("a study with a unit registry needs a vault directory")
     vault = Vault(vault_dir, out_dir)
@@ -215,7 +215,7 @@ def prepare(
     # Datasets declared beside the registry (version 2 packs only).
     datasets: dict[str, Any] = {}
     if any(not spec.registry for spec in pack.datasets.values()):
-        datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx)
+        datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx, vault)
         for dataset in pack.datasets.values():
             source_files.update(corpus_files(dataset, data_dir))
 
@@ -259,8 +259,8 @@ def prepare(
                          summary)
 
 
-def _prepare_without_registry(pack: Pack, data_dir: Path, out_dir: Path, seed: int,
-                              overwrite: bool) -> PrepareResult:
+def _prepare_without_registry(pack: Pack, data_dir: Path, out_dir: Path, vault_dir: Path | None,
+                              seed: int, overwrite: bool) -> PrepareResult:
     """Preparation of a study that has no list of units: declared datasets only.
 
     No unit is read, so there is no vault, no pseudonym and no study table.
@@ -279,7 +279,8 @@ def _prepare_without_registry(pack: Pack, data_dir: Path, out_dir: Path, seed: i
                                                  spec.transforms, ctx)
     finally:
         books.close()
-    datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx)
+    vault = Vault(vault_dir, out_dir) if vault_dir is not None else None
+    datasets = prepare_datasets(pack, tables, data_dir, out_dir, ctx, vault)
     for dataset in pack.datasets.values():
         source_files.update(corpus_files(dataset, data_dir))
     registry = build_registry(
