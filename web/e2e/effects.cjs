@@ -34,6 +34,13 @@ async function openTab(page, name) {
   await page.waitForSelector(`[data-testid="tab-${name}"][aria-current="page"]`);
 }
 
+/** Answer every question of an effect. The findings are loaded after the tab opens: wait for them. */
+async function answerChecklist(card) {
+  const questions = card.locator('[data-testid="checklist"] select');
+  await questions.first().waitFor();
+  for (const select of await questions.all()) await select.selectOption("yes");
+}
+
 async function study(page, title, pack, data, number) {
   await page.goto(`${BASE_URL}/#/`);
   await page.click('[data-testid="new-study-button"]');
@@ -126,7 +133,7 @@ async function study(page, title, pack, data, number) {
   const card = page.locator('.finding:has([data-testid="effect"])').first();
   const id = await card.getAttribute("data-testid");
   expect(await card.locator('[data-testid="accept"]').isDisabled(), "an effect cannot be accepted before its checklist");
-  for (const select of await card.locator('[data-testid="checklist"] select').all()) await select.selectOption("yes");
+  await answerChecklist(card);
   await shot(page, "effect-review");
   await card.locator('[data-testid="accept"]').click();
   await page.waitForSelector(`[data-testid="${id}"][data-status="validated"]`);
@@ -144,7 +151,7 @@ async function study(page, title, pack, data, number) {
   await page.click('[data-testid="run-3"] a');
   await openTab(page, "findings");
   const meals = page.locator('.finding:has([data-design="impact.staggered"])').first();
-  for (const select of await meals.locator('[data-testid="checklist"] select').all()) await select.selectOption("yes");
+  await answerChecklist(meals);
   await meals.locator('[data-testid="accept"]').click();
   await page.waitForSelector('.finding[data-status="validated"]');
   await signOut(page);
