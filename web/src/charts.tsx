@@ -162,3 +162,88 @@ export function StackedBars({ title, subtitle, stacks, keys, keyLabel }:
     </Frame>
   );
 }
+
+export interface EventRow { period: number; estimate: number; low: number; high: number; treated_units: number | null }
+
+/** Estimate and interval by period since entry. The dashed line is entry; one series, one hue. */
+export function EventStudyChart({ title, subtitle, rows, xLabel }:
+  { title: string; subtitle: string; rows: EventRow[]; xLabel: string }) {
+  const { num } = useI18n();
+  const [tip, show, hide] = useTip();
+  const width = 640, height = 240, left = 52, right = 16, topPad = 14, bottom = 40;
+  const values = [0, ...rows.flatMap((r) => [r.low, r.high])];
+  const pad = (Math.max(...values) - Math.min(...values)) * 0.08 || 1;
+  const yMin = Math.min(...values) - pad, yMax = Math.max(...values) + pad;
+  const first = rows[0].period, last = rows[rows.length - 1].period;
+  const px = (k: number) => left + 16 + ((k - first) / (last - first || 1)) * (width - left - right - 32);
+  const py = (v: number) => topPad + ((yMax - v) / (yMax - yMin)) * (height - topPad - bottom);
+  const name = (k: number) => (k > 0 ? `+${k}` : `${k}`);
+  return (
+    <Frame title={title} subtitle={subtitle}>
+      <div className="plot">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
+          {[0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3).map((tick) => (
+            <g key={tick}>
+              <line x1={left} x2={width - right} y1={py(tick)} y2={py(tick)} className="grid" />
+              <text x={left - 6} y={py(tick) + 4} textAnchor="end" className="tick">{num(tick, 2)}</text>
+            </g>))}
+          <line x1={left} x2={width - right} y1={py(0)} y2={py(0)} className="axis" />
+          <line x1={px(-0.5)} x2={px(-0.5)} y1={topPad} y2={height - bottom} className="axis" strokeDasharray="4 4" />
+          {rows.map((r) => (
+            <g key={r.period} onMouseLeave={hide}
+               onMouseMove={(e) => show(e, `${xLabel} ${name(r.period)}: ${num(r.estimate, 2)} (${num(r.low, 2)}; ${num(r.high, 2)})`)}>
+              <rect x={px(r.period) - 12} y={topPad} width={24} height={height - topPad - bottom} fill="transparent" />
+              <line x1={px(r.period)} x2={px(r.period)} y1={py(r.low)} y2={py(r.high)} stroke={SERIES[0]} strokeWidth={2} />
+              <circle cx={px(r.period)} cy={py(r.estimate)} r={4.5} fill={SERIES[0]} stroke="var(--surface)" strokeWidth={2} />
+              <text x={px(r.period)} y={height - bottom + 16} textAnchor="middle" className="tick">{name(r.period)}</text>
+            </g>))}
+          <text x={(left + width - right) / 2} y={height - 4} textAnchor="middle" className="tick">{xLabel}</text>
+        </svg>
+        <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}
+
+export interface CutoffPoint { score: number; mean: number; units: number; entitled: boolean }
+
+/** Mean outcome by group of units along the score. The entitled side is filled, the other hollow. */
+export function CutoffChart({ title, subtitle, points, cutoff, xLabel, sides }:
+  { title: string; subtitle: string; points: CutoffPoint[]; cutoff: number; xLabel: string; sides: [string, string] }) {
+  const { num, t } = useI18n();
+  const [tip, show, hide] = useTip();
+  const width = 640, height = 240, left = 52, right = 16, topPad = 14, bottom = 40;
+  const means = points.map((p) => p.mean), scores = [cutoff, ...points.map((p) => p.score)];
+  const pad = (Math.max(...means) - Math.min(...means)) * 0.08 || 1;
+  const yMin = Math.min(...means) - pad, yMax = Math.max(...means) + pad;
+  const low = Math.min(...scores), span = Math.max(...scores) - low || 1;
+  const px = (v: number) => left + 16 + ((v - low) / span) * (width - left - right - 32);
+  const py = (v: number) => topPad + ((yMax - v) / (yMax - yMin)) * (height - topPad - bottom);
+  const dot = (filled: boolean) => ({ fill: filled ? SERIES[0] : "var(--surface)", stroke: SERIES[0], strokeWidth: 2 });
+  return (
+    <Frame title={title} subtitle={subtitle} legend={
+      <ul className="legend">{sides.map((side, i) => (
+        <li key={side}><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" {...dot(i === 0)} /></svg> {side}</li>))}
+      </ul>}>
+      <div className="plot">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
+          {[0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3).map((tick) => (
+            <g key={tick}>
+              <line x1={left} x2={width - right} y1={py(tick)} y2={py(tick)} className="grid" />
+              <text x={left - 6} y={py(tick) + 4} textAnchor="end" className="tick">{num(tick, 2)}</text>
+            </g>))}
+          <line x1={px(cutoff)} x2={px(cutoff)} y1={topPad} y2={height - bottom} className="axis" strokeDasharray="4 4" />
+          <text x={px(cutoff)} y={height - bottom + 16} textAnchor="middle" className="tick">{num(cutoff, 0)}</text>
+          {points.map((p) => (
+            <g key={p.score} onMouseLeave={hide}
+               onMouseMove={(e) => show(e, `${xLabel} ${num(p.score, 0)}: ${num(p.mean, 2)} · ${p.units} ${t("units").toLowerCase()}`)}>
+              <circle cx={px(p.score)} cy={py(p.mean)} r={12} fill="transparent" />
+              <circle cx={px(p.score)} cy={py(p.mean)} r={5} {...dot(p.entitled)} />
+            </g>))}
+          <text x={(left + width - right) / 2} y={height - 4} textAnchor="middle" className="tick">{xLabel}</text>
+        </svg>
+        <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}

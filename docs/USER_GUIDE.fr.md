@@ -13,10 +13,9 @@ Il décrit une structure : quels groupes de bénéficiaires se ressemblent,
 quels cas sont inhabituels, en quoi les cohortes d'entrée diffèrent, quels
 thèmes portent les descriptions de projet.
 
-- Il ne mesure pas l'effet de la politique. Aucun constat n'est une
-  estimation causale, et aucune phrase d'un rapport ne doit être lue ainsi.
-  Un onglet distinct prépare une évaluation d'impact ; il est décrit vers la
-  fin de ce guide.
+- Une structure n'est pas un effet. Seul un constat qui nomme un plan d'évaluation énonce
+  un effet de la politique, avec son intervalle et ses hypothèses ; aucune autre phrase
+  d'un rapport ne doit être lue ainsi.
 - Un segment est un groupe statistique, non une catégorie administrative. Il
   ne confère ni droit ni statut à ses membres.
 - Un cas atypique est un cas à examiner. Ce n'est ni un soupçon ni un
@@ -128,35 +127,26 @@ d'étude. **Verrouiller le plan et l'exécuter** enregistre le plan avec son emp
 heure avant l'analyse des résultats, puis estime les effets ; un plan verrouillé ne peut
 plus être modifié, et une exécution porte un seul plan.
 
-L'onglet *Évaluation d'impact : préparation* ne fait pas partie de l'analyse.
-Il répond à une question : si l'organisation veut mesurer ce que le programme
-change, que faut-il, et qu'a-t-on déjà ?
+Lorsqu'un plan compare des périodes ou des unités autour d'un seuil, l'effet est
+accompagné d'un graphique :
 
-- Le premier tableau énumère six conditions et indique lesquelles sont
-  remplies : des segments pour stratifier, un calendrier de cohortes, un
-  vivier de comparaison (des unités candidates qui ne sont pas entrées), un
-  résultat observé après l'entrée pour les deux groupes, le même résultat
-  avant l'entrée, et des participants ayant des unités comparables dans le
-  vivier.
-- Le calendrier montre, cohorte par cohorte, pour combien d'unités le
-  résultat est déjà observé. Une cohorte dont la fenêtre est encore ouverte
-  ne peut pas encore être évaluée.
-- Les estimations n'apparaissent que lorsqu'un vivier de comparaison et un
-  résultat après l'entrée existent. Il y a jusqu'à quatre lignes : la
-  différence brute (une référence, pas une réponse), une comparaison
-  appariée, une différence de différences, et les deux combinées. Chaque
-  ligne nomme les hypothèses dont elle dépend, écrites en toutes lettres
-  au-dessous.
-- Aucune hypothèse ne peut être vérifiée avec les données. Lisez les lignes
-  ensemble. Si elles concordent, le résultat ne tient pas à une seule
-  hypothèse. Si elles diffèrent, une hypothèse au moins est en défaut, et le
-  tableau d'équilibre dit souvent laquelle : un résultat avant l'entrée qui
-  reste déséquilibré après appariement signale, entre les groupes, une
-  différence qu'aucun fichier n'enregistre.
+- *Estimation par période depuis l'entrée* : avant l'entrée, les estimations devraient
+  rester proches de zéro. Un test réussi des tendances antérieures ne prouve pas que les
+  tendances seraient restées parallèles ;
+- *Résultat autour du seuil* : le saut à la ligne est l'effet, pour les seules
+  unités proches du seuil.
 
-Rien, dans cet onglet, n'est un constat. Il n'est pas soumis à la revue, il
-n'est pas montré aux décideurs, et il n'entre jamais dans un rapport.
-Portez-le à ceux qui concevraient l'évaluation.
+Une ligne « Pour comparaison seulement » donne d'autres estimations de la même quantité. Ce
+ne sont pas des constats. Quand deux plans répondent à une même question, lisez-les
+ensemble : s'ils diffèrent, une hypothèse au moins est en défaut.
+
+Pour une étude qui dispose d'un registre de bénéficiaires, le même onglet se termine par
+ce qui est prêt pour une évaluation : six conditions (des segments pour stratifier, un
+calendrier de cohortes, un vivier de comparaison, un résultat après l'entrée, le même
+résultat avant l'entrée, des participants ayant des unités comparables dans le vivier),
+chacune remplie ou non, et un calendrier qui montre pour combien d'unités de chaque
+cohorte le résultat est déjà observé. Il ne contient aucune estimation. Portez-le à ceux
+qui concevraient l'évaluation.
 
 ## Rapports
 

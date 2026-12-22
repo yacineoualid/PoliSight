@@ -7,7 +7,7 @@ others are reported beside it.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import numpy as np
@@ -195,26 +195,17 @@ class Matching:
         t = used["_t"].to_numpy(dtype=float)
         if min(t.sum(), (1 - t).sum()) < common.MIN_ARM:
             return self._withhold(ctx, "fewer than the minimum number of units in a group")
-        participants = float(t.sum())
-        shared = _shared_categories(used, t, covariates, ctx.min_cell)
-        used, y, t = used[shared], y[shared], t[shared]
-        if min(t.sum(), (1 - t).sum()) < common.MIN_ARM:
-            return self._withhold(ctx, "fewer than the minimum number of units have comparable units")
-        x, _ = common.design_matrix(used, covariates)
+        clusters = _clusters(ctx, used, entry.dataset)
         try:
-            p = propensity(t, x)
-            inside = (p >= params.trim[0]) & (p <= params.trim[1])
-            support = 100 * float(inside[t == 1].sum()) / participants
-            used, y, t = used[inside], y[inside], t[inside]
-            if min(t.sum(), (1 - t).sum()) < common.MIN_ARM:
-                return self._withhold(ctx, "fewer than the minimum number of units have comparable units")
-            x, where = common.design_matrix(used, covariates)
-            cluster = ctx.pack.datasets[entry.dataset].one("cluster")
-            clusters = pd.factorize(used[cluster])[0].astype(float) if cluster else None
-            effects = effects_on_participants(y, t, x, clusters=clusters, alpha=entry.alpha)
-            p = propensity(t, x)
+            found_sample = adjusted(y, t, used, covariates, min_cell=ctx.min_cell, trim=params.trim,
+                                    clusters=clusters, alpha=entry.alpha)
         except OverlapError as exc:
             raise MethodError(str(exc)) from exc
+        if found_sample is None:
+            return self._withhold(ctx, "fewer than the minimum number of units have comparable units")
+        effects, support, inside = found_sample.effects, found_sample.support, found_sample.kept
+        used, y, t, p = used[inside], y[inside], t[inside], found_sample.probability
+        x, where = found_sample.x, found_sample.where
         weights = (1 - t) * p / (1 - p)
         matched = self._cells(ctx, used, y, t, params, entry.alpha)
         if matched is not None:
@@ -286,6 +277,43 @@ class Matching:
         if found.value is None or not found.se:
             return None
         return Effect.normal(found.value, found.se, alpha, "standard errors within cells")
+
+
+@dataclass(frozen=True)
+class Adjusted:
+    """Estimates on the units that have comparable units, and what they rest on."""
+
+    effects: dict[str, Effect]
+    support: float  # share of participants kept, in %
+    kept: Any  # mask of the units used
+    probability: Array
+    x: Array
+    where: dict[str, list[int]]
+
+
+def adjusted(y: Array, t: Array, frame: pd.DataFrame, covariates: list[str], *, min_cell: int,
+             trim: tuple[float, float], clusters: Array | None, alpha: float) -> Adjusted | None:
+    """Regression, weighting and doubly robust estimates inside common support, or None when
+    too few units are left. Raises `OverlapError` when the groups do not overlap at all."""
+    participants = float(t.sum())
+    kept = _shared_categories(frame, t, covariates, min_cell)
+    if min(t[kept].sum(), (1 - t[kept]).sum()) < common.MIN_ARM:
+        return None
+    p = propensity(t[kept], common.design_matrix(frame[kept], covariates)[0])
+    inside = (p >= trim[0]) & (p <= trim[1])
+    kept[np.flatnonzero(kept)[~inside]] = False
+    if min(t[kept].sum(), (1 - t[kept]).sum()) < common.MIN_ARM:
+        return None
+    x, where = common.design_matrix(frame[kept], covariates)
+    effects = effects_on_participants(y[kept], t[kept], x, alpha=alpha,
+                                      clusters=None if clusters is None else clusters[kept])
+    support = 100 * float(t[kept].sum()) / participants
+    return Adjusted(effects, support, kept, propensity(t[kept], x), x, where)
+
+
+def _clusters(ctx: MethodContext, frame: pd.DataFrame, dataset: str) -> Array | None:
+    cluster = ctx.pack.datasets[dataset].one("cluster")
+    return pd.factorize(frame[cluster])[0].astype(float) if cluster and cluster in frame else None
 
 
 def _shared_categories(frame: pd.DataFrame, t: Array, covariates: list[str], min_cell: int) -> Any:

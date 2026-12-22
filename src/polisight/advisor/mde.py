@@ -20,9 +20,11 @@ from polisight.advisor.thresholds import Thresholds
 from polisight.core.pack import Pack
 from polisight.prep.datasets import period_of, to_periods
 
-# Variance factor of a local linear fit at a boundary with a triangular kernel, relative to
-# a mean on the same units.
-BOUNDARY_FACTOR = 4.8
+# Variance of the fit that gives the interval of a discontinuity (local quadratic at the cut-off,
+# triangular kernel), relative to a mean of the units inside the bandwidth. With the factor 4.8 of
+# a linear fit and a window of one standard deviation, as in milestone 9, the figure was about half
+# of what the design achieves.
+BOUNDARY_FACTOR = 72 / 7
 
 
 def multiplier(alpha: float, power: float) -> float:
@@ -138,13 +140,13 @@ def minimum_detectable_effect(
         fuzzy = facts.compliance == "partial" and facts.treatment_received_recorded
         jump = facts.treatment_jump if fuzzy else 1.0
         value = float("nan")
-        if facts.n_each_side >= 2 and jump > 0:
+        if facts.n_in_bandwidth >= 2 and jump > 0:
             z = multiplier(limits.alpha, limits.power)
-            value = z * math.sqrt(2 * BOUNDARY_FACTOR / facts.n_each_side)
+            value = z * math.sqrt(2 * BOUNDARY_FACTOR / facts.n_in_bandwidth)
             value /= jump
         rd_inputs: dict[str, Any] = {
-            "units_each_side_in_pilot_window": facts.n_each_side,
-            "boundary_factor": BOUNDARY_FACTOR,
+            "units_each_side_in_expected_bandwidth": facts.n_in_bandwidth,
+            "boundary_factor": round(BOUNDARY_FACTOR, 2),
             "effect": "of treatment, for units whose treatment follows the rule"
             if fuzzy
             else "of eligibility at the cut-off",

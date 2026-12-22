@@ -17,11 +17,10 @@ from sqlalchemy import select
 from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
-from polisight.counterfactual import write_design
 from polisight.evaluation.plan import run_lock
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.generate import draft_tasks
-from polisight.methods.runner import run_methods
+from polisight.methods.runner import run_methods, start_findings
 from polisight.prep.pipeline import prepare
 from polisight.reports import REVIEWED_DIR, write_reports
 from polisight.store.db import Database, Job, Run, Setting, Study, now
@@ -63,19 +62,19 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
     _set(db, job_id, step="prepare")
     prepared = prepare(pack, Path(study.data_dir), run_dir, vault, mode="product",
                        seed=params.get("seed"))
-    _set(db, job_id, step="analyse")
-    analysed = analyse(run_dir, pack)
+    analysed: dict[str, Any] = {}
+    if pack.has_registry:
+        _set(db, job_id, step="analyse")
+        analysed = analyse(run_dir, pack).summary
+    else:                       # no list of units: nothing to explore until a planned method runs
+        start_findings(run_dir, pack)
     _set(db, job_id, step="report")
     bundle = write_reports(run_dir, pack)
-    # Separate from the findings and the reports: its own directory, its own route, its own tab.
-    _set(db, job_id, step="impact design")
-    design = write_design(run_dir, pack, Path(study.data_dir))
     _set(db, job_id, step="advise")
-    advice = write_advice(pack, run_dir, design)
-    summary = {"units": prepared.summary["units"], "k": analysed.summary["k"],
-               "findings": analysed.summary["findings"], "tables": len(bundle.tables),
+    advice = write_advice(pack, run_dir, Path(study.data_dir))
+    summary = {"units": prepared.summary["units"], "k": analysed.get("k"),
+               "findings": analysed.get("findings", {}), "tables": len(bundle.tables),
                "withheld_cells": bundle.withheld_cells, "structure_retained": bundle.structure_retained,
-               "impact_estimates": design["estimates_produced"],
                "designs_feasible": sum(entry["verdict"] != "N" and entry["rank"] > 0
                                        for entry in advice["designs"])}
     with db.session() as session:

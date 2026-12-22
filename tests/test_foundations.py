@@ -61,7 +61,8 @@ from polisight.validation.filters import filters_from_diagnostics
 
 REPO = Path(__file__).resolve().parents[1]
 AIR = REPO / "packs" / "clean_air_regulation"
-BUILT_IN = ["impact.experiment", "impact.matching", "structure.exploratory"]
+BUILT_IN = ["impact.did", "impact.experiment", "impact.matching", "impact.rd", "impact.staggered",
+            "structure.exploratory"]
 
 
 def version_1_of_the_second_pack(root: Path) -> Path:
@@ -303,7 +304,7 @@ def test_registry_less_study_refuses_what_needs_units(air: dict[str, Any], tmp_p
     with pytest.raises(PipelineError, match="replication"):
         prepare(air["pack"], air["study"].out_dir, tmp_path / "r", None, mode="replication")
     assert main(["report", "--pack", str(AIR), "--run", str(air["run"])]) == 2
-    assert "no unit registry" in capsys.readouterr().err
+    assert "no findings in this run" in capsys.readouterr().err    # nothing was analysed yet
     with pytest.raises(PipelineError, match="vault"):
         prepare(load_pack(REPO / "packs" / "training_jobseekers"), air["study"].out_dir, tmp_path / "t", None)
 

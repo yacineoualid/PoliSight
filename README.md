@@ -154,28 +154,33 @@ When the policy and the data allow an evaluation design, PoliSight estimates eff
   with strata, clusters, and a randomisation test when few clusters were drawn.
 - **Matching and weighting**: regression, weighting, a doubly robust estimate and
   exact matching side by side, with a sensitivity analysis for what no file records.
+- **Difference in differences**: units that entered at one date against units that
+  did not, period by period, with a test of the trends before entry and a bootstrap
+  when few clusters are observed.
+- **Staggered entry**: units that entered at several dates, by an estimator that
+  stays valid when effects differ between cohorts, checked by a second one.
+- **Regression discontinuity**: units just above and just below the threshold of a
+  rule, with tests of sorting around it and of the bandwidth.
 
 The analysis plan is locked with a hash and a time before outcomes are analysed.
 Every effect states what is estimated, for whom, its interval and its assumptions. A
 result that fails a decisive diagnostic is shown as **not credible** and cannot be
-accepted by anyone. Difference in differences, staggered entry and regression
-discontinuity come next (`docs/SPEC_PHASE2.md`).
+accepted by anyone.
 
-### Impact-evaluation readiness
+![An effect on the school pack: estimate by period since entry, interval and diagnostics](docs/images/effect.png)
 
-A separate module says what a later impact evaluation would need and what the
-study already has: segments to stratify on, a calendar of cohorts, a
-comparison pool, an outcome observed after entry. When a pack declares a
-comparison pool and an outcome, it also computes a matched comparison and a
-difference in differences, each with its assumptions, none of which the data
-can verify. The output sits in its own tab under its own label ("no figure below
-is an established effect of the policy"), for analysts and reviewers only, and never enters
-findings, reports or model input.
+### Which design the data allow
 
-![Impact tab on the second study pack: estimates, balance and assumptions](docs/images/impact.png)
+The design advisor judges every evaluation design from a table of rules: feasible,
+feasible on conditions or not feasible, with the reason and the data that would
+change the answer. For a study with a register of beneficiaries it also says what is
+ready for an evaluation: segments to stratify on, a calendar of cohorts, a comparison
+pool, an outcome observed after entry.
 
-The case of the thesis has no comparison pool: for it, the module lists what
-is missing and produces no estimate.
+![Design advisor on the school pack: verdict and reason for each design](docs/images/advisor.png)
+
+The case of the thesis has no comparison pool: for it, the advisor lists what is
+missing, and no effect is estimated.
 
 ### Study packs
 
@@ -251,10 +256,11 @@ decide on the findings and sign off, then as `decider` to see what a
 decision-maker receives. Everything lives under `~/.polisight-demo`; delete
 that directory to start again.
 
-To see the impact tab, run the demonstration on the second pack:
+To see effects estimated under a locked plan, run the demonstration on the school
+pack (in its own directory), open the tab *Design advisor* as `analyst` and lock the plan:
 
 ```bash
-polisight demo --pack training_jobseekers
+polisight demo --home ~/.polisight-meals --pack school_meals_rollout --units 300
 ```
 
 ## Install on a server
@@ -319,11 +325,9 @@ polisight llm stub --port 11435
 polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run --base-url http://127.0.0.1:11435/v1 --model stub --include-candidates
 ```
 
-Impact-evaluation readiness, on a run of the second pack:
-
-```bash
-polisight counterfactual --pack packs/training_jobseekers --run /tmp/polisight-training/run --data /tmp/polisight-training/data
-```
+Effects under a locked plan: `packs/reminder_letter_trial/README.md` and
+`packs/school_meals_rollout/README.md` give the commands, from synthetic data to a
+report.
 
 To serve the application on an instance of your own instead of the
 demonstration:
@@ -355,7 +359,7 @@ Each promise is a test that runs on every change.
 | Roles, zones, review and audit log | `pytest tests/test_web.py` |
 | The interface works end to end, in English and French | `pytest -m e2e` |
 | A second case needs no change to the engine | `pytest -m generality` |
-| The readiness module changes nothing else and labels every output | `pytest -m counterfactual` |
+| Impact estimators agree with published packages, in a CI job of their own | `pytest tests/test_oracle_impact.py` |
 | Impact estimators recover planted effects, and their intervals hold what they promise | `pytest -m recovery`, `pytest -m coverage` |
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |

@@ -34,6 +34,24 @@ jobs:
         run: |
           sudo unshare -n -- sh -c "ip link set lo up && exec sudo -u $(id -un) env PATH=\"$PATH\" python -m pytest -m no_egress -p no:cacheprovider"
 
+  oracle-impact:
+    name: Impact estimators against published packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Some of these packages are under the GPL: they are installed here and nowhere else.
+      - name: Install the reference packages, apart from the locked dependencies
+        run: |
+          python -m pip install --require-hashes -r requirements-oracle.lock
+          python -m pip install --no-deps -e .
+      - name: Compare
+        env:
+          POLISIGHT_REQUIRE_ORACLE: "1"
+        run: pytest tests/test_oracle_impact.py
+
   web:
     name: Web interface (build, bundle scan, browser test in English and French)
     runs-on: ubuntu-latest

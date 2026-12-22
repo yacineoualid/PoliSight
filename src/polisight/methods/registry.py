@@ -113,11 +113,15 @@ class Registry:
 
 
 def builtin_methods() -> list[Method]:
+    from polisight.impact.did import DifferenceInDifferences
+    from polisight.impact.discontinuity import Discontinuity
     from polisight.impact.experiment import Experiment
     from polisight.impact.matching import Matching
+    from polisight.impact.staggered import Staggered
     from polisight.methods.exploratory import ExploratoryStructure
 
-    return [ExploratoryStructure(), Experiment(), Matching()]
+    return [ExploratoryStructure(), Experiment(), Matching(), DifferenceInDifferences(), Staggered(),
+            Discontinuity()]
 
 
 def load_registry(entry_points: Any = None) -> Registry:

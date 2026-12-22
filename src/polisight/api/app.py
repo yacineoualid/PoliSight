@@ -32,7 +32,6 @@ from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
 from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
-from polisight.counterfactual import DIRECTORY as DESIGN_DIR
 from polisight.disclosure.export import DisclosureError
 from polisight.evaluation.plan import (
     PlanError,
@@ -249,16 +248,9 @@ def create_app(settings: Settings) -> FastAPI:
     # ---- studies and runs ---------------------------------------------------------
 
     def packs() -> dict[str, Path]:
-        # The interface shows the population reached. A study without a unit registry has
-        # nothing for these views yet, so its pack is not offered here; the command line runs it.
         found = {}
         for root in settings.packs_dirs:
             for path in sorted(root.glob("*/pack.yaml")):
-                try:
-                    if not load_pack(path.parent).has_registry:
-                        continue
-                except (PackError, ValueError):
-                    pass
                 found[path.parent.name] = path.parent
         return found
 
@@ -441,17 +433,6 @@ def create_app(settings: Settings) -> FastAPI:
         entries = [json.loads(line) for line in lines if line.strip()]
         return {"journal": [{k: e.get(k) for k in ("seq", "step", "source", "operation", "message", "counts")}
                             for e in entries]}
-
-    @app.get("/api/runs/{run_pk}/impact-design")
-    def impact_design(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
-        """Preparation of an impact evaluation. Never part of the findings, the reports or the
-        material of a decision-maker: its estimates hold under assumptions no reviewer validated."""
-        run = get_run(run_pk, user, "impact_design")
-        path = Path(run.directory) / DESIGN_DIR / "design.json"
-        if not path.is_file():
-            raise HTTPException(404, "this run has no impact-evaluation design")
-        design: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-        return design
 
     def pack_of(run: Run) -> Pack:
         with db.session() as session:

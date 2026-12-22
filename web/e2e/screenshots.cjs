@@ -1,7 +1,7 @@
 // Screenshots of the README (docs/images/), taken on synthetic data only.
 //
 //   polisight demo --home /tmp/ps-a --port 8781                                   (first pack)
-//   polisight demo --home /tmp/ps-b --port 8782 --pack training_jobseekers --units 900
+//   polisight demo --home /tmp/ps-b --port 8782 --pack school_meals_rollout --units 300
 //   POLISIGHT_PASSWORD=<demo password> node web/e2e/screenshots.cjs docs/images
 //
 // The reviewer accepts every finding of the first instance and signs off, so that the
@@ -79,9 +79,14 @@ async function openRun(page, tab, selector) {
   await signOut(page);
 
   await signIn(page, SECOND, "analyst");
-  await openRun(page, "impact", '[data-testid="impact-estimates"]');
-  await page.locator('[data-testid="impact-estimates"]').scrollIntoViewIfNeeded();
-  await shot("impact");
+  // The proposed plan is locked and run, then the first effect is shown with its chart.
+  await openRun(page, "advisor", '[data-testid="plan-card"]');
+  await shot("advisor");
+  if (await page.locator('[data-testid="lock-plan"]').count()) await page.click('[data-testid="lock-plan"]');
+  await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
+  await openTab(page, "findings", '[data-testid="effect"]');
+  await page.evaluate(() => window.scrollTo(0, document.querySelector("article.finding").offsetTop - 80));
+  await shot("effect");
   await browser.close();
   console.log(`screenshots written to ${OUT}`);
 })().catch((error) => { console.error(error); process.exit(1); });

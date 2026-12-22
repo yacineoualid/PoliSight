@@ -150,10 +150,10 @@ evaluation:
       - {source: A1, target: P1}
       - {source: P1, target: R1, assumption: {en: Cost is a main reason for dropping out}}
   indicators:
-    - {id: IND1, label: {en: Enrolled in second year}, dataset: study, variable: enrolled_next_year,
+    - {id: IND1, label: {en: enrolled in second year, fr: inscrit en deuxième année}, dataset: study, variable: enrolled_next_year,
        unit: share, direction: increase}
-    - {id: IND2, label: {en: Credits earned in first year}, dataset: study, variable: credits_earned,
-       unit: credits, direction: increase}
+    - {id: IND2, label: {en: credits earned in first year, fr: crédits obtenus en première année}, dataset: study, variable: credits_earned,
+       unit: credits, unit_label: {en: credits, fr: crédits}, direction: increase}
   questions:
     - id: EQ1
       criterion: relevance
@@ -174,3 +174,12 @@ evaluation:
       criterion: efficiency
       type: value_for_money
       text: {en: "What does one more student kept in higher education cost?"}
+
+# Analyses proposed for the plan. Nothing runs before an analyst locks a plan.
+designs:
+  - question: EQ2
+    method: impact.rd
+    dataset: study
+    primary_outcome: IND1
+    secondary_outcomes: [IND2]
+    parameters: {covariates: [age_at_application, household_size, prior_grade]}

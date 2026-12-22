@@ -1009,7 +1009,7 @@ Each has a proposed default; work proceeds on the defaults unless told otherwise
 | Q3 | Small territories in a public aggregate: should a minimum population be enforced (section 3.6)? | Not by default; the pack may set `privacy.min_place_population` |
 | Q4 | Thresholds of the advisor and of the diagnostics (30 per arm, 10 treated clusters, p = 0.05 for the pre-trend and density tests, 0.25 for standardised differences, 12 points before a break, 8 periods and 5 donors for a synthetic control) are conventions. Are these the ones to ship? | Yes, each overridable in the pack and printed with the verdict |
 | Q5 | GPL-3.0 references (`rdrobust`, `rddensity`, `differences`) used only by a separate CI job and never distributed: acceptable? | Yes, in `requirements-oracle.lock`, outside the product and its image. Otherwise the discontinuity code is tested on planted truth and published examples only |
-| Q6 | Weight of the image: pyfixest brings matplotlib, seaborn and others; wildboottest brings numba. Accept both, or write the wild bootstrap ourselves and keep numba out? | Accept pyfixest; write the wild cluster bootstrap in the engine (short, tested against wildboottest in the oracle job) and keep numba out of the image |
+| Q6 | Weight of the image: pyfixest brings matplotlib, seaborn and others; wildboottest brings numba. Accept both, or write the wild bootstrap ourselves and keep numba out? | Accept pyfixest; write the wild cluster bootstrap in the engine (short, tested against wildboottest in the oracle job) and keep numba out of the image. Changed in milestone 10b, with the author's agreement: pyfixest is a CI reference only (M10b-1) |
 | Q7 | Should an impact finding need a second reviewer, or a reviewer with a declared method competence? | One reviewer and the checklist of 9.11; a second signature can be required per study (`review.impact_signatures: 2`) |
 | Q8 | Attrition thresholds in an experiment (warning above 5 points of difference, not credible above 10) | As stated |
 | Q9 | Threshold on the fit of a synthetic control before the start (0.75 on the index of section 9.7) | As stated |
@@ -1126,3 +1126,52 @@ Coverage study (`python tools/coverage_study.py --reps 2000`, planted effect 0.5
 Weighting alone rejects slightly too often, and 60 clusters under-cover slightly; exact cells are conservative. All are inside the bands of section 15.2 except the lower bound for false positives in small runs, which the test sets at 0.01 instead of 0.02 because of the exact cells.
 
 Not delivered in 10a: difference in differences, staggered entry, regression discontinuity, wild cluster bootstrap, the separate CI job for GPL references, preparation of surveys and event logs (10b); editing a plan in the browser (14).
+
+---
+
+## 21. Decisions taken during milestone 10b
+
+Second half of milestone 10 (question Q17): difference in differences with event study, staggered entry, regression discontinuity, the end of the separate readiness module, and the CI job for GPL references. No new run-time dependency.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M10b-1 | pyfixest: **departs from the approved default of Q6** | Not added to the run-time dependencies. Fixed effects, the two-stage estimator, the cohort-by-period estimator and the wild cluster bootstrap are written in `impact/panel.py` with numpy; pyfixest is a reference in the CI job only | At version 0.70.1 it brings about thirty packages into the image, among them IPython, matplotlib, seaborn and a package that drives a headless browser: too much to audit on an on-premise server for four estimators. Confirmed by the author on 22 December 2026. To be looked at again if a study needs many fixed effects at once or very large files |
+| M10b-2 | Agreement with the references (`pytest tests/test_oracle_impact.py`, synthetic data) | Two-way fixed effects equal `pyfixest.feols` (value to 1e-8, standard error to 1e-6). Two stages equal `did2s` in value to 1e-5. Cohort by period equals the saturated regression to 1e-4. Wild bootstrap p-values within 0.02 of `wildboottest`. Discontinuities given the same bandwidth equal `rdrobust` to 1e-3, standard errors within 1 %; bandwidth ratio between 0.85 and 1.2, median within 3 % of 1. Density test: same verdicts as `rddensity` on one series with and one without bunching | Section 9.10. `differences` was used once by hand and is not in the job: pyfixest covers the same estimator |
+| M10b-3 | Test of trends before entry | The joint Wald test that section 9.4 planned rejected 24 to 54 % of the time under parallel trends with 16 to 30 clusters. Replaced by a test that accounts for the number of clusters | A decisive diagnostic that fails half the time on sound data would discard sound results |
+| M10b-4 | Few clusters | Staggered entry: each entry cohort's contribution is corrected for its number of clusters, so standard errors are wider than those of `did2s` by about sqrt(m / (m − 1)) with m clusters in the cohort. Difference in differences: wild cluster bootstrap under 30 clusters or 10 treated ones, and no estimate under 6 clusters or 2 in a group. Staggered entry gives none under 10 clusters | Coverage of the corrected staggered intervals: 94 to 96 % |
+| M10b-5 | Staggered cross-check | The cohort-by-period estimator must agree with the two-stage one (decisive). The two-way coefficient is shown "for comparison only". On the school pack it gives 1.417 where 1.699 is planted and the two stages give 1.713 [1.507, 1.919] | Section 9.5 |
+| M10b-6 | Two measures without a panel | `impact.did` also takes one measure before and one after entry, with participants and a comparison pool | This is what the readiness module did in phase 1 |
+| M10b-7 | Announcement | Periods between announcement and start are left out of both the reference and the effect | Row D8: behaviour may change once a policy is announced |
+| M10b-8 | Density test | Half of the usual bandwidth: 3.9 to 4.9 % false alarms on four shapes of score | The full bandwidth rejected smooth but curved densities too often |
+| M10b-9 | Score with few distinct values: **departs from section 9.6** | The window is the narrowest one that holds 30 units a side, not the largest balanced one. A wider window is a notice, and a comparison between adjacent values on the same side checks for a slope | When the declared characteristics do not follow the score, the largest balanced window is too wide: 1.2 was estimated where 4 was planted |
+| M10b-10 | Regression discontinuity, refusals | No estimate with a score of few values when units are clustered. An error, not an estimate, when the pack declares that everyone complied and the data say otherwise | The window's inference assumes independent units; a wrong declaration changes the estimand |
+| M10b-11 | Point and interval | The local linear estimate is shown with the robust interval, which is centred on the bias-corrected value; a note says so | Section 9.6 |
+| M10b-12 | Smallest detectable effect of a discontinuity: **corrects milestone 9** | The advisor's figure was about half of what the design achieves. It now counts the units in the expected bandwidth and the cost of estimating at a boundary | An optimistic figure would have made a weak design look sufficient |
+| M10b-13 | Two designs for one question | A pack may propose several. Each is corrected for multiple tests separately; the second is read as a robustness check. `training_jobseekers` proposes difference in differences first, then matching | The planted gap that no file records biases matching (M10-5) and not the comparison of changes: 1.25 [1.11, 1.39] for 1.31 planted |
+| M10b-14 | End of the readiness module | `polisight.counterfactual`, its tab, its route and its tests are removed. The six conditions, the strata, the pool and the calendar of cohorts are now part of the design advisor (`advisor/readiness.py`), with the same content on the same run. `polisight counterfactual` prints where each part went and exits with code 2 | Question Q17. Its unreviewed estimates are replaced by registered designs |
+| M10b-15 | Studies without a register of beneficiaries | Reports, the web application, the job queue and `polisight demo --pack` accept them. Sections on the population appear only with a register | The school and regulation packs have none |
+| M10b-16 | Charts | Estimate by period since entry, and binned means around the cut-off, in the reports and in the interface. Bins under the minimum cell are not drawn. In reports a table stands next to each chart | Section 14 |
+
+Coverage study (`python tools/coverage_study.py --reps 2000`, planted effect 0.5), estimators added in 10b:
+
+| Estimator | Mean error | Coverage of 95 % intervals | False positives at 5 % |
+|---|---|---|---|
+| one entry date, 40 clusters | 0.001 | 0.943 | 0.043 |
+| one entry date, 12 clusters, bootstrap | -0.001 | 0.948 | 0.055 |
+| staggered entry, two stages | 0.000 | 0.945 | 0.048 |
+| staggered entry, cohort by period | 0.005 | 0.949 | 0.058 |
+| discontinuity, local linear | -0.001 | 0.954 | 0.058 |
+| discontinuity, partial take-up | 0.010 | 0.947 | 0.053 |
+| window around the cut-off, partial take-up | 0.006 | 0.952 | 0.051 |
+
+The test in the suite runs 200 datasets per scenario. It now judges each mean error against four times its simulation error; the limit of 10a was 0.05 for every estimator, which is loose for the precise ones and within reach of chance for the window (0.050 at 200 datasets, 0.006 at 2,000).
+
+On the same input files, the 87 artefacts of the first pack and of its replication run are identical to phase 1, apart from the run identifier, the commit and the statsmodels line of M10-18.
+
+Limits to know:
+
+- A passed test of earlier trends does not prove that trends would have stayed parallel; every statement says so.
+- A discontinuity speaks for units near the cut-off only (limit `L-effect-local`).
+- Subgroups are named by the raw value of the variable (`rural_school: 0`), as in the data.
+
+Not delivered in 10b: difference in differences on place panels (11, with synthetic control); preparation of surveys and event logs, which section 20 announced for 10b (12); editing a plan in the browser (14).

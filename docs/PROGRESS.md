@@ -162,6 +162,19 @@ Milestone 10a (first impact designs, review of effects)
 - Tests: 359 (24 new here): `recovery`, `coverage`, `diagnostics`, `impact`, a second browser test. Coverage table and decisions: `docs/SPEC_PHASE2.md` section 20.
 - Known limit, on synthetic data: matching on the second pack stays too high (1.49 for a planted 1.33) even when it adjusts for the outcome before entry, and no diagnostic shows it (M10-5).
 
+Milestone 10b (comparisons over time and around a threshold; end of the readiness module)
+
+- Pull request 14 (milestone 10a) is merged.
+- `polisight.impact`: `impact.did` (one entry date, estimates by period, panel or one measure before and one after), `impact.staggered` (several entry dates, two-stage estimator checked by a cohort-by-period one), `impact.rd` (local linear with robust interval, full or partial take-up; a window when the score has few values). All under a locked plan, with decisive diagnostics.
+- The package `polisight.counterfactual` is gone: what is ready for an evaluation is in the design advisor (`advisor/readiness.py`), estimates are registered designs. The transitional line of `CLAUDE.md` is removed.
+- Reports and interface: estimates by period since entry, outcome around the cut-off. Studies without a register now work in reports, web application and `polisight demo --pack`.
+- Packs `study_grant_threshold`, `school_meals_rollout` and `training_jobseekers` propose these designs; their README gives the commands from synthetic data to the report.
+- The estimators agree with `pyfixest`, `rdrobust`, `rddensity` and `wildboottest` (`tests/test_oracle_impact.py`, lock file and CI job of their own). No new run-time dependency.
+- Departures from the approved specification, all in section 21 of `docs/SPEC_PHASE2.md`: pyfixest is not a run-time dependency (M10b-1), the test of earlier trends (M10b-3), the window of a score with few values (M10b-9). One correction of milestone 9: the smallest detectable effect of a discontinuity (M10b-12).
+- Tests: 382 (`tests/test_designs.py`, `tests/test_readiness.py` and `tests/test_oracle_impact.py` are new). Coverage of 95 % intervals over 2,000 datasets per scenario: 0.927 to 0.956 across 15 estimators.
+
+Decided by the author: the estimators stay in the engine and pyfixest is a CI reference only (M10b-1, question Q6).
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -215,7 +228,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8, 9 and 10a are built; the next step is milestone 10b: difference in differences with an event study, staggered entry, regression discontinuity, few-cluster bootstrap, and the end of the separate readiness module. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8, 9, 10a and 10b are built; the next step is milestone 11: synthetic control, interrupted series and difference in differences on places. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

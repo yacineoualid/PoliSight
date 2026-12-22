@@ -62,6 +62,12 @@ def _number(finding: dict[str, Any]) -> int:
         return 0
 
 
+def start_findings(run_dir: Path, pack: Pack) -> None:
+    """An empty list of findings, for a study whose first method has not run yet."""
+    if not (run_dir / "findings.json").exists():
+        _write(run_dir / "findings.json", _findings_doc(run_dir, _read(run_dir / "registry.json"), pack))
+
+
 def run_methods(
     run_dir: Path,
     pack: Pack,

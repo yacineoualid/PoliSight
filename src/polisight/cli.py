@@ -15,12 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from polisight import __version__
-from polisight.advisor.advise import needs_readiness, write_advice
+from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import AnalysisError, analyse
 from polisight.core.migrate import upgrade_pack
 from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
-from polisight.counterfactual import CounterfactualError, assess
 from polisight.disclosure.export import DisclosureError
 from polisight.disclosure.scan import scan_exports
 from polisight.evaluation.matrix import unanswerable, without_method
@@ -169,7 +168,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 print(f"{finding['id']}  {finding['status']}  {finding['statement']['text'][args.lang]}")
                 for d in finding["impact"]["diagnostics"]:
                     note = " (notice)" if d["verdict"] == "fail" and d["on_fail"] == "warning" else ""
-                    print(f"      {d['id']} = {d['value']:g}: {d['verdict']}{note}")
+                    value = "" if d["value"] is None else f" = {d['value']:g}"
+                    print(f"      {d['id']}{value}: {d['verdict'].replace('_', ' ')}{note}")
     matrix = Path(args.run) / "evaluation" / "matrix.json"
     if matrix.exists():
         doc = json.loads(matrix.read_text(encoding="utf-8"))
@@ -274,25 +274,19 @@ def _cmd_pack_upgrade(args: argparse.Namespace) -> int:
     return 0
 
 
-def _readiness(pack: Any, run: Path, data: str | None) -> dict[str, Any] | None:
-    """Readiness of a declared comparison pool, read by its own module and handed to the advisor."""
-    if not needs_readiness(pack, run):
-        return None
-    return assess(run, pack, Path(data) if data else None)
-
-
 def _cmd_advise(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     run = Path(args.run)
     if not (run / "registry.json").exists():
         raise MethodError("not a prepared run directory")
-    advice = write_advice(pack, run, _readiness(pack, run, args.data), methods=load_registry())
+    advice = write_advice(pack, run, Path(args.data) if args.data else None, methods=load_registry())
     lang = args.lang
     print(f"pack {pack.id} {pack.version}  advice written to evaluation/advice.json")
     if advice["intake_undeclared"]:
         print(f"intake fields left undeclared (read as unknown): {', '.join(advice['intake_undeclared'])}")
-    for condition in advice["readiness"]:
-        print(f"readiness  {condition['id']}: {condition['status']}  ({condition['detail'][lang]})")
+    for condition in (advice["readiness"] or {}).get("conditions", []):
+        print(f"readiness  {condition['status'].replace('_', ' ')}  {condition['label'][lang]}: "
+              f"{condition['detail'][lang]}")
     for entry in advice["designs"]:
         where = f" on `{entry['dataset']}`" if entry["dataset"] else ""
         pending = entry["verdict"] != "N" and not entry["method_registered"]
@@ -338,9 +332,6 @@ def _cmd_replicate(args: argparse.Namespace) -> int:
 def _cmd_report(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     run = Path(args.run)
-    if not pack.has_registry:
-        raise ReportError("this study has no unit registry: the report on the population reached does "
-                          "not apply to it, and reports by evaluation question are not available yet")
     bundle = write_reports(run, pack, languages=args.lang, formats=args.format)
     merged = sum(item.report.merged_categories for item in bundle.tables.values())
     print(f"run {bundle.registry['run_id']}  minimum cell {bundle.min_cell}")
@@ -360,26 +351,10 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
 
 def _cmd_counterfactual(args: argparse.Namespace) -> int:
-    from polisight.counterfactual import DIRECTORY, write_design
-
-    pack = load_pack(args.pack)
-    design = write_design(Path(args.run), pack, Path(args.data) if args.data else None)
-    min_cell = pack.privacy.min_cell
-    print("Preparation of an impact evaluation. Separate from the findings of the analysis.")
-    for item in design["conditions"]:
-        print(f"  {item['status']:8s} {item['label']['en']}: {item['detail']['en']}")
-    if not design["estimates_produced"]:
-        print("no estimate produced: a comparison pool and an outcome observed after entry are both required")
-    for outcome in design["outcomes"]:
-        for row in outcome["estimates"]:
-            print(f"  {row['id']:15s} {row['estimate']:+.2f}  95 % interval [{row['ci_low']:+.2f} ; "
-                  f"{row['ci_high']:+.2f}]  participants {mask(row['n_participants'], min_cell)}, "
-                  f"comparison {mask(row['n_comparison'], min_cell)}")
-    if design["estimates_produced"]:
-        print("each estimate holds only under the assumptions listed in the design note; none is an "
-              "established effect")
-    print(f"written to {Path(args.run) / DIRECTORY}")
-    return 0
+    print("this command was dissolved in two: `polisight advise` says what an impact evaluation needs and "
+          "what the study has; `polisight plan` and `polisight run --method impact.matching | impact.did` "
+          "estimate effects under a locked plan", file=sys.stderr)
+    return 2
 
 
 def _llm_config(args: argparse.Namespace) -> LLMConfig:
@@ -406,7 +381,7 @@ def _cmd_llm_intake(args: argparse.Namespace) -> int:
 
 def _cmd_llm_explain(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
-    advice = write_advice(pack, Path(args.run), _readiness(pack, Path(args.run), args.data),
+    advice = write_advice(pack, Path(args.run), Path(args.data) if args.data else None,
                           methods=load_registry())
     result = explain_advice(Client(_llm_config(args)), advice, args.lang)
     print(f"source: {'local model' if result['source'] == 'model' else 'text of the decision table'}"
@@ -711,7 +686,7 @@ def _add_web_commands(commands: Any) -> None:
     demo.add_argument("--home", default="~/.polisight-demo",
                       help="directory of the demonstration (default: ~/.polisight-demo)")
     demo.add_argument("--packs", default="packs", help="directory that holds the study packs")
-    demo.add_argument("--pack", default=registry_packs()[0], choices=registry_packs(),
+    demo.add_argument("--pack", default=registry_packs()[0], choices=sorted(generators()),
                       help="pack of the first study (default: the first shipped pack)")
     demo.add_argument("--units", type=int, default=1000, help="synthetic units per pack")
     demo.add_argument("--host", default="127.0.0.1")
@@ -824,12 +799,10 @@ def build_parser() -> argparse.ArgumentParser:
     pack_cmd.add_argument("--out", required=True, help="directory to write the upgraded pack to")
     pack_cmd.set_defaults(run_command=_cmd_pack_upgrade)
 
-    cf = commands.add_parser(
-        "counterfactual",
-        help="prepare an impact evaluation from a finished run (separate from the findings)")
-    cf.add_argument("--pack", required=True)
-    cf.add_argument("--run", required=True, help="run directory written by `prepare` and `analyse`")
-    cf.add_argument("--data", help="data directory that holds the comparison pool, if the pack declares one")
+    cf = commands.add_parser("counterfactual", help="replaced by `advise` and `run --method impact.*`")
+    cf.add_argument("ignored", nargs="*")
+    for name in ("--pack", "--run", "--data"):
+        cf.add_argument(name, help=argparse.SUPPRESS)
     cf.set_defaults(run_command=_cmd_counterfactual)
 
     rep = commands.add_parser(
@@ -851,7 +824,7 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.run_command(args))
     except (PackError, PipelineError, SourceError, LinkageError, VaultError, AnalysisError,
             DisclosureError, ReportError, EgressError, LLMError, DraftError, EvidenceError,
-            EvalError, CounterfactualError, DatasetError, PlanError, MethodError,
+            EvalError, DatasetError, PlanError, MethodError,
             RegistryError) as exc:
         # Messages of these errors never contain values taken from a data row.
         print(f"error: {exc}", file=sys.stderr)

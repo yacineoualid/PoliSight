@@ -67,6 +67,35 @@ The licence of every locked package is checked in CI:
 python tools/check_licences.py requirements.lock
 ```
 
+The impact estimators are written in the engine. They are compared with published
+packages in one test file, which needs an environment of its own:
+
+| Package | Locked version | Licence | Compared with |
+|---|---|---|---|
+| rdrobust | 2.1.2 | GPL-3.0-only | regression discontinuity: estimate, robust interval, bandwidth |
+| rddensity | 3.0 | GPL-3.0-only | test of sorting around the cut-off |
+| pyfixest | 0.70.1 | MIT | fixed effects, two-stage and cohort-by-period estimators |
+| wildboottest | 0.3.2 | MIT | wild cluster bootstrap |
+
+They are in `requirements-oracle.lock` only. They are never installed with PoliSight,
+never in the container image or the offline bundle, and no code of theirs was copied.
+pyfixest is left out of the run-time dependencies because of the thirty packages it
+brings (`docs/SPEC_PHASE2.md`, decision M10b-1). To run the comparison:
+
+```bash
+python -m venv .oracle && .oracle/bin/pip install --require-hashes -r requirements-oracle.lock && .oracle/bin/pip install --no-deps -e .
+```
+
+```bash
+POLISIGHT_REQUIRE_ORACLE=1 .oracle/bin/python -m pytest tests/test_oracle_impact.py
+```
+
+To regenerate that lock file:
+
+```bash
+uv pip compile pyproject.toml requirements-oracle.in --extra dev --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-oracle.lock
+```
+
 One transitive package deserves a note: `opentelemetry-api`, required by
 FastAPI. It is the interface only. No exporter or SDK is installed, so nothing
 is collected or sent; the no-egress test covers the web application.

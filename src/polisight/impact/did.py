@@ -1,0 +1,447 @@
+"""Difference in differences, one entry date (docs/SPEC_PHASE2.md, section 9.4).
+
+Works on a unit panel, or on units whose outcome is recorded once before and once after
+entry (the comparison units may then come from a declared pool).
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Any
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict
+
+from polisight.advisor.facts import Facts, dataset_facts
+from polisight.evaluation.plan import PlanEntry
+from polisight.impact import common
+from polisight.impact.common import Result
+from polisight.impact.experiment import balance_rows
+from polisight.impact.longitudinal import (
+    NO_ANTICIPATION,
+    NO_INTERFERENCE,
+    PARALLEL_TRENDS,
+    PRE_TREND_TEXTS,
+    Array,
+    Codes,
+    Followed,
+    Long,
+    announced_column,
+    codes_of,
+    event_study,
+    load_panel,
+    panel_subgroups,
+    scaled,
+    trends_before,
+    without_trend,
+)
+from polisight.impact.matching import adjusted
+from polisight.impact.panel import group_time, two_way, wild_bootstrap
+from polisight.impact.weighting import OverlapError
+from polisight.methods.context import MethodContext, MethodError
+from polisight.methods.spec import Assumption, DiagnosticSpec, MethodResult, MethodSpec, Requirement
+
+MIN_CLUSTERS, MIN_TREATED_CLUSTERS, FEWEST_CLUSTERS = 30, 10, 6
+
+
+class DidParameters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    covariates: list[str] = []  # measured before entry; the estimate is then doubly robust
+    earlier: dict[str, str] = {}  # indicator -> its measure before entry (units without a panel)
+    no_anticipation: bool = False  # keep the periods between announcement and start
+    trim: tuple[float, float] = (0.05, 0.95)
+    draws: int = 9999
+
+
+class DifferenceInDifferences:
+    spec = MethodSpec(
+        id="impact.did",
+        version="1.0.0",
+        family="impact",
+        title={"en": "Difference in differences", "fr": "Différence de différences"},
+        answers=frozenset({"effect_on_outcome", "effect_heterogeneity", "persistence"}),
+        requires=(
+            Requirement(
+                shape="unit_panel",
+                roles=frozenset({"unit_id", "period", "outcome", "treatment_start"}),
+                optional_roles=frozenset({"treatment", "cluster", "covariate", "equity_dimension"}),
+            ),
+            Requirement(shape="unit_panel", roles=frozenset({"unit_id", "period", "outcome", "treatment"})),
+            Requirement(
+                shape="unit_cross_section",
+                roles=frozenset({"outcome", "treatment"}),
+                optional_roles=frozenset({"covariate", "equity_dimension", "entry_period", "cluster"}),
+            ),
+            Requirement(shape="unit_cross_section", roles=frozenset({"outcome", "covariate"}), registry=True),
+        ),
+        finding_kinds=frozenset({"impact_estimate", "impact_subgroup"}),
+        needs_locked_plan=True,
+        assignment=frozenset({"place_based", "phased_rollout", "application_and_selection", "undeclared"}),
+        estimand={
+            "en": "average effect on the units that entered, over the periods after entry",
+            "fr": "effet moyen sur les unités entrées, sur les périodes après l'entrée",
+        },
+        assumptions=(
+            Assumption("parallel_trends", PARALLEL_TRENDS, "partly", ("pre_trend", "pre_trend_notice")),
+            Assumption("no_anticipation", NO_ANTICIPATION, "no"),
+            Assumption("no_interference", NO_INTERFERENCE, "no"),
+            Assumption(
+                "same_measure",
+                {
+                    "en": "The outcome is measured in the same way in both groups and in every period.",
+                    "fr": "Le résultat est mesuré de la même façon dans les deux groupes et à chaque "
+                    "période.",
+                },
+                "no",
+            ),
+        ),
+        diagnostics=(
+            DiagnosticSpec(
+                "pre_trend", PRE_TREND_TEXTS["pre_trend"], {"min": 0.05}, "not_credible", "statistical"
+            ),
+            DiagnosticSpec(
+                "pre_trend_notice",
+                PRE_TREND_TEXTS["pre_trend_notice"],
+                {"min": 0.10},
+                "warning",
+                "statistical",
+            ),
+            DiagnosticSpec(
+                "periods_before", PRE_TREND_TEXTS["periods_before"], {"min": 2.0}, "warning", "statistical"
+            ),
+            DiagnosticSpec(
+                "balance",
+                {
+                    "en": "largest standardised difference of a characteristic after weighting",
+                    "fr": "plus grand écart standardisé d'une caractéristique après pondération",
+                },
+                {"max": 0.25},
+                "not_credible",
+                "statistical",
+            ),
+            DiagnosticSpec(
+                "support",
+                {
+                    "en": "share of the units that entered and have comparable units, in %",
+                    "fr": "part des unités entrées qui ont des unités comparables, en %",
+                },
+                {"min": 50.0},
+                "not_credible",
+                "statistical",
+            ),
+            DiagnosticSpec(
+                "estimators_agree",
+                {
+                    "en": "distance between the estimates with and without the characteristics, in "
+                    "half-widths "
+                    "of the interval",
+                    "fr": "distance entre les estimations avec et sans les caractéristiques, en "
+                    "demi-largeurs de "
+                    "l'intervalle",
+                },
+                {"max": 1.0},
+                "warning",
+                "robustness",
+            ),
+        ),
+        limits=("L-effect-assumptions", "L-effect-missing-outcome"),
+        parameters=DidParameters,
+    )
+
+    def run(self, ctx: MethodContext, params: BaseModel) -> MethodResult:
+        assert isinstance(params, DidParameters)
+        entry = common.planned_entry(ctx)
+        common.check_covariates(ctx, entry.dataset, params.covariates)
+        panel = ctx.pack.datasets[entry.dataset].shape == "unit_panel"
+        followed, facts = (self._panel if panel else self._twice)(ctx, entry, params)
+        common.require_feasible(ctx, self.spec.id, facts)
+        outcomes: list[tuple[Any, Any]] = [
+            (ctx.pack.evaluation.indicator(str(entry.primary_outcome)), "primary"),
+            *((ctx.pack.evaluation.indicator(i), "secondary") for i in entry.secondary_outcomes),
+        ]
+        results: list[Result] = []
+        missing = False
+        for outcome, role in outcomes:
+            if outcome.variable not in followed.outcomes:
+                raise MethodError(
+                    f"outcome {outcome.id} is not recorded before and after entry in "
+                    f"dataset `{entry.dataset}`"
+                )
+            missing |= bool(np.isnan(followed.outcomes[outcome.variable]).any())
+            results += self._estimate(ctx, entry, params, followed, outcome, role, None, "")
+            if role == "primary":
+                for name, level, mask in panel_subgroups(ctx, entry.dataset, followed, entry.subgroups):
+                    kept = params.model_copy(
+                        update={"covariates": [c for c in params.covariates if c != name]}
+                    )
+                    results += self._estimate(
+                        ctx,
+                        entry,
+                        kept,
+                        followed.restrict(mask),
+                        outcome,
+                        "subgroup",
+                        {"en": f"{name}: {level}", "fr": f"{name} : {level}"},
+                        f"{name}={level}",
+                    )
+        common.adjust(results, entry.multiplicity, entry.alpha)
+        common.test_difference(results)
+        ids = ["L-effect-assumptions", *(["L-effect-missing-outcome"] if missing else [])]
+        common.emit(ctx, entry, results, ids)
+        return MethodResult(findings=ctx.findings.findings, limits=common.limits_of(ids))
+
+    @staticmethod
+    def _panel(ctx: MethodContext, entry: PlanEntry, params: DidParameters) -> tuple[Followed, Facts]:
+        return load_panel(ctx, entry), dataset_facts(ctx.pack, ctx.run_dir, entry.dataset)
+
+    @staticmethod
+    def _twice(ctx: MethodContext, entry: PlanEntry, params: DidParameters) -> tuple[Followed, Facts]:
+        """Units with one measure before entry and one after, as a panel of two periods."""
+        data = ctx.pack.datasets[entry.dataset]
+        late = sorted(set(params.earlier.values()) & set(data.measured_after))
+        if late:
+            raise MethodError(f"the measure before entry is declared as measured after it: {late}")
+        needed = [
+            i for i in (str(entry.primary_outcome), *entry.secondary_outcomes) if i not in params.earlier
+        ]
+        if needed:
+            raise MethodError(f"`earlier` names no measure before entry for {needed}")
+        period = data.one("entry_period")
+        covariates = [c for c in params.covariates if c != period]
+        sample = common.load_sample(
+            ctx, entry, list(dict.fromkeys([*covariates, *params.earlier.values()])), allow_pool=True
+        )
+        frame, treated = sample.frame, sample.frame["_t"].to_numpy(dtype=float)
+        if period:  # compared within the entry period: a category, not a trend
+            frame[period] = frame[period].map(lambda v: f"{v:g}" if isinstance(v, float) else str(v))
+        outcomes = {}
+        for indicator, _ in sample.outcomes:
+            pair = frame[[params.earlier[indicator.id], indicator.variable]]
+            values = pair.astype(float).to_numpy(dtype=float).copy()
+            values[np.isnan(values).any(axis=1)] = np.nan
+            outcomes[indicator.variable] = values
+        cluster = data.one("cluster")
+        first = common.period_of_units(ctx, frame, entry.dataset)
+        followed = Followed(
+            frame,
+            outcomes,
+            np.where(treated == 1, 1.0, np.inf),
+            codes_of(frame[cluster].astype(str)) if cluster else None,
+            ["before", " to ".join(v for v in first.values() if v)],
+            0,
+        )
+        known = ~np.isnan(outcomes[sample.outcomes[0][0].variable]).any(axis=1)
+        facts = replace(
+            dataset_facts(ctx.pack, ctx.run_dir, entry.dataset),
+            comparison_units=True,
+            n_treated=int((known & (treated == 1)).sum()),
+            n_comparison=int((known & (treated == 0)).sum()),
+            outcome_before=True,
+            outcome_after=True,
+            pre_periods=1,
+            post_periods=1,
+            entry_dates=1,
+        )
+        return followed, facts
+
+    def _estimate(
+        self,
+        ctx: MethodContext,
+        entry: PlanEntry,
+        params: DidParameters,
+        followed: Followed,
+        outcome: Any,
+        role: Any,
+        group: common.Text | None,
+        group_id: str,
+    ) -> list[Result]:
+        table, unit = scaled(followed.outcomes[outcome.variable].copy(), outcome)
+        entered = ~np.isinf(followed.entry)
+        if not entered.any():
+            common.withheld(ctx, "no treated unit")
+            return []
+        start = int(followed.entry[entered].min())
+        announced = announced_column(ctx, entry.dataset, followed) if len(followed.labels) > 2 else None
+        reference = start - announced if announced is not None and not params.no_anticipation else 0
+        reference = max(reference, 0) + 1
+        if reference > 1:  # between announcement and start: neither before nor after
+            table[:, start - reference + 1 : start] = np.nan
+        before, after = table[:, : start - reference + 1], table[:, start:]
+        used = (~np.isnan(before)).any(axis=1) & (~np.isnan(after)).any(axis=1)
+        n_t, n_c = int((used & entered).sum()), int((used & ~entered).sum())
+        if min(n_t, n_c) < common.MIN_ARM:
+            common.withheld(ctx, "fewer than the minimum number of units in a group")
+            return []
+        table, start_of = table[used], followed.entry[used]
+        clusters = (
+            codes_of(followed.cluster[used])
+            if followed.cluster is not None
+            else np.arange(int(used.sum()), dtype=np.int64)
+        )
+        total, treated_clusters = len(np.unique(clusters)), len(np.unique(clusters[start_of == start]))
+        if total < FEWEST_CLUSTERS or treated_clusters < 2 or total - treated_clusters < 2:
+            common.withheld(ctx, f"fewer than {FEWEST_CLUSTERS} clusters, or fewer than two in a group")
+            return []
+        rows = Long.of(table, start_of, clusters)
+        fit = two_way(
+            rows.y, (rows.period >= rows.entry).astype(float)[:, None], rows.unit, rows.period, rows.cluster
+        )
+        few = total < MIN_CLUSTERS or treated_clusters < MIN_TREATED_CLUSTERS
+        effect = (
+            wild_bootstrap(fit, seed=ctx.seed, alpha=entry.alpha, draws=params.draws)
+            if few
+            else fit.effect(np.ones(1), entry.alpha)
+        )
+
+        by_period = group_time(table, start_of, clusters, reference=reference, min_units=ctx.min_cell)
+        checks, remark = trends_before(ctx, by_period, reference)
+        columns = int((~np.isnan(table[:, :start])).any(axis=0).sum())
+        checks.append(common.check(ctx, "periods_before", columns, lambda v, m: v >= m))
+        robustness: dict[str, Any] = {}
+        if len(followed.labels) > 2:
+            robustness["event_study"] = event_study(by_period, reference, entry.alpha)
+        references: list[tuple[common.Text, float]] = [
+            (
+                {
+                    "en": "difference between the groups after entry only",
+                    "fr": "écart entre les groupes après l'entrée seulement",
+                },
+                self._after_only(table, start_of, start),
+            )
+        ]
+        straight = without_trend(by_period, reference)
+        if straight is not None:
+            references.append(
+                (
+                    {
+                        "en": "estimate less a straight line through the earlier periods",
+                        "fr": "estimation moins une droite passant par les périodes antérieures",
+                    },
+                    straight,
+                )
+            )
+        label: common.Text = {"en": "difference in differences", "fr": "différence de différences"}
+        if params.covariates:
+            found = self._with_covariates(
+                ctx,
+                entry,
+                params,
+                followed.units[used],
+                table,
+                start_of,
+                start,
+                None if followed.cluster is None else clusters,
+            )
+            if found is None:
+                return []
+            plain = effect.value
+            effect, more, balance, n_t, n_c = found
+            half = (effect.high - effect.low) / 2
+            checks += [
+                *more,
+                common.check(ctx, "estimators_agree", abs(plain - effect.value) / half, lambda v, m: v <= m),
+            ]
+            robustness["balance"] = balance
+            references.append(
+                (
+                    {
+                        "en": "difference in differences without the characteristics",
+                        "fr": "différence de différences sans les caractéristiques",
+                    },
+                    plain,
+                )
+            )
+            label = {
+                "en": "difference in differences (doubly robust)",
+                "fr": "différence de différences (doublement robuste)",
+            }
+        return [
+            Result(
+                outcome,
+                role,
+                effect,
+                n_t,
+                n_c,
+                checks,
+                {
+                    "en": "the units that entered and are recorded before and after",
+                    "fr": "les unités entrées et enregistrées avant et après",
+                },
+                self._period(followed.labels, start),
+                unit,
+                dict(self.spec.estimand or {}),
+                "ATT",
+                label,
+                group,
+                group_id,
+                robustness=robustness,
+                remark=remark,
+                references=references,
+            )
+        ]
+
+    @staticmethod
+    def _period(labels: list[str], start: int) -> dict[str, str]:
+        if len(labels) == 2:  # two measures: the entry periods, already in words
+            first, _, last = labels[1].partition(" to ")
+            return {"from": first, "to": last}
+        return {"from": labels[start], "to": labels[-1]}
+
+    @staticmethod
+    def _after_only(table: Array, entry: Array, start: int) -> float:
+        level = np.nanmean(table[:, start:], axis=1)
+        return float(level[entry == start].mean() - level[entry != start].mean())
+
+    @staticmethod
+    def _with_covariates(
+        ctx: MethodContext,
+        entry: PlanEntry,
+        params: DidParameters,
+        units: Any,
+        table: Array,
+        start_of: Array,
+        start: int,
+        clusters: Codes | None,
+    ) -> Any:
+        """Doubly robust estimate on the change of each unit, inside common support."""
+        observed = ~np.isnan(table).all(axis=0)
+        whole = (
+            ~np.isnan(table[:, observed]).any(axis=1)
+            & units[params.covariates].notna().all(axis=1).to_numpy()
+        )
+        periods = np.arange(table.shape[1])
+        before, after = observed & (periods < start), observed & (periods >= start)
+        change = table[whole][:, after].mean(axis=1) - table[whole][:, before].mean(axis=1)
+        t, frame = (start_of[whole] == start).astype(float), units[whole]
+        if min(t.sum(), (1 - t).sum()) < common.MIN_ARM:
+            common.withheld(ctx, "fewer than the minimum number of units with every period")
+            return None
+        try:
+            found = adjusted(
+                change,
+                t,
+                frame,
+                params.covariates,
+                min_cell=ctx.min_cell,
+                trim=params.trim,
+                clusters=None if clusters is None else clusters[whole].astype(float),
+                alpha=entry.alpha,
+            )
+        except OverlapError as exc:
+            raise MethodError(str(exc)) from exc
+        if found is None:
+            common.withheld(ctx, "fewer than the minimum number of units have comparable units")
+            return None
+        kept, p = found.kept, found.probability
+        weights = (1 - t[kept]) * p / (1 - p)
+        before_rows = balance_rows(frame[kept], t[kept], params.covariates, None)
+        after_rows = balance_rows(frame[kept], t[kept], params.covariates, weights)
+        balance = [
+            {"variable": name, "before": round(b, 3), "after": round(a, 3)}
+            for (name, b), (_, a) in zip(before_rows, after_rows, strict=True)
+        ]
+        checks = [
+            common.check(ctx, "balance", max(abs(a) for _, a in after_rows), lambda v, m: v <= m),
+            common.check(ctx, "support", found.support, lambda v, m: v >= m),
+        ]
+        return (found.effects["doubly_robust"], checks, balance, int(t[kept].sum()), int((1 - t[kept]).sum()))

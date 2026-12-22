@@ -110,3 +110,78 @@ def stacked_shares(rows: list[tuple[str, list[float | None]]], series: list[str]
             parts.append(f'<rect x="{x + 1:.1f}" y="{y:.1f}" width="{max(rest - 2, 0.5):.1f}" '
                          f'height="{thickness}" rx="4" fill="{WITHHELD}"/>')
     return "".join(parts) + "</svg>"
+
+
+def _scale(values: list[float]) -> tuple[float, float, list[float]]:
+    """Range of an axis and its four ticks."""
+    bottom, top = min(values), max(values)
+    pad = (top - bottom) * 0.08 or 1.0
+    bottom, top = bottom - pad, top + pad
+    return bottom, top, [bottom + (top - bottom) * i / 3 for i in range(4)]
+
+
+def event_study(rows: list[dict[str, float]], *, label: str, x_label: str) -> str:
+    """Estimate and interval by period since entry; entry is the dashed line."""
+    width, height, left, right, top, bottom = 640, 260, 56, 16, 14, 44
+    low, high, ticks = _scale([0.0, *(r["low"] for r in rows), *(r["high"] for r in rows)])
+    first, last = rows[0]["period"], rows[-1]["period"]
+    span = max(last - first, 1)
+
+    def x(k: float) -> float:
+        return left + 14 + (k - first) / span * (width - left - right - 28)
+
+    def y(v: float) -> float:
+        return top + (high - v) / (high - low) * (height - top - bottom)
+
+    parts = [_open(width, height, label)]
+    for tick in ticks:
+        parts.append(f'<line x1="{left}" y1="{y(tick):.1f}" x2="{width - right}" y2="{y(tick):.1f}" '
+                     f'stroke="{GRID}"/>')
+        parts.append(_text(left - 8, y(tick) + 4, f"{tick:.2f}", anchor="end", fill=MUTED, size=11))
+    parts.append(f'<line x1="{left}" y1="{y(0):.1f}" x2="{width - right}" y2="{y(0):.1f}" stroke="{MUTED}"/>')
+    entry = x(-0.5)
+    parts.append(f'<line x1="{entry:.1f}" y1="{top}" x2="{entry:.1f}" y2="{height - bottom}" '
+                 f'stroke="{MUTED}" stroke-dasharray="4 4"/>')
+    for r in rows:
+        at = x(r["period"])
+        parts.append(f'<line x1="{at:.1f}" y1="{y(r["low"]):.1f}" x2="{at:.1f}" y2="{y(r["high"]):.1f}" '
+                     f'stroke="{SERIES[0][0]}" stroke-width="2"/>')
+        parts.append(f'<circle cx="{at:.1f}" cy="{y(r["estimate"]):.1f}" r="4" fill="{SERIES[0][0]}"/>')
+        parts.append(_text(at, height - bottom + 16, f"{r['period']:+.0f}" if r["period"] else "0",
+                           anchor="middle", fill=MUTED, size=11))
+    parts.append(_text((left + width - right) / 2, height - 8, x_label, anchor="middle", fill=MUTED, size=11))
+    return "".join(parts) + "</svg>"
+
+
+def cutoff_plot(points: list[dict[str, float]], cutoff: float, *, label: str, x_label: str,
+                sides: tuple[str, str]) -> str:
+    """Mean outcome by bin of the score. The side that is entitled is filled, the other hollow."""
+    width, height, left, right, top, bottom = 640, 270, 56, 16, 34, 44
+    low, high, ticks = _scale([p["mean"] for p in points])
+    scores = [p["score"] for p in points] + [cutoff]
+    first, span = min(scores), (max(scores) - min(scores)) or 1.0
+
+    def x(v: float) -> float:
+        return left + 14 + (v - first) / span * (width - left - right - 28)
+
+    def y(v: float) -> float:
+        return top + (high - v) / (high - low) * (height - top - bottom)
+
+    colour = SERIES[0][0]
+    parts = [_open(width, height, label)]
+    for i, (name, fill) in enumerate(zip(sides, (colour, SURFACE), strict=True)):
+        parts.append(f'<circle cx="{left + 10 + 200 * i}" cy="14" r="5" fill="{fill}" stroke="{colour}" '
+                     f'stroke-width="2"/>')
+        parts.append(_text(left + 22 + 200 * i, 18, name, size=11))
+    for tick in ticks:
+        parts.append(f'<line x1="{left}" y1="{y(tick):.1f}" x2="{width - right}" y2="{y(tick):.1f}" '
+                     f'stroke="{GRID}"/>')
+        parts.append(_text(left - 8, y(tick) + 4, f"{tick:.2f}", anchor="end", fill=MUTED, size=11))
+    parts.append(f'<line x1="{x(cutoff):.1f}" y1="{top}" x2="{x(cutoff):.1f}" y2="{height - bottom}" '
+                 f'stroke="{MUTED}" stroke-dasharray="4 4"/>')
+    parts.append(_text(x(cutoff), height - bottom + 16, f"{cutoff:g}", anchor="middle", fill=MUTED, size=11))
+    for p in points:
+        parts.append(f'<circle cx="{x(p["score"]):.1f}" cy="{y(p["mean"]):.1f}" r="5" '
+                     f'fill="{colour if p["entitled"] else SURFACE}" stroke="{colour}" stroke-width="2"/>')
+    parts.append(_text((left + width - right) / 2, height - 8, x_label, anchor="middle", fill=MUTED, size=11))
+    return "".join(parts) + "</svg>"

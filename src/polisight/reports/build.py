@@ -135,14 +135,18 @@ class _Builder:
             status = self.t("status_signed_off", reviewer=self.bundle.signoff["reviewer"],
                             date=str(self.bundle.signoff["at"])[:10], validated=validated,
                             total=max(reviewed, validated))
+        cells = self.t("read_cells", min_cell=self.bundle.min_cell)
+        kind = effects.t("reading", self.lang) if effects.impact_findings(self.bundle) \
+            else self.t("read_descriptive")
+        reading = [kind, cells]
+        if self.pack.has_registry:
+            reading = [kind, self.t("read_segments"), self.t("read_atypical"), cells, self.t("read_text")]
         self.report.add(
             Paragraph(status, "lead"),
             Heading(self.t("h_identity")),
             Table([self.t("item"), self.t("value")], rows),
             Heading(self.t("h_reading")),
-            Bullets([effects.t("reading", self.lang) if effects.impact_findings(self.bundle)
-                     else self.t("read_descriptive"), self.t("read_segments"), self.t("read_atypical"),
-                     self.t("read_cells", min_cell=self.bundle.min_cell), self.t("read_text")]))
+            Bullets(reading))
 
     def findings(self) -> None:
         self.report.add(Heading(self.t("h_findings")))
@@ -395,12 +399,13 @@ def build_report(bundle: ExportBundle, pack: Pack, lang: str) -> Report:
     """The report of a run in one language, as format-independent blocks."""
     builder = _Builder(bundle, pack, lang)
     builder.front()
-    builder.findings()
-    builder.structure()
-    builder.atypical()
-    builder.dynamics()
-    builder.free_text()
-    builder.coverage()
+    if pack.has_registry:               # the population reached: only for a study with a list of units
+        builder.findings()
+        builder.structure()
+        builder.atypical()
+        builder.dynamics()
+        builder.free_text()
+        builder.coverage()
     effects.add_effects(builder.report, bundle, lang)
     builder.limits()
     builder.annex()

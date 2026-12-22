@@ -1,7 +1,7 @@
 """Synthetic data for the pack `training_jobseekers` (a fictional programme).
 
-Individuals as units, three CSV files, plus two files for the counterfactual-readiness
-module: employment records of the trainees and a waiting list of applicants who did not
+Individuals as units, three CSV files, plus two files for the impact
+designs: employment records of the trainees and a waiting list of applicants who did not
 enter. The effect of the course on months in work is planted and returned with the truth.
 Four latent profiles are planted so that a segmentation has something to find; the files
 carry the defects a register usually has (spelling variants, values out of list,

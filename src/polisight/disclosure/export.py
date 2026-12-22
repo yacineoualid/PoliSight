@@ -223,7 +223,7 @@ def build_exports(run_dir: Path, pack: Pack, *, write: bool = True) -> ExportBun
     """
     findings_path = run_dir / "findings.json"
     if not findings_path.is_file():
-        raise DisclosureError("no findings in this run; run `analyse` first")
+        raise DisclosureError("no findings in this run; run `analyse`, or a method with `run`, first")
     min_cell = pack.privacy.min_cell
     registry = json.loads((run_dir / "registry.json").read_text(encoding="utf-8"))
     bundle = ExportBundle(run_dir=run_dir, min_cell=min_cell, registry=registry)

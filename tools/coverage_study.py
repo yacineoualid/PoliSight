@@ -23,11 +23,15 @@ import pandas as pd
 
 from polisight.impact import cells
 from polisight.impact.experiment import _fit
+from polisight.impact.local_linear import bandwidth, fuzzy, jump
+from polisight.impact.panel import group_time, two_stage, two_way, wild_bootstrap
 from polisight.impact.randomisation import randomisation_test
 from polisight.impact.weighting import Effect, effects_on_participants
 
 EFFECT = 0.5
-SCENARIOS = ("experiment", "clustered experiment", "few clusters", "selection", "clustered selection")
+SCENARIOS = ("experiment", "clustered experiment", "few clusters", "selection", "clustered selection",
+             "one entry date", "one entry date, few clusters", "staggered entry", "discontinuity",
+             "discontinuity, partial take-up", "discontinuity, few values")
 
 
 def experiment(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
@@ -89,7 +93,77 @@ def clustered_selection(rng: np.random.Generator, effect: float) -> dict[str, Ef
     return {"selection, 60 clusters (doubly robust)": found["doubly_robust"]}
 
 
-RUN = dict(zip(SCENARIOS, (experiment, clustered_experiment, few_clusters, selection, clustered_selection),
+def panel(rng: np.random.Generator, effect: float, starts: list[float], per: int) -> tuple[Any, ...]:
+    """Units x periods. Clusters of eight units, each with a disturbance that lasts from one period
+    to the next, enter together."""
+    entry_of = np.repeat(starts, per)
+    cluster = np.repeat(np.arange(len(entry_of)), 8)
+    entry, periods = entry_of[cluster], 8
+    shock = rng.normal(size=(len(entry_of), periods)) * 0.4
+    for t in range(1, periods):
+        shock[:, t] += 0.5 * shock[:, t - 1]
+    after = np.arange(periods)[None, :] >= entry[:, None]
+    y = (rng.normal(size=len(entry))[:, None] + rng.normal(size=periods)[None, :] + shock[cluster]
+         + rng.normal(size=after.shape) + effect * after)
+    return y, entry, cluster, after.astype(float)
+
+
+def _long(y: Any, entry: Any, cluster: Any, d: Any) -> tuple[Any, ...]:
+    unit, period = (v.ravel() for v in np.indices(y.shape))
+    return y.ravel(), d.ravel(), unit, period, cluster[unit], entry[unit]
+
+
+def one_date(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    y, d, unit, period, cluster, _ = _long(*panel(rng, effect, [4.0, np.inf], 20))
+    return {"one entry date (40 clusters)": two_way(y, d[:, None], unit, period, cluster).effect(
+        np.ones(1), 0.05)}
+
+
+def one_date_few(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    y, d, unit, period, cluster, _ = _long(*panel(rng, effect, [4.0, np.inf], 6))
+    return {"one entry date (12 clusters, bootstrap)": wild_bootstrap(
+        two_way(y, d[:, None], unit, period, cluster), seed=int(rng.integers(1 << 30)), draws=499)}
+
+
+def staggered(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    table, entry, cluster, treated = panel(rng, effect, [3.0, 5.0, np.inf], 10)
+    y, d, unit, period, of_unit, starts = _long(table, entry, cluster, treated)
+    main = two_stage(y, d, unit, period, of_unit, starts)
+    other = group_time(table, entry, cluster)
+    return {"staggered entry (two stages)": main.effect(np.ones(1), 0.05),
+            "staggered entry (cohort by period)": other.overall.effect(np.ones(1), 0.05)}
+
+
+def _score(rng: np.random.Generator, n: int) -> tuple[Any, Any]:
+    s = rng.normal(size=n) * 0.6
+    return s, 0.8 * s + 0.6 * s**2 - 0.5 * s**3 + rng.normal(size=n) * 0.8
+
+
+def discontinuity(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    s, noise = _score(rng, 1000)
+    y = noise + effect * (s >= 0)
+    return {"discontinuity (local linear)": jump(s, y, bandwidth(s, y)).effect(0.05, "")}
+
+
+def partial(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    s, noise = _score(rng, 1500)
+    d = (rng.random(1500) < np.where(s >= 0, 0.85, 0.05)).astype(float)
+    y = noise + effect * d
+    return {"discontinuity (partial take-up)": fuzzy(s, y, d, bandwidth(s, y))[0].effect(0.05, "")}
+
+
+def few_values(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    """One value of the score on each side, no trend of the outcome between the two."""
+    t = np.repeat([0.0, 1.0], 60)
+    d = (rng.random(120) < np.where(t == 1, 0.8, 0.1)).astype(float)
+    y = rng.normal(size=120) + effect * d
+    return {"discontinuity (window, partial take-up)": randomisation_test(
+        y, t, np.ones((120, 1)), np.arange(120.0), np.zeros(120), seed=int(rng.integers(1 << 30)), draws=499,
+        received=d)}
+
+
+RUN = dict(zip(SCENARIOS, (experiment, clustered_experiment, few_clusters, selection, clustered_selection,
+                           one_date, one_date_few, staggered, discontinuity, partial, few_values),
                strict=True))
 
 
@@ -105,14 +179,17 @@ def _batch(job: tuple[str, int, int]) -> list[tuple[str, float, bool, bool]]:
 
 
 def study(reps: int, seed: int = 20, workers: int | None = None) -> pd.DataFrame:
-    """One row per estimator: mean error, coverage and false-positive rate."""
+    """One row per estimator: mean error, its simulation error, coverage and false-positive rate."""
     size = 50
     jobs = [(name, seed * 1000 + b, min(size, reps - b * size))
             for name in SCENARIOS for b in range((reps + size - 1) // size)]
     with ProcessPoolExecutor(workers or min(4, os.cpu_count() or 1)) as pool:
         rows = [row for part in pool.map(_batch, jobs) for row in part]
     table = pd.DataFrame(rows, columns=["estimator", "error", "covered", "rejected"])
-    return table.groupby("estimator", sort=False).mean().astype(float)
+    by = table.groupby("estimator", sort=False)
+    means = by.mean().astype(float)
+    means.insert(1, "noise", by["error"].std() / np.sqrt(by.size()))
+    return means
 
 
 def main() -> None:
