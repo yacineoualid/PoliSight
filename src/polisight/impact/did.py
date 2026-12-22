@@ -409,8 +409,8 @@ class DifferenceInDifferences:
             ~np.isnan(table[:, observed]).any(axis=1)
             & units[params.covariates].notna().all(axis=1).to_numpy()
         )
-        before, after = observed.copy(), observed.copy()
-        before[start:], after[:start] = False, False
+        periods = np.arange(table.shape[1])
+        before, after = observed & (periods < start), observed & (periods >= start)
         change = table[whole][:, after].mean(axis=1) - table[whole][:, before].mean(axis=1)
         t, frame = (start_of[whole] == start).astype(float), units[whole]
         if min(t.sum(), (1 - t).sum()) < common.MIN_ARM:
