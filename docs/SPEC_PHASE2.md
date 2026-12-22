@@ -1317,3 +1317,25 @@ Limits to know:
 - Correcting a codebook on the sample that measures it flatters the agreement. The user guide asks for a new sample; the application does not enforce it.
 
 Not delivered in 13: the views to load documents, ask, code and read quotations (section 14.2, milestone 14); a check that the document cited as the source of a cost or of an intake field exists in the library.
+
+---
+
+## 25. Decisions taken during milestone 14
+
+Milestone 14 is delivered in two pull requests, as milestone 10 was: **14a** (reports by question, matrix, recommendations, plug-ins) and **14b** (creation of a study in the browser, plan and rule editors, views of the library and of the qualitative material). No new dependency in 14a.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M14-1 | Which report | A study that declares questions gets the report by question. Without questions, the report of phase 1, unchanged | Section 14.3 |
+| M14-2 | Answers in brief | Statements of accepted results, with their identifiers. Before the review, the state of the question only | A summary is what people quote |
+| M14-3 | What cannot be concluded | Derived for each question: results that failed a check, effects not detected, work outside the plan, results not reviewed, and the limits that its results raise | It was a chapter at the end, far from the results |
+| M14-4 | A result under several questions | Given in full once, then referred to | |
+| M14-5 | Questions that the description of the population answers | They point to the chapter on the population, which keeps the content of phase 1 | Those findings name no question |
+| M14-6 | Evaluation matrix | Computed again at each export; it holds questions, methods and identifiers, and no figure | It has to agree with the findings next to it |
+| M14-7 | Decision-maker | Opens a study on its questions, sees accepted results only, and the state of every question | "Results await a reviewer" is not "nothing was found" |
+| M14-8 | Recommendations: **added to section 14.4** | A reviewer can write one. It rests on accepted results and passes the checks on causes and labels; its figures are not checked | Without a language model there would be nothing to follow |
+| M14-9 | Status | Starts at "proposed". All study roles record changes, decision-makers included: it is their decision to accept one. Dropping one asks for a reason | |
+| M14-10 | History | Two append-only tables, protected by triggers as the audit log is. Schema version 2; an older database is brought to it when it is opened | |
+| M14-11 | A basis that is gone | Computed when the list is read: a recommendation says which of its results are no longer accepted | |
+| M14-12 | Plug-ins and the advisor: **added** | Rows P1 to P4: what the plug-in declares about data and assignment is checked. At best feasible on conditions, listed after the designs of the table, and refused at run time when the assignment is excluded | Section 4.2 asks for a plug-in to be advised, and no row could judge it |
+| M14-13 | Example plug-in | A randomisation test, in `examples/plugin_method/`. The test lays it out as an installation does, then runs the commands | Section 4.2 |

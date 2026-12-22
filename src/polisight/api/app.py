@@ -30,6 +30,7 @@ from sqlalchemy import func, select
 
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
+from polisight.api.followup import Tools, add_followup_routes
 from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
 from polisight.disclosure.export import DisclosureError
@@ -404,6 +405,7 @@ def create_app(settings: Settings) -> FastAPI:
             counts[finding["status"]] = counts.get(finding["status"], 0) + 1
         return {**run_public(run), "study": {"id": study.id, "title": study.title, "pack": pack.title,
                                              "unit": pack.unit.get("label", {})},
+                "questions": len(pack.evaluation.questions),
                 "min_cell": files["min_cell"], "tables": sorted(files["tables"]),
                 "withheld_cells": files["withheld_cells"], "reports": reports,
                 "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
@@ -720,6 +722,9 @@ def create_app(settings: Settings) -> FastAPI:
         lines, ok = diagnose(config)
         db.audit(user.username, user.role, "llm_endpoint_checked", usable=ok)
         return {"usable": ok, "lines": lines}
+
+    add_followup_routes(app, Tools(db=db, require=require, get_run=get_run, pack_of=pack_of,
+                                   signed_off=signed_off, study_roles=STUDY_ROLES))
 
     # ---- the single-page application ----------------------------------------------
 

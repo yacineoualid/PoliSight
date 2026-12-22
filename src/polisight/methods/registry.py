@@ -138,8 +138,12 @@ def load_registry(entry_points: Any = None) -> Registry:
         registry.register(method)
     found = metadata.entry_points(group=ENTRY_POINT_GROUP) if entry_points is None else entry_points
     for point in sorted(found, key=lambda p: p.name):
-        loaded = point.load()
-        method = loaded() if isinstance(loaded, type) else loaded
+        try:
+            loaded = point.load()
+            method = loaded() if isinstance(loaded, type) else loaded
+        except Exception as exc:  # whatever the code of a plug-in raises when it is read
+            raise RegistryError(f"the plug-in `{point.name}` cannot be loaded: {type(exc).__name__}: {exc}"
+                                ) from exc
         distribution = getattr(getattr(point, "dist", None), "name", None) or point.name
         registry.register(method, provider=str(distribution))
     return registry

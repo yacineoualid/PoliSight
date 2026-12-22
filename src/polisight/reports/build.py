@@ -17,6 +17,7 @@ from polisight.disclosure.export import ExportBundle
 from polisight.disclosure.gate import OTHER, WITHHELD
 from polisight.reports import charts, effects
 from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
+from polisight.reports.questions import build_by_question
 from polisight.reports.strings import REASONS_FR, text
 from polisight.reports.texts import add_texts
 from polisight.reports.value import add_value
@@ -111,7 +112,7 @@ class _Builder:
             numeric_columns=list(range(first, first + len(heads)))))
 
     # --------------------------------------------------------------- sections
-    def front(self) -> None:
+    def front(self, kind: str | None = None) -> None:
         registry, findings = self.bundle.registry, self.bundle.findings
         stock = self.bundle.get("segment_stock")
         agreement = self.bundle.get("agreement_between_methods")
@@ -138,8 +139,9 @@ class _Builder:
                             date=str(self.bundle.signoff["at"])[:10], validated=validated,
                             total=max(reviewed, validated))
         cells = self.t("read_cells", min_cell=self.bundle.min_cell)
-        kind = effects.t("reading", self.lang) if effects.impact_findings(self.bundle) \
-            else self.t("read_descriptive")
+        if kind is None:
+            kind = effects.t("reading", self.lang) if effects.impact_findings(self.bundle) \
+                else self.t("read_descriptive")
         reading = [kind, cells]
         if self.pack.has_registry:
             reading = [kind, self.t("read_segments"), self.t("read_atypical"), cells, self.t("read_text")]
@@ -160,6 +162,9 @@ class _Builder:
                      + f"). {f['statement']['text'][self.lang]}"
                      for f in live if function in f["functions"]]
             self.report.add(Bullets(items) if items else Paragraph(self.t("none")))
+
+    def texts(self) -> None:
+        """Texts of the local model that the reviewer accepted."""
         texts = [t for t in self.bundle.accepted_texts if t.get("language") == self.lang]
         if texts:
             self.report.add(Heading(self.t("h_texts")), Paragraph(self.t("texts_note")))
@@ -172,6 +177,15 @@ class _Builder:
                 if title:
                     self.report.add(Heading(str(title), 3))
                 self.report.add(Bullets(lines))
+
+    def population(self) -> None:
+        """What phase 1 says of the population reached."""
+        self.findings()
+        self.structure()
+        self.atypical()
+        self.dynamics()
+        self.free_text()
+        self.coverage()
 
     def structure(self) -> None:
         get = self.bundle.get
@@ -400,9 +414,12 @@ class _Builder:
 def build_report(bundle: ExportBundle, pack: Pack, lang: str) -> Report:
     """The report of a run in one language, as format-independent blocks."""
     builder = _Builder(bundle, pack, lang)
+    if bundle.matrix:
+        return build_by_question(builder, pack, lang)
     builder.front()
     if pack.has_registry:               # the population reached: only for a study with a list of units
         builder.findings()
+        builder.texts()
         builder.structure()
         builder.atypical()
         builder.dynamics()

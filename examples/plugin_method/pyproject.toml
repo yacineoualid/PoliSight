@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polisight-permutation"
+version = "1.0.0"
+description = "Example of a PoliSight plug-in: a randomisation test for an experiment"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["polisight", "numpy"]
+
+# PoliSight finds the method here. The name on the left is free; the object on the right has a `spec`
+# and a `run`.
+[project.entry-points."polisight.methods"]
+permutation = "polisight_permutation:Permutation"
+
+[tool.setuptools.packages.find]
+where = ["src"]

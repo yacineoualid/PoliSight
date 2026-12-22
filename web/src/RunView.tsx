@@ -6,11 +6,13 @@ import {
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
   type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { useI18n } from "./i18n";
+import { PolicyTab, QuestionsTab } from "./Questions";
+import { WriteRecommendation } from "./Recommendations";
 import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
   | "advisor"
-  | "reports" | "compare";
+  | "reports" | "compare" | "questions" | "policy";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
 const groupOf = (name: string): Tab => {
@@ -24,7 +26,7 @@ const groupOf = (name: string): Tab => {
 
 const tabsFor = (me: Me, overview: Overview): Tab[] => {
   const has = (tab: Tab) => overview.tables.some((name) => groupOf(name) === tab);
-  const tabs: Tab[] = ["overview"];
+  const tabs: Tab[] = overview.questions > 0 ? ["overview", "questions", "policy"] : ["overview"];
   if (me.role === "analyst") tabs.push("quality");
   for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
   tabs.push("findings", "insights");
@@ -642,8 +644,8 @@ function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () 
 const DRAFT_TASKS = ["segment_naming", "narration", "contrast", "implications", "recommendations", "limits",
   "expert_questions"];
 
-function DraftCard({ draft, run, canReview, onChange }:
-  { draft: Draft; run: number; canReview: boolean; onChange: () => void }) {
+function DraftCard({ draft, run, canReview, onChange, followed }:
+  { draft: Draft; run: number; canReview: boolean; onChange: () => void; followed?: boolean }) {
   const { t, tk } = useI18n();
   const claims = [...(draft.claims ?? []), ...(draft.question ? [draft.question] : [])];
   const cites = [...new Set([...claims, draft.aggregate_view, draft.structural_view]
@@ -677,6 +679,10 @@ function DraftCard({ draft, run, canReview, onChange }:
         {cites.length > 0 && <>{t("cites")}: {cites.join(", ")} · </>}
         {draft.source === "model" ? `${t("model")} ${draft.generation.model}` : t("fallback")}
       </p>
+      {followed !== undefined && (state === "accepted" || state === "edited") && (followed
+        ? <p className="muted"><a href="#/recommendations">{t("followed")}</a></p>
+        : <div className="actions"><button type="button" data-testid="follow" onClick={async () => {
+            await api.follow(run, { draft: draft.id }); window.location.hash = "#/recommendations"; }}>{t("followUp")}</button></div>)}
       {canReview && state === "draft" && (
         <div className="actions">
           <button type="button" className="primary" data-testid="accept-draft" onClick={() => decide("accepted")}>{t("accept")}</button>
@@ -690,6 +696,9 @@ function DraftCard({ draft, run, canReview, onChange }:
 function InsightsTab({ run, me }: { run: number; me: Me }) {
   const { t, tk, lang } = useI18n();
   const [drafts, reload] = useLoad(() => api.drafts(run), [run]);
+  const [findings] = useLoad(() => api.findings(run), [run]);
+  const [tracked] = useLoad(api.recommendations, [run]);
+  const followed = new Set(tracked.state === "ready" ? tracked.data.recommendations.filter((r) => r.run === run).map((r) => r.draft) : []);
   const [tasks, setTasks] = useState<string[]>(["narration", "recommendations"]);
   const [language, setLanguage] = useState<Lang>(lang);
   const [job, setJob] = useState<Job | null>(null);
@@ -732,6 +741,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
           </div>
         </section>
       ) : <p className="note">{t("noLlm")}</p>)}
+      {me.role === "reviewer" && findings.state === "ready" && <WriteRecommendation run={run} findings={findings.data.findings} />}
       <Async value={drafts}>{(list) => {
         if (list.length === 0) return <p className="empty" data-testid="no-drafts">{t("noDrafts")}</p>;
         const kinds = [...new Set(list.map((draft) => draft.kind))];
@@ -739,7 +749,8 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
           <>{kinds.map((kind) => {
             const ofKind = list.filter((draft) => draft.kind === kind);
             const card = (draft: Draft) =>
-              <DraftCard key={draft.id} draft={draft} run={run} canReview={me.role === "reviewer"} onChange={reload} />;
+              <DraftCard key={draft.id} draft={draft} run={run} canReview={me.role === "reviewer"} onChange={reload}
+                         followed={kind === "recommendations" && me.role !== "decision_maker" ? followed.has(draft.id) : undefined} />;
             return (
               <section key={kind}>
                 <h2>{tk("kind_", kind)}</h2>
@@ -974,7 +985,9 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
   return (
     <Async value={overview}>{(data) => {
       const tabs = tabsFor(me, data);
-      const current = (tabs.includes(tab as Tab) ? tab : "overview") as Tab;
+      // A decision-maker opens a study on what it says, question by question.
+      const first = me.role === "decision_maker" && tabs.includes("questions") ? "questions" : "overview";
+      const current = (tabs.includes(tab as Tab) ? tab : first) as Tab;
       return (
         <>
           <div className="page-head">
@@ -991,6 +1004,8 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
             ))}
           </nav>
           {current === "overview" && <OverviewTab run={run} overview={data} />}
+          {current === "questions" && <QuestionsTab run={run} me={me} />}
+          {current === "policy" && <PolicyTab run={run} />}
           {current === "quality" && <QualityTab run={run} overview={data} />}
           {current === "structure" && <StructureTab run={run} overview={data} />}
           {current === "atypical" && <AtypicalTab run={run} overview={data} />}

@@ -100,7 +100,7 @@ def _composition(report: Report, bundle: ExportBundle, f: dict[str, Any], lang: 
         return
 
 
-def _simulation(report: Report, bundle: ExportBundle, f: dict[str, Any], lang: str) -> None:
+def simulation(report: Report, bundle: ExportBundle, f: dict[str, Any], lang: str) -> None:
     block = f["simulation"]
     used = block["take_up"]
     share = f"{100 * used['value']:.1f} % ({t(used['source'], lang)}" + (
@@ -115,7 +115,7 @@ def _simulation(report: Report, bundle: ExportBundle, f: dict[str, Any], lang: s
     report.add(Paragraph(t("assumptions", lang)), Bullets([_pick(a, lang) for a in block["assumptions"]]))
 
 
-def _cost(report: Report, f: dict[str, Any], lang: str) -> None:
+def cost(report: Report, f: dict[str, Any], lang: str) -> None:
     block = f["cost"]
     caption = t("c_years", lang, id=f["id"], currency=block["currency"])
     years = block["years"]
@@ -142,12 +142,13 @@ def _cost(report: Report, f: dict[str, Any], lang: str) -> None:
         report.add(Paragraph(t("not_valued", lang)), Bullets([_pick(n, lang) for n in block["not_valued"]]))
 
 
-def add_value(report: Report, bundle: ExportBundle, lang: str) -> None:
-    """Simulations, then cost results, then scenarios. A run without any leaves the report unchanged."""
+def add_value(report: Report, bundle: ExportBundle, lang: str, *, rules: bool = True) -> None:
+    """Simulations, then cost results, then scenarios. A run without any leaves the report unchanged.
+    With `rules=False` the simulations are left out: a report by question has them under their question."""
     live, broken = {"candidate", "validated"}, {"not_credible"}
     simulated = [f for f in bundle.findings if f["kind"] == "simulation_result"]
     costed = [f for f in bundle.findings if f["kind"] == "cost_result"]
-    parts = (("h_rules", "rules_note", simulated),
+    parts = (("h_rules", "rules_note", simulated if rules else []),
              ("h_value", "value_note", [f for f in costed if f["cost"]["basis"] == "finding"]),
              ("h_scenarios", "scenario_note", [f for f in costed if f["cost"]["basis"] == "assumption"]))
     for heading, note, found in parts:
@@ -159,6 +160,6 @@ def add_value(report: Report, bundle: ExportBundle, lang: str) -> None:
             title = _title(f, lang) if f["status"] in live else Heading(f"{f['id']} ({t('h_not', lang)})", 3)
             report.add(title, Paragraph(f["statement"]["text"][lang]))
             if f["kind"] == "simulation_result":
-                _simulation(report, bundle, f, lang)
+                simulation(report, bundle, f, lang)
             else:
-                _cost(report, f, lang)
+                cost(report, f, lang)

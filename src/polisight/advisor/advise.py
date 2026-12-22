@@ -14,6 +14,7 @@ from typing import Any
 
 from polisight.advisor.facts import Facts, comparison_pool_facts, dataset_facts, intake_facts
 from polisight.advisor.mde import minimum_detectable_effect
+from polisight.advisor.plugins import plugin_designs
 from polisight.advisor.readiness import assess
 from polisight.advisor.table import DESIGNS, SEVERITY, Design, Judgement, judge
 from polisight.advisor.thresholds import Thresholds
@@ -142,6 +143,8 @@ def advise(
             )
         designs[design.id] = entry
 
+    added = plugin_designs(pack, methods)
+
     def rank(entry: dict[str, Any]) -> float:
         # An interrupted series with a comparison series ranks before matching.
         controlled = entry["design"] == "impact.its" and any(c["row"] == "I5" for c in entry["conditions"])
@@ -155,7 +158,11 @@ def advise(
         named = [i for i in [question.primary_outcome, *question.secondary_outcomes] if i]
         holding = {pack.evaluation.indicator(i).dataset for i in named}
         judged = [_on_datasets(designs[d.id], d, facts, base, limits, holding) for d in answering]
-        feasible = sorted((e for e in judged if e["verdict"] != "N"), key=rank)
+        others = [e for e in added if question.type in e["answers"]]
+        # What a plug-in brings comes after the designs that the table judges.
+        feasible = sorted((e for e in judged if e["verdict"] != "N"), key=rank) \
+            + [e for e in others if e["verdict"] != "N"]
+        judged += others
         blocked = [e for e in judged if e["verdict"] == "N"]
         questions.append(
             {
@@ -180,7 +187,9 @@ def advise(
         "intake_undeclared": pack.policy.undeclared(),
         "facts": {name: _plain(asdict(item)) for name, item in facts.items()},
         "readiness": readiness,
-        "designs": [designs[d.id] for d in DESIGNS],
+        "designs": [designs[d.id] for d in DESIGNS]
+        + [{k: v for k, v in e.items() if k != "answers"} | {"verdict_label": LABELS[e["verdict"]]}
+           for e in added],
         "questions": questions,
         "unanswerable": [q["question"] for q in questions if not q["answerable"]],
     }

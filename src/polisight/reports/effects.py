@@ -213,7 +213,8 @@ def diagnostics_table(finding: str, diagnostics: list[dict[str, Any]], lang: str
                  checks, t("c_checks", lang, id=finding), numeric_columns=[1])
 
 
-def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
+def detail(report: Report, f: dict[str, Any], lang: str) -> None:
+    """What an effect must be read with: what is estimated, diagnostics, figure, assumptions."""
     impact, stats = f["impact"], {s["name"]: s for s in f["statistics"]}
     pick = lambda text: text.get(lang) or text["en"]  # noqa: E731
     period = f" {t('to', lang)} ".join(v for v in impact["estimand"]["period"].values() if v)
@@ -253,7 +254,7 @@ def add_effects(report: Report, bundle: ExportBundle, lang: str) -> None:
     for f in live:
         report.add(Heading(f"{f['id']} ({t(f['status'], lang)})", 3),
                    Paragraph(f["statement"]["text"][lang]))
-        _detail(report, f, lang)
+        detail(report, f, lang)
     if not live:
         report.add(Paragraph(t("none", lang)))
     broken = [f for f in found if f["status"] == "not_credible"]
@@ -261,16 +262,26 @@ def add_effects(report: Report, bundle: ExportBundle, lang: str) -> None:
         report.add(Heading(t("h_not", lang), 3), Paragraph(t("not_note", lang), "note"))
         for f in broken:
             report.add(Paragraph(f"{f['id']}. {f['statement']['text'][lang]}"))
-            _detail(report, f, lang)
+            detail(report, f, lang)
+    add_deviations(report, bundle, lang)
+    add_checklist(report, live, lang)
+
+
+def add_deviations(report: Report, bundle: ExportBundle, lang: str) -> None:
+    """Printed even when nothing departs from the plan."""
     report.add(Heading(t("h_deviations", lang)))
     if bundle.plan is not None:
         lock = bundle.plan["lock"]
         report.add(Paragraph(t("locked", lang, at=lock["at"], by=lock["by"], hash=lock["hash"][:16])))
     report.add(Bullets([f"{d['id']} ({d['at'][:10]}, {d['by']}): {d['what']}. {d['why']}"
                         for d in bundle.deviations]) if bundle.deviations else Paragraph(t("none", lang)))
+
+
+def add_checklist(report: Report, found: list[dict[str, Any]], lang: str) -> None:
+    """The reviewer's answers for each effect that was accepted."""
     rows = [[f["id"], CHECKLIST[item][lang], t(answer["answer"], lang)
              + (f". {answer['comment']}" if answer["comment"] else "")]
-            for f in live for item, answer in ((f.get("review") or {}).get("checklist") or {}).items()]
+            for f in found for item, answer in ((f.get("review") or {}).get("checklist") or {}).items()]
     if rows:
         report.add(Heading(t("h_checklist", lang), 3),
                    Table([t("finding", lang), t("question", lang), t("answer", lang)], rows))

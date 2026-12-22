@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from polisight.advisor.advise import write_advice
 from polisight.core.pack import load_pack
 from polisight.library.answers import ask
 from polisight.library.store import Library
@@ -141,4 +142,6 @@ def test_texts_in_the_browser(tmp_path: Path) -> None:
     for (folder, run), method in zip(runs, ("library.documents", "qualitative.themes"), strict=True):
         run_methods(run, load_pack(folder), [method])
         write_reports(run, load_pack(folder), formats=["html"])
-    assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 11
+    write_advice(load_pack(air), runs[0][1])
+    write_reports(runs[0][1], load_pack(air), formats=["html"])
+    assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 19

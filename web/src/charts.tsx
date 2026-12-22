@@ -1,6 +1,7 @@
 // Charts drawn as SVG by the application itself: no chart library, no remote asset.
 // Every chart sits next to its table (see DataTable), so no value is carried by colour alone.
 import { useState, type ReactNode } from "react";
+import type { Theory } from "./api";
 import { useI18n } from "./i18n";
 
 export const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)",
@@ -300,6 +301,69 @@ export function TwoLinesChart({ title, subtitle, points, start, names }:
             <text key={p.period} x={px(i)} y={height - bottom + 18} textAnchor="middle" className="tick">{p.period}</text>)}
         </svg>
         <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}
+
+const LEVELS = ["input", "activity", "output", "outcome", "impact"] as const;
+
+const wrapped = (text: string, width = 24, lines = 5): string[] => {
+  const out = [""];
+  for (const word of text.split(/\s+/)) {
+    const last = out[out.length - 1] ?? "";
+    if (last && last.length + 1 + word.length > width) out.push(word);
+    else out[out.length - 1] = `${last} ${word}`.trim();
+  }
+  return out.length > lines ? [...out.slice(0, lines - 1), `${(out[lines - 1] ?? "").slice(0, width - 1)}…`] : out;
+};
+
+/** Theory of change: a column per level, a box per element, an arrow per link. The table below it holds every word. */
+export function TheoryChart({ title, subtitle, theory }: { title: string; subtitle: string; theory: Theory }) {
+  const { t, pick } = useI18n();
+  const box = 172, gap = 44, top = 40, line = 15;
+  const columns = LEVELS.map((level) => ({ level, nodes: theory.nodes.filter((node) => node.level === level) }))
+    .filter((column) => column.nodes.length > 0);
+  const texts = new Map(theory.nodes.map((node) => [node.id, wrapped(pick(node.text))]));
+  const tall = (id: string) => 26 + line * (texts.get(id)?.length ?? 1);
+  const used = (nodes: { id: string }[]) => nodes.reduce((sum, node) => sum + tall(node.id) + 16, -16);
+  const width = 24 + columns.length * box + (columns.length - 1) * gap;
+  const height = top + Math.max(...columns.map((column) => used(column.nodes))) + 24;
+  const place = new Map<string, { column: number; x: number; y: number }>();
+  columns.forEach((column, index) => {
+    let y = top + (height - top - 8 - used(column.nodes)) / 2;
+    for (const node of column.nodes) { place.set(node.id, { column: index, x: 12 + index * (box + gap), y }); y += tall(node.id) + 16; }
+  });
+  const path = (source: string, target: string): string => {
+    const a = place.get(source), b = place.get(target);
+    if (!a || !b) return "";
+    const from = a.y + tall(source) / 2, to = b.y + tall(target) / 2, start = a.x + box;
+    if (a.column === b.column) return `M${start},${from} C${start + 26},${from} ${start + 26},${to} ${start + 2},${to}`;
+    const end = b.x - 2, bend = (end - start) / 2;
+    return `M${start},${from} C${start + bend},${from} ${end - bend},${to} ${end},${to}`;
+  };
+  return (
+    <Frame title={title} subtitle={subtitle}>
+      <div className="plot wide">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} style={{ minWidth: Math.min(width, 640) }}>
+          <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" className="arrow-head" /></marker></defs>
+          {columns.map((column, index) => (
+            <text key={column.level} x={12 + index * (box + gap) + box / 2} y={20} textAnchor="middle" className="tick strong">
+              {t(`level_${column.level}`)}</text>))}
+          {theory.links.map((link) => (
+            <path key={`${link.source}-${link.target}`} d={path(link.source, link.target)} className="link" markerEnd="url(#arrow)" />))}
+          {theory.nodes.map((node) => {
+            const at = place.get(node.id);
+            return at && (
+              <g key={node.id}>
+                <rect x={at.x} y={at.y} width={box} height={tall(node.id)} rx={6} className="node" />
+                <text x={at.x + 10} y={at.y + 16} className="tick">{node.id}</text>
+                {(texts.get(node.id) ?? []).map((said, row) => (
+                  <text key={row} x={at.x + 10} y={at.y + 32 + line * row} className="node-text">{said}</text>))}
+              </g>);
+          })}
+        </svg>
       </div>
     </Frame>
   );

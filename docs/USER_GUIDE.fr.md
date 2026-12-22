@@ -224,7 +224,34 @@ L'analyste peut lire les contributions d'un code (`polisight qual read`). Elles 
 dans un fichier sur le serveur, et cette lecture est notée. Les relecteurs et les décideurs ne
 les voient pas, et aucune ne peut être citée.
 
+## L'étude par question, et le suivi des recommandations (tous les rôles d'étude)
+
+L'onglet *Questions* donne, pour chaque question évaluative, son état et les résultats qui y
+répondent. Un décideur ne voit que les résultats acceptés, et voit aussi quand d'autres
+attendent un relecteur. *Comment la question a été traitée* donne le plan d'évaluation, le
+verdict du conseil et, quand aucune réponse n'est possible, les données qui en permettraient
+une. L'onglet *Politique* montre ce que les évaluateurs ont déclaré, avec la théorie du
+changement : des hypothèses, non des résultats.
+
+**Les recommandations** sont suivies sur une page à part, dans le menu du haut :
+
+- un analyste ou un relecteur choisit **Suivre** sur une recommandation du modèle local qu'un
+  relecteur a acceptée, dans *Enseignements et recommandations* ;
+- ou un relecteur en écrit une au même endroit. Elle doit reposer sur des résultats acceptés.
+  Une phrase qui affirme un effet qu'aucun résultat accepté n'appuie est refusée, de même
+  qu'une phrase qui étiquette des personnes.
+
+Chaque rôle d'étude peut consigner un changement : état (proposée, acceptée, en cours,
+réalisée, abandonnée), responsable, échéance, note. Abandonner une recommandation demande une
+raison. Rien n'est effacé : chaque changement garde son auteur et son heure. Personne n'est
+averti : consultez la liste, ou exportez-la.
+
+Quand un résultat n'est plus accepté, les recommandations qui reposaient sur lui le disent.
+
 ## Rapports
+
+Lorsque l'étude déclare des questions évaluatives, le rapport les suit, et son premier chapitre donne
+les réponses en bref, tirées des seuls résultats acceptés.
 
 Chaque exécution produit un rapport en français et en anglais, sous forme de
 page web autonome, de document Word et, lorsque le serveur dispose de la

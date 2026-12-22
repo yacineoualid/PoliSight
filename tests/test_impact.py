@@ -363,9 +363,9 @@ def test_impact_findings_are_deterministic(letters: dict[str, Any], reported: di
 def test_effects_are_exported_and_reported_with_what_they_rest_on(reported: dict[str, Any]) -> None:
     exports = reported["run"] / "exports"
     assert scan_exports(exports) == []
-    for lang, words in (("en", ("Effects of the policy", "a randomised experiment", "Diagnostic",
+    for lang, words in (("en", ("Each effect below was estimated", "a randomised experiment", "Diagnostic",
                                 "Assumptions", "Deviations from the analysis plan", "Plan locked on")),
-                        ("fr", ("Effets du dispositif", "une expérience randomisée", "Hypothèses",
+                        ("fr", ("Chaque effet ci-dessous", "une expérience randomisée", "Hypothèses",
                                 "points de pourcentage", "Écarts au plan d&#x27;analyse"))):
         text = (exports / f"report_{lang}.html").read_text(encoding="utf-8")
         assert all(word in text for word in words), lang

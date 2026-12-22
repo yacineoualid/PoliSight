@@ -230,7 +230,8 @@ def test_the_simulator_finds_who_enters_who_leaves_and_the_cost(
     written = "".join(p.read_text(encoding="utf-8") for p in (run / "results" / SIMULATE).iterdir())
     written += (run / "findings.json").read_text(encoding="utf-8")
     assert not re.search(r"AP\d{5}|G202\d-\d{5}", written)
-    assert "What another rule would do" in (run / "exports" / "report_en.html").read_text(encoding="utf-8")
+    report = (run / "exports" / "report_en.html").read_text(encoding="utf-8")
+    assert "Nobody changes what they do" in report and "what was simulated" in report
 
 
 @pytest.mark.simulation

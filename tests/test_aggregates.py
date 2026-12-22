@@ -458,5 +458,5 @@ def test_reports_of_the_regulation(air: dict[str, Any], tmp_path: Path) -> None:
     for words in ("moyenne pondérée des lieux de comparaison", "projection selon la tendance antérieure",
                   "Lieux traités", "tirages de 6 lieux parmi 40", "erreurs autorégressives"):
         assert words in french, words
-    assert len(re.findall(r"<svg", english)) == 3
+    assert len(re.findall(r"<svg", english)) == 4       # the theory of change, and one figure by design
     assert "means by year" in english                   # 116 months are not printed one by one

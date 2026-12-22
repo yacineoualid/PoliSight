@@ -20,7 +20,7 @@ export interface Signoff { reviewer: string; at: string }
 export interface Overview extends RunInfo {
   study: { id: number; title: string; pack: Localised; unit: Localised };
   min_cell: number; tables: string[]; withheld_cells: number; reports: string[]; reviewed_reports: string[];
-  finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
+  questions: number; finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
   registry: { run_id?: string; seed?: number; mode?: string; code_version?: string; created_at?: string };
 }
 export type Cell = string | number | boolean | null;
@@ -107,6 +107,33 @@ export interface Comparison {
                        only_in_b?: number; ari?: number; same_segment_share_pct?: number };
 }
 export interface Account { id: number; username: string; role: Role; active: boolean }
+export type AnswerState = "answered" | "awaiting" | "not_credible" | "not_retained" | "unanswerable" | "no_method"
+  | "pending_method" | "can_be_run" | "planned" | "not_planned";
+export interface Answer {
+  question: string; criterion: string; type: string; text: Localised; state: AnswerState; described: boolean;
+  findings: { id: string; status: string; kind: string; statement: Localised; named: boolean; role: string }[];
+  outcomes: { id: string; role: "primary" | "secondary"; label: Localised; unit: string }[];
+  planned: { id: string; title: Localised }[];
+  possible: { design: string; title: Localised; verdict: "F" | "C"; reason: Localised; conditions: { row: string; text: Localised }[] }[];
+  blocked: { design: string; title: Localised; reason: Localised; remedy: Localised }[];
+}
+export interface PolicyIntake {
+  title: Localised; summary: Localised; kind: string; jurisdiction: string | null;
+  applies_to: { level: string; entity: { label?: Localised }; eligibility: { text: Localised } } | null;
+  timing: { announced: string | null; start: string | null; end: string | null; phases: { id: string; start: string; covers: Localised }[] };
+  assignment: { mechanism: string }; objectives: { id: string; text: Localised }[];
+  intended_outcomes: { id: string; text: Localised }[]; concurrent_events: { date: string; text: Localised }[];
+}
+export interface Theory {
+  nodes: { id: string; level: "input" | "activity" | "output" | "outcome" | "impact"; text: Localised }[];
+  links: { source: string; target: string; assumption: Localised }[]; external_factors: { text: Localised }[];
+}
+/** A recommendation that is followed up, as it stands, with every change made to it. */
+export interface Followed {
+  id: number; run: number; study_id: number; draft: string; title: string; text: string; language: string; rests_on: string[];
+  lost: string[]; status: string; owner: string; due: string; overdue: boolean; created_by: string; created_at: string;
+  history: { at: string; by: string; role: string; status: string; owner: string; due: string; note: string }[];
+}
 export interface AuditEvent { id: number; at: string; actor: string; role: string; action: string;
                               study: number | null; run: number | null; detail: Record<string, unknown> }
 export interface LLMSettings { base_url?: string; model?: string; context_tokens?: number }
@@ -159,6 +186,12 @@ export const api = {
     call<{ job: number }>("POST", `/api/runs/${run}/drafts/generate`, { tasks, language }),
   reviewDraft: (run: number, draft: string, state: string) =>
     call<Draft>("POST", `/api/runs/${run}/drafts/${draft}/review`, { state }),
+  questions: (run: number) => call<{ policy: PolicyIntake; theory: Theory; questions: Answer[] }>("GET", `/api/runs/${run}/questions`),
+  recommendations: () => call<{ statuses: string[]; recommendations: Followed[] }>("GET", "/api/recommendations"),
+  follow: (run: number, body: { draft?: string; title?: string; text?: string; rests_on?: string[]; language?: string }) =>
+    call<{ id: number }>("POST", `/api/runs/${run}/recommendations`, body),
+  changeRecommendation: (id: number, body: { status: string; owner: string; due: string; note: string }) =>
+    call<{ status: string }>("POST", `/api/recommendations/${id}/history`, body),
   advice: (run: number) => call<Advice>("GET", `/api/runs/${run}/advice`),
   compare: (a: number, b: number) => call<Comparison>("GET", `/api/compare?a=${a}&b=${b}`),
   users: () => call<Account[]>("GET", "/api/admin/users"),

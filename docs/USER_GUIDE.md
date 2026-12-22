@@ -208,7 +208,31 @@ The analyst can read the contributions under a code (`polisight qual read`). The
 written to a file on the server, and the reading is noted. Reviewers and decision-makers
 do not see them, and none may be quoted.
 
+## The study by question, and the follow-up of recommendations (all study roles)
+
+The tab *Questions* gives, for each evaluation question, its state and the results that
+answer it. A decision-maker sees accepted results only, and still sees when others await a
+reviewer. *How the question was handled* gives the design, the verdict of the advisor and, when
+no answer is possible, the data that would allow one. The tab *Policy* shows what the
+evaluators declared, with the theory of change: hypotheses, not results.
+
+**Recommendations** are followed up on a page of their own, in the top menu:
+
+- an analyst or a reviewer presses **Follow up** on a recommendation of the local model that a
+  reviewer accepted, in *Insights and recommendations*;
+- or a reviewer writes one there. It has to rest on accepted results. A sentence that claims an
+  effect that no accepted result supports is refused, and so is one that labels people.
+
+Every study role can record a change: status (proposed, accepted, in progress, done, dropped),
+owner, due date, note. Dropping a recommendation asks for a reason. Nothing is erased: each
+change stays with its author and its time. Nobody is notified, so consult the list, or export it.
+
+When a result is no longer accepted, the recommendations that rested on it say so.
+
 ## Reports
+
+When the study declares evaluation questions, the report follows them, and its first chapter
+gives the answers in brief, from accepted results only.
 
 Each run produces a report in English and French, as a self-contained web
 page, a Word document and, where the server has the PDF library, a PDF. The

@@ -232,3 +232,59 @@ def two_lines(points: list[dict[str, Any]], start: str, *, label: str, names: tu
         parts.append(_text(x(i), height - bottom + 18, str(points[i]["period"]), anchor="middle", fill=MUTED,
                            size=11))
     return "".join(parts) + "</svg>"
+
+
+def _wrapped(text: str, width: int = 24, lines: int = 5) -> list[str]:
+    """Lines of at most `width` characters; a longer text ends with an ellipsis (the table has it whole)."""
+    out: list[str] = [""]
+    for word in text.split():
+        if out[-1] and len(out[-1]) + 1 + len(word) > width:
+            out.append(word)
+        else:
+            out[-1] = f"{out[-1]} {word}".strip()
+    if len(out) > lines:
+        out = [*out[:lines - 1], out[lines - 1][:width - 1].rstrip() + "…"]
+    return out
+
+
+def theory_of_change(columns: list[tuple[str, list[tuple[str, str]]]], links: list[tuple[str, str]], *,
+                     label: str) -> str:
+    """A layered diagram: one column per level, a box per node, an arrow per link. `columns` holds the
+    name of each level and its (identifier, text) nodes; a level without nodes is left out."""
+    columns = [c for c in columns if c[1]]
+    box, gap, top, line = 172, 44, 40, 15
+    width = 12 + len(columns) * box + (len(columns) - 1) * gap + 12
+    texts = {name: _wrapped(text) for _, nodes in columns for name, text in nodes}
+    tall = {name: 26 + line * len(lines) for name, lines in texts.items()}
+    height = top + max((sum(tall[n] + 16 for n, _ in nodes) for _, nodes in columns), default=0) + 8
+    parts = [_open(width, height, label)]
+    parts.append(f'<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" '
+                 f'markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="{MUTED}"/>'
+                 '</marker></defs>')
+    place: dict[str, tuple[int, float, float]] = {}        # column, left, middle
+    for i, (level, nodes) in enumerate(columns):
+        left = 12 + i * (box + gap)
+        parts.append(_text(left + box / 2, 20, level, anchor="middle", fill=MUTED, size=12, weight="bold"))
+        used = sum(tall[n] + 16 for n, _ in nodes) - 16
+        y = top + (height - top - 8 - used) / 2
+        for name, _ in nodes:
+            place[name] = (i, left, y + tall[name] / 2)
+            parts.append(f'<rect x="{left}" y="{y:.1f}" width="{box}" height="{tall[name]}" rx="6" '
+                         f'fill="#f1f5fb" stroke="{SERIES[0][0]}"/>')
+            parts.append(_text(left + 10, y + 16, name, fill=MUTED, size=10))
+            parts += [_text(left + 10, y + 32 + line * j, said, size=12)
+                      for j, said in enumerate(texts[name])]
+            y += tall[name] + 16
+    for source, target in links:
+        (a, left_a, y_a), (b, left_b, y_b) = place[source], place[target]
+        if a == b:                                         # inside one level: around the right side
+            x = left_a + box
+            path = f"M{x},{y_a:.1f} C{x + 26},{y_a:.1f} {x + 26},{y_b:.1f} {x + 2},{y_b:.1f}"
+        else:
+            start, end = left_a + box, left_b - 2
+            bend = (end - start) / 2
+            path = (f"M{start},{y_a:.1f} C{start + bend:.1f},{y_a:.1f} {end - bend:.1f},{y_b:.1f} "
+                    f"{end},{y_b:.1f}")
+        parts.append(f'<path d="{path}" fill="none" stroke="{MUTED}" stroke-width="1.5" '
+                     'marker-end="url(#arrow)"/>')
+    return "".join(parts) + "</svg>"
