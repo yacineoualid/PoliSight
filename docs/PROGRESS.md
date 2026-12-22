@@ -208,6 +208,7 @@ Milestone 13 (evidence library and qualitative material)
 - Correction: a review decision applies only to the text it was made on (M13-18).
 - Decisions: `docs/SPEC_PHASE2.md` section 24. Departures: M13-6, M13-11.
 - Tests: 461 (`tests/test_library.py` and `tests/test_qualitative.py` are new). One new dependency, `pypdf` (BSD-3-Clause).
+- The thesis pack gives the same 87 files as before this milestone, compared in one environment.
 
 ## Waiting for the author
 
@@ -279,4 +280,4 @@ Full list: `docs/SPEC.md` section 13.
 - Q1: the header-only templates are empty. The pack requires only the headers known from the scripts; the two application-file fields of B2 are found by pattern.
 - Q4: Zenodo DOI for `CITATION.cff`.
 - Q9: cohort counts sum to 1,137; the replication table reports the counts found.
-- Q13: library versions that produced the published numbers; the replication table prints the ones in use.
+- Q13: library versions that produced the published numbers; the replication table prints the ones in use. Versions do matter a little: on synthetic data, numpy 2.5.3 to 2.5.5 with pandas 3.0.5 to 3.1.2 moves the stability of the six-segment solution from 0.885 to 0.891, and no unit changes segment.
