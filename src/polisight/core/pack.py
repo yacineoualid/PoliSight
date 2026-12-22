@@ -168,6 +168,9 @@ class DictionaryEntry(_Model):
     source: str
     transformation: str
     note: str = ""
+    # Whether the variable is measured before or after entry. Segments may split an effect only
+    # when every variable that builds them is declared `before`.
+    measured: Literal["before", "after"] | None = None
 
 
 class AuditTarget(_Model):
@@ -302,6 +305,10 @@ class ComparisonSpec(_Model):
     entry: str  # column of the comparison table that holds the entry period
 
 
+class ReviewSpec(_Model):
+    impact_signatures: int = Field(default=1, ge=1, le=3)  # reviewers who must accept an effect
+
+
 class CounterfactualSpec(_Model):
     """Materials of a later impact evaluation (separate module; never part of the findings)."""
 
@@ -355,6 +362,7 @@ class Pack(_Model):
     replication: ReplicationSpec | None = None
     llm: LLMSpec = LLMSpec()
     counterfactual: CounterfactualSpec = CounterfactualSpec()
+    review: ReviewSpec = ReviewSpec()
 
     # Set by `load_pack`.
     root: Path = Field(default=Path("."), exclude=True)

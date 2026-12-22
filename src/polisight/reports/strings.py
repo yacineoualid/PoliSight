@@ -94,6 +94,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "st_candidate": ("candidate", "candidat"),
     "st_validated": ("accepted in review", "accepté à l'examen"),
     "st_rejected": ("not retained", "non retenu"),
+    "st_not_credible": ("not credible", "non crédible"),
     "st_artefact": ("method artefact", "artefact de méthode"),
     "none": ("None.", "Aucun."),
     # --------------------------------------------------------------------- structure

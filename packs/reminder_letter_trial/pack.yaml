@@ -1,0 +1,145 @@
+# Study pack: a randomised trial of a reminder letter to taxpayers (fictional).
+# A sixth case: assignment by lot, within tax offices. It is the shipped example of a design
+# whose main assumption holds by construction. There are no real data behind it;
+# `polisight synth` writes them.
+
+schema_version: 2
+id: reminder_letter_trial
+version: 1.0.0
+title:
+  en: Randomised trial of a tax reminder letter (fictional)
+  fr: Essai randomisé d'une lettre de rappel fiscal (fictif)
+unit:
+  id: taxpayer
+  label: {en: taxpayer, fr: contribuable}
+seed: 42
+
+policy:
+  title: {en: Reminder letter before the filing deadline, fr: Lettre de rappel avant l'échéance de déclaration}
+  summary:
+    en: >-
+      Half of the self-employed taxpayers of each tax office, drawn by lot, were sent a letter that
+      recalls the filing deadline and how to file. Some letters were returned undelivered.
+  kind: information
+  applies_to:
+    level: unit
+    entity: {id: taxpayer, label: {en: taxpayer, fr: contribuable}}
+    eligibility: {text: {en: Self-employed taxpayers registered for at least one year}}
+  timing: {start: 2024-03-01}
+  assignment:
+    mechanism: randomised
+    randomisation: {level: unit, stratified_by: [tax_office], compliance: partial}
+  objectives:
+    - {id: O1, text: {en: Raise the share of returns filed on time}}
+  intended_outcomes:
+    - {id: Y1, text: {en: More taxpayers file on time}, direction: increase, objective: O1}
+  jurisdiction: none (fictional)
+
+population: trial_register
+
+sources:
+  trial_register:
+    description: Trial register of the tax administration
+    file: {patterns: ["letter_trial_register*.csv"]}
+    columns:
+      taxpayer_number: {source: "Taxpayer number", role: linkage_key, identifier: direct}
+      taxpayer_name: {source: "Name", role: linkage_key, identifier: direct}
+      tax_office_raw: {source: "Tax office"}
+      trade_raw: {source: "Trade"}
+      years_registered_raw: {source: "Years registered"}
+      declared_turnover_raw: {source: "Turnover declared last year"}
+      late_last_year_raw: {source: "Filed late last year (1/0)"}
+      letter_drawn_raw: {source: "Drawn for the letter (1/0)"}
+      letter_delivered_raw: {source: "Letter delivered (1/0)"}
+      filed_on_time_raw: {source: "Filed on time (1/0)"}
+      days_after_deadline_raw: {source: "Days after the deadline"}
+    transforms:
+      - {op: normalise_label, column: tax_office_raw, to: tax_office}
+      - {op: normalise_label, column: trade_raw, to: trade}
+      - {op: to_number, column: years_registered_raw, to: years_registered}
+      - {op: to_number, column: declared_turnover_raw, to: declared_turnover}
+      - {op: to_number, column: late_last_year_raw, to: late_last_year}
+      - {op: to_number, column: letter_drawn_raw, to: letter_drawn}
+      - {op: to_number, column: letter_delivered_raw, to: letter_delivered}
+      - {op: to_number, column: filed_on_time_raw, to: filed_on_time}
+      - {op: to_number, column: days_after_deadline_raw, to: days_after_deadline}
+
+blocks:
+  A: [tax_office, trade, years_registered, declared_turnover, late_last_year]
+  B: [letter_drawn, letter_delivered]
+  C: [filed_on_time, days_after_deadline]
+  D: []
+
+equity_dimensions: [trade]
+
+study_table:
+  keep: [tax_office, trade, years_registered, declared_turnover, late_last_year, letter_drawn,
+         letter_delivered, filed_on_time, days_after_deadline]
+
+datasets:
+  study:
+    shape: unit_cross_section
+    registry: true
+    roles:
+      treatment: letter_drawn
+      treatment_received: letter_delivered
+      stratum: tax_office
+      equity_dimension: [trade]
+      covariate: [years_registered, declared_turnover, late_last_year]
+      outcome: [filed_on_time, days_after_deadline]
+    measured_after: [filed_on_time, days_after_deadline]
+
+privacy:
+  profile: generic_minimum_cell
+  min_cell: 5
+  pseudonym: {prefix: TP, width: 5}
+  correspondence: [taxpayer_name, taxpayer_number]
+
+representation:
+  encoder: robust_onehot
+  log1p_then_robust: [declared_turnover]
+  robust: [years_registered]
+  binary: [late_last_year]
+  one_hot: [trade]
+
+spaces:
+  before_the_draw:
+    description: What was recorded about taxpayers before the draw
+
+dictionary:
+  - {variable: trade, block: A, source: trial_register, transformation: label normalised, measured: before}
+  - {variable: years_registered, block: A, source: trial_register, transformation: number, measured: before}
+  - {variable: declared_turnover, block: A, source: trial_register, transformation: "number; log then robust scale", measured: before}
+  - {variable: late_last_year, block: A, source: trial_register, transformation: indicator, measured: before}
+
+evaluation:
+  indicators:
+    - {id: IND1, label: {en: filed on time, fr: déclaration déposée à temps}, dataset: study,
+       variable: filed_on_time, unit: share, direction: increase}
+    - {id: IND2, label: {en: days after the deadline, fr: jours après l'échéance}, dataset: study,
+       variable: days_after_deadline, unit: days, unit_label: {en: days, fr: jours}, direction: decrease}
+  questions:
+    - id: EQ1
+      criterion: effectiveness
+      type: effect_on_outcome
+      text: {en: "Does the letter raise the share of returns filed on time?", fr: "La lettre augmente-t-elle la part des déclarations déposées à temps ?"}
+      primary_outcome: IND1
+      secondary_outcomes: [IND2]
+    - id: EQ2
+      criterion: relevance
+      type: reach_and_structure
+      text: {en: "Who are the taxpayers of the trial?", fr: "Qui sont les contribuables de l'essai ?"}
+
+# Analyses proposed for the plan. Nothing runs before an analyst locks a plan.
+designs:
+  - question: EQ1
+    method: impact.experiment
+    dataset: study
+    primary_outcome: IND1
+    secondary_outcomes: [IND2]
+    subgroups: [segment]
+    parameters: {covariates: [years_registered, declared_turnover, late_last_year]}
+
+llm:
+  policy_terms: {en: [letter, reminder], fr: [lettre, rappel]}
+  unit_nouns: {en: [taxpayer, taxpayers], fr: [contribuable, contribuables]}

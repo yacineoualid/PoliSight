@@ -30,16 +30,27 @@ from sqlalchemy import func, select
 
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
-from polisight.core.pack import PackError, load_pack
+from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
 from polisight.counterfactual import DIRECTORY as DESIGN_DIR
 from polisight.disclosure.export import DisclosureError
+from polisight.evaluation.plan import (
+    PlanError,
+    attach_lock,
+    check_plan,
+    deviations,
+    draft_plan,
+    lock_plan,
+    pack_entries,
+    run_lock,
+)
 from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError, check_model_tag, check_target
 from polisight.llm.generate import DraftError, load_drafts
 from polisight.llm.generate import review as review_draft
 from polisight.llm.schema import TASKS
+from polisight.methods.registry import load_registry
 from polisight.reports import REVIEWED_DIR, ReportError, write_reviewed_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.store.db import (
@@ -60,6 +71,7 @@ from polisight.store.db import (
     user_of_token,
     verify_password,
 )
+from polisight.validation.checklist import CHECKLIST
 from polisight.validation.review import ReviewError, record_review, reviewed_findings, sign_off
 
 COOKIE = "polisight_session"
@@ -98,6 +110,7 @@ class ReviewBody(BaseModel):
     decision: str
     comment: str = Field(default="", max_length=2000)
     name: str = Field(default="", max_length=80)
+    checklist: dict[str, Any] | None = None
 
 
 class DraftJobBody(BaseModel):
@@ -377,6 +390,8 @@ def create_app(settings: Settings) -> FastAPI:
             doc["findings"] = [f for f in doc["findings"] if f["status"] == "validated"]
         for finding in doc["findings"]:
             finding.pop("provenance", None)
+        if any(finding.get("family") == "impact" for finding in doc["findings"]):
+            doc["checklist"] = CHECKLIST
         return doc
 
     @app.get("/api/runs/{run_pk}")
@@ -438,6 +453,45 @@ def create_app(settings: Settings) -> FastAPI:
         design: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
         return design
 
+    def pack_of(run: Run) -> Pack:
+        with db.session() as session:
+            study = session.get(Study, run.study_id)
+        assert study is not None
+        return load_pack(study.pack_path)
+
+    @app.get("/api/runs/{run_pk}/plan")
+    def analysis_plan(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
+        """The locked plan of the run, or the analyses that the pack proposes."""
+        run = get_run(run_pk, user, "plan")
+        pack, lock = pack_of(run), run_lock(Path(run.directory))
+        entries = [e.model_dump() for e in lock.plan.entries] if lock else pack_entries(pack)
+        return {"entries": entries, "lock": lock.lock.model_dump() if lock else None,
+                "deviations": deviations(Path(run.directory)),
+                "questions": {q.id: q.text for q in pack.evaluation.questions},
+                "outcomes": {i.id: i.label for i in pack.evaluation.indicators},
+                "methods": {s.id: s.title for s in load_registry().specs()}}
+
+    @app.post("/api/runs/{run_pk}/plan")
+    def lock_and_run(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
+        """Lock the proposed plan and run it. A run holds one plan, and it is never edited."""
+        run = get_run(run_pk, user, "plan")
+        pack, directory = pack_of(run), Path(run.directory)
+        if run_lock(directory) is not None:
+            raise HTTPException(409, "this run already holds a locked plan")
+        entries = pack_entries(pack)
+        if not entries:
+            raise HTTPException(400, "the study pack proposes no analysis")
+        try:
+            plan = draft_plan(pack, entries)
+            check_plan(plan, pack, load_registry())
+            attach_lock(directory, lock_plan(plan, user.username))
+        except PlanError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        job = enqueue(db, "impact", run.id, user.username, by=user.username)
+        db.audit(user.username, user.role, "plan_locked", study_id=run.study_id, run_pk=run.id,
+                 entries=len(entries))
+        return {"job": job}
+
     @app.get("/api/runs/{run_pk}/advice")
     def advice(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
         """Which designs the policy and the data allow. A table of rules, not a finding: no effect
@@ -456,7 +510,7 @@ def create_app(settings: Settings) -> FastAPI:
         run = get_run(run_pk, user, "review")
         try:
             entry = record_review(Path(run.directory), finding_id, body.decision, user.username,
-                                  comment=body.comment, name=body.name)
+                                  comment=body.comment, name=body.name, checklist=body.checklist)
         except ReviewError as exc:
             raise HTTPException(400, str(exc)) from exc
         refresh_reviewed_reports(run)      # the sign-off is gone, and its reports with it

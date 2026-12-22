@@ -60,8 +60,9 @@ au label start-up algérien (`docs/METHOD.md`). Ses objectifs :
 
 ## Ce qu'il ne fait pas
 
-- Il n'estime pas l'effet causal d'une politique. L'analyse décrit une
-  structure, et ses sorties le disent.
+- Il ne présente jamais une description comme un effet. Un effet n'est rapporté
+  que si un plan d'évaluation déclaré l'a produit, avec ses hypothèses, ses
+  diagnostics et son intervalle, et seul un relecteur peut le valider.
 - Il ne note, ne classe ni n'étiquette aucune unité. Aucune unité n'est
   qualifiée de fraude ou d'échec. Un cas atypique est un cas à examiner.
 - Ses segments ne sont pas des catégories administratives et n'ont pas
@@ -159,6 +160,24 @@ un constat, et toute formulation causale ou étiquetante est refusée. Le texte
 reste un brouillon tant qu'un relecteur ne l'a pas accepté. Un serveur situé
 hors du réseau est refusé. Voir `docs/LLM.md`.
 
+### Des effets, sous un plan verrouillé
+
+Lorsque la politique et les données permettent un plan d'évaluation, PoliSight
+estime des effets :
+
+- **Expérience randomisée** : effet de l'affectation et du traitement reçu, avec
+  strates, grappes, et un test de randomisation quand peu de grappes ont été tirées.
+- **Appariement et pondération** : régression, pondération, estimation doublement
+  robuste et appariement exact côte à côte, avec une analyse de sensibilité à ce
+  qu'aucun fichier n'enregistre.
+
+Le plan d'analyse est verrouillé avec une empreinte et une heure avant l'analyse des
+résultats. Chaque effet dit ce qui est estimé, pour qui, son intervalle et ses
+hypothèses. Un résultat qui échoue à un diagnostic décisif est montré comme **non
+crédible** et personne ne peut l'accepter. La différence de différences, les entrées
+échelonnées et la régression sur discontinuité viennent ensuite
+(`docs/SPEC_PHASE2.md`).
+
 ### Préparation d'une évaluation d'impact
 
 Un module séparé indique ce qu'exigerait une évaluation d'impact ultérieure
@@ -182,7 +201,7 @@ qui manque et ne produit aucune estimation.
 Tout ce qui est propre à une politique se trouve dans un pack d'étude
 (`packs/`) : sources, en-têtes, règles de nettoyage, tables de
 correspondance, appariement, variables. Un pack est déclaratif et ne contient
-aucun code. Cinq sont fournis :
+aucun code. Six sont fournis :
 
 | Pack | Unités | Sources | Texte |
 |---|---|---|---|
@@ -191,15 +210,16 @@ aucun code. Cinq sont fournis :
 | `clean_air_regulation` (fictif, phase 2) | lieux, sans liste de bénéficiaires | statistiques de type publié par district et par année, une série mensuelle, un décret | anglais |
 | `study_grant_threshold` (fictif, phase 2) | candidats des deux côtés d'un seuil de revenu | un fichier CSV de candidatures | aucun |
 | `school_meals_rollout` (fictif, phase 2) | écoles observées chaque année, districts entrant en trois vagues | fichiers CSV : relevés par école et par année, réponses à une consultation | anglais |
+| `reminder_letter_trial` (fictif, phase 2) | contribuables tirés au sort pour recevoir une lettre | un fichier CSV, le registre de l'essai | aucun |
 
 Le second pack existe pour montrer, et pour tester, qu'un nouveau cas ne
-demande aucun changement du moteur. Les trois derniers relèvent de la
-phase 2, qui fait de PoliSight une boîte à outils générale d'évaluation des
-politiques publiques (`docs/SPEC_PHASE2.md`) : une politique sans liste de
-bénéficiaires, une règle à seuil, un déploiement par phases. Pour eux, le
-conseil sur les plans d'évaluation indique quels plans les données permettent
-et quelles questions restent sans réponse ; les estimateurs eux-mêmes ne sont
-pas encore construits.
+demande aucun changement du moteur. Les autres relèvent de la phase 2, qui
+fait de PoliSight une boîte à outils générale d'évaluation des politiques
+publiques (`docs/SPEC_PHASE2.md`) : une politique sans liste de bénéficiaires,
+une règle à seuil, un déploiement par phases, un essai randomisé. Pour chacun, le
+conseil sur les plans d'évaluation indique quels plans les données permettent et
+quelles questions restent sans réponse. `packs/reminder_letter_trial/README.md` va
+des données synthétiques à un effet rapporté, commande par commande.
 
 ```bash
 polisight advise --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
@@ -364,6 +384,9 @@ Chaque promesse est un test exécuté à chaque changement.
 | L'interface fonctionne de bout en bout, en anglais et en français | `pytest -m e2e` |
 | Un second cas ne demande aucun changement du moteur | `pytest -m generality` |
 | Le module d'impact ne change rien d'autre et étiquette chaque sortie | `pytest -m counterfactual` |
+| Les estimateurs d'impact retrouvent des effets plantés, et leurs intervalles tiennent leur promesse | `pytest -m recovery`, `pytest -m coverage` |
+| Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
+| Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Démonstration, version du schéma, fichier Compose, fichiers open source | `pytest -m packaging` |
 | Aucun fichier de données hors des répertoires réservés aux données synthétiques et aux agrégats publics | `python tools/check_data_files.py` |
 

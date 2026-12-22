@@ -38,11 +38,11 @@ Nothing blocks session 1. Item 5 affects milestone 1 (the synthetic generator), 
 
 ## 2. Scope and non-goals
 
-PoliSight is an on-premise product that takes the administrative records of a support programme and produces: a documented, privacy-preserving preparation; the structure of the beneficiary population; findings that passed four validation filters; and text drafted by a local LLM from those findings.
+PoliSight is an on-premise toolbox for evaluating a public policy before, during and after implementation. From a declared policy and declared data it says which evaluation questions can be answered and with which design; it produces descriptive findings, impact findings, simulations and cost results that passed four validation filters; it draws on documents and qualitative material; and a local LLM drafts text from validated results. Phase 1 is specified in this document, phase 2 in `docs/SPEC_PHASE2.md`.
 
 Non-goals, stated so that no later session drifts:
 
-- PoliSight does not estimate causal impact. The counterfactual-readiness module (milestone 7) is separate and its outputs never appear among findings.
+- PoliSight reports an effect only as an impact finding (`docs/SPEC_PHASE2.md`, section 5): a registered design, a stated estimand, assumptions, diagnostics and uncertainty, and a reviewer's acceptance. It presents no other output as a causal effect, and it does not choose a design that the advisor's table finds not feasible.
 - It does not score, rank or label individual units. No output names a unit as fraudulent, failing or eligible.
 - It does not turn segments into categories with rights attached.
 - It sends nothing outside the organisation's network: no hosted LLM, no telemetry, no CDN, no runtime download.
@@ -968,5 +968,7 @@ The counterfactual-readiness module (CF-1, thesis §7.4.4). It is the only part 
 | M7-12 | Minimum cell | Every count in the design is withheld under five, with a second count withheld when one could be found by subtraction. Means and estimates rest on at least 30 units per group | Rule of the brief |
 | M7-13 | Who sees it | Analysts and reviewers, through one route and one tab; each view is logged. Not decision-makers, not administrators | A decision-maker receives what a reviewer validated. No review step exists for these estimates, so they do not reach that role |
 | M7-14 | Synthetic demonstration | The generator of the second pack writes employment records and a waiting list from a separate random stream (the three earlier files are byte-identical). It plants a gain that differs by profile, a selection on recorded characteristics, and a gap that no file records. On 900 units: raw difference +2.18 months, matched +1.74, difference in differences +1.26, for a planted gain of about 1.3. A test checks that order and that the difference in differences is within 0.3 of the planted gain | The demonstration shows why one design is not enough, on data where the truth is known. On real data nobody knows which assumption holds |
+
+Superseded: M7-1, M7-2 and M7-13 (separation, label, who sees estimates) no longer describe how PoliSight reports effects. Since milestone 10, effects are impact findings (`docs/SPEC_PHASE2.md`, sections 5 and 20). The module itself stays separate until milestone 10b moves its difference in differences.
 
 Not delivered in milestone 7: more than one period before entry and a pre-trend test; staggered-entry estimators; a propensity-score or regression adjustment; sensitivity analysis for unrecorded differences; a review workflow for the design; the note as Word or PDF; estimates for a second outcome in the tab's summary (the design computes every declared outcome, the conditions table describes the first).

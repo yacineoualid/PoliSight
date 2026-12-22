@@ -10,11 +10,12 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from pydantic import ValidationError
 
+from polisight.llm.effects import refusal
 from polisight.llm.lint import causal_issues, labelling_issues
 from polisight.llm.numbers import Number, extract, mask_identifiers, matches
 from polisight.llm.schema import RecommendationItem, _Item, item_model
@@ -59,6 +60,7 @@ class Rules:
     policy_terms: tuple[str, ...] = ()
     unit_nouns: tuple[str, ...] = ()
     task: str = "narration"
+    effects: dict[str, dict[str, Any]] = field(default_factory=dict)   # impact findings of the evidence
     _unit: re.Pattern[str] | None = field(default=None, repr=False)
 
     @classmethod
@@ -68,7 +70,10 @@ class Rules:
             finding_ids={f["id"] for f in evidence["findings"]},
             limit_ids={limit["id"] for limit in evidence["limits"]},
             unsupported={f["id"] for f in evidence["findings"]
-                         if f["kind"] == "method_artefact" or f["status"] in {"artefact", "rejected"}},
+                         if f["kind"] == "method_artefact"
+                         or f["status"] in {"artefact", "rejected", "not_credible"}
+                         or f.get("effect", {}).get("plan", "prespecified") != "prespecified"},
+            effects={f["id"]: f["effect"] for f in evidence["findings"] if "effect" in f},
             segments=set(evidence.get("segments", [])),
             index=evidence["numeric_index"], years=set(evidence.get("years", [])),
             min_cell=int(evidence["rules"]["min_cell"]), policy_terms=tuple(policy_terms),
@@ -175,13 +180,19 @@ def check_item(item: _Item, rules: Rules, position: int | None = None) -> list[V
             found.append(Violation("citation", f"rests on findings absent from the evidence: {missing}"))
         artefacts = [r for r in rests if r in rules.unsupported]
         if artefacts:
-            found.append(Violation("citation", f"a method artefact cannot support a recommendation: "
+            found.append(Violation("citation", f"a method artefact, a result that is not credible or an "
+                                               f"exploratory effect cannot support a recommendation: "
                                                f"{artefacts}"))
 
     for text, cites in item.units():                                            # 3-6
         found.extend(figure_violations(text, cites, rules))
+        causal = causal_issues(text, rules.policy_terms)
+        if causal and rules.effects:
+            figures = [ref for claim in item.claims_list() if claim.text == text for ref in claim.figures]
+            why = refusal(text, cites, figures, rules.effects)
+            causal = [] if why is None else [replace(i, detail=why) for i in causal]
         found.extend(Violation(i.rule, f"{i.detail}: \"{i.excerpt}\"")
-                     for i in causal_issues(text, rules.policy_terms) + labelling_issues(text))
+                     for i in causal + labelling_issues(text))
 
     if isinstance(item, RecommendationItem):                                    # 7. equity
         body = " ".join([item.title, *[c.text for c in item.claims]])

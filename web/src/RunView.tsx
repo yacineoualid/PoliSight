@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  api, waitForJob, type Draft, type Finding, type FindingsDoc, type Job, type Lang, type Me, type Overview,
-  type Row, type Table,
+  api, waitForJob, type Checklist, type Draft, type Finding, type FindingsDoc, type Impact, type Job, type Lang, type Me, type Overview,
+  type Row, type Table, type Text2,
 } from "./api";
 import { BarChart, LineChart, StackedBars, type Stack } from "./charts";
 import { useI18n } from "./i18n";
@@ -256,17 +256,22 @@ const FILTERS = ["statistical", "robustness", "interpretability", "expert"] as c
 const toneOf = (status: string): string =>
   ({ pass: "validated", accepted: "validated", amended: "validated", fail: "rejected", rejected: "rejected" }[status] ?? "candidate");
 
-function FindingCard({ finding, run, canReview, onChange }:
-  { finding: Finding; run: number; canReview: boolean; onChange: () => void }) {
-  const { t, tk, pick, num } = useI18n();
+function FindingCard({ finding, run, canReview, onChange, questions }:
+  { finding: Finding; run: number; canReview: boolean; onChange: () => void; questions?: Record<string, Text2> }) {
+  const { t, tk, pick, num, lang } = useI18n();
+  const [answers, setAnswers] = useState<Checklist>({});
+  const effect = finding.impact;
+  const items = effect ? Object.keys(questions ?? {}) : [];
+  const answered = items.every((item) => answers[item]?.answer);
   const [name, setName] = useState(finding.review?.name ?? "");
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
-  const reviewable = finding.status !== "artefact" && !(finding.status === "rejected" && !finding.review);
+  const reviewable = finding.status !== "artefact" && finding.status !== "not_credible" && !(finding.status === "rejected" && !finding.review);
   const decide = async (decision: string) => {
     setError("");
     try {
-      await api.review(run, finding.id, decision, comment, decision === "rejected" ? "" : name);
+      await api.review(run, finding.id, decision, comment, decision === "rejected" || effect ? "" : name,
+        effect ? answers : undefined);
       setComment("");
       onChange();
     } catch (caught) { setError((caught as Error).message); }
@@ -281,7 +286,8 @@ function FindingCard({ finding, run, canReview, onChange }:
         <Badge tone={finding.status}>{tk("st_", finding.status)}</Badge>
       </header>
       <p className="statement">{pick(finding.statement.text)}</p>
-      {finding.reason && <p className="muted">{t("reason")}: {finding.reason}</p>}
+      {effect && <EffectDetail finding={finding} effect={effect} />}
+      {finding.reason && !effect && <p className="muted">{t("reason")}: {finding.reason}</p>}
       <ul className="filters">
         {FILTERS.map((filter) => (
           <li key={filter}><span>{t(`filter_${filter}`)}</span>
@@ -319,16 +325,29 @@ function FindingCard({ finding, run, canReview, onChange }:
               {finding.expert_questions.map((question) => <li key={question}>{question}</li>)}
             </ul>
           )}
-          <label>{t("nameIt")}
-            <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-testid="review-name" />
-          </label>
+          {effect ? (
+            <fieldset className="checklist" data-testid="checklist">
+              <legend>{t("checklist")}</legend>
+              {items.map((item) => (
+                <label key={item}>{questions?.[item][lang]}
+                  <select value={answers[item]?.answer ?? ""} data-testid={`check-${item}`}
+                          onChange={(e) => setAnswers({ ...answers, [item]: { answer: e.target.value, comment: "" } })}>
+                    <option value="">{t("choose")}</option>
+                    {(["yes", "no", "not_applicable"] as const).map((a) => <option key={a} value={a}>{t(`answer_${a}`)}</option>)}
+                  </select>
+                </label>))}
+            </fieldset>
+          ) : (
+            <label>{t("nameIt")}
+              <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} data-testid="review-name" />
+            </label>)}
           <label>{t("comment")}
             <textarea value={comment} maxLength={2000} rows={2} onChange={(e) => setComment(e.target.value)}
                       data-testid="review-comment" />
           </label>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="actions">
-            <button type="button" className="primary" data-testid="accept"
+            <button type="button" className="primary" data-testid="accept" disabled={!!effect && !answered}
                     onClick={() => decide(name.trim() || comment.trim() ? "amended" : "accepted")}>
               {t(name.trim() || comment.trim() ? "amend" : "accept")}</button>
             <button type="button" data-testid="reject" onClick={() => decide("rejected")}>{t("reject")}</button>
@@ -336,6 +355,87 @@ function FindingCard({ finding, run, canReview, onChange }:
         </details>
       ) : <p className="muted">{t("notReviewable")}</p>)}
     </article>
+  );
+}
+
+/** What an effect must be read with: interval, design, diagnostics, assumptions. */
+function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact }) {
+  const { t, num, lang } = useI18n();
+  const value = (id: string) => finding.statistics.find((s) => s.id === id)?.value ?? null;
+  const estimate = value(effect.estimate);
+  const [low, high] = effect.uncertainty.interval.map(value);
+  const broken = finding.status === "not_credible";
+  let drawing = null;
+  if (estimate !== null && low !== null && high !== null) {
+    const span = Math.max(Math.abs(low), Math.abs(high), 1e-9) * 1.15;
+    const x = (v: number) => 200 + (v / span) * 190;
+    drawing = (
+      <svg viewBox="0 0 400 54" role="img" className={broken ? "effect broken" : "effect"}
+           aria-label={`${num(estimate, 3)} (${num(low, 3)}; ${num(high, 3)})`}>
+        <line x1="200" x2="200" y1="4" y2="36" className="zero" />
+        <line x1={x(low)} x2={x(high)} y1="20" y2="20" className="interval" strokeDasharray={broken ? "4 4" : undefined} />
+        <circle cx={x(estimate)} cy="20" r="6" className="estimate" />
+        <text x="200" y="50" textAnchor="middle">0</text>
+        <text x={x(low)} y="50" textAnchor="middle">{num(low, 2)}</text>
+        <text x={x(high)} y="50" textAnchor="middle">{num(high, 2)}</text>
+      </svg>);
+  }
+  return (
+    <div data-testid="effect" data-design={effect.design.id}>
+      {broken && <p className="banner" data-testid="not-credible">{t("notCredibleNote")}</p>}
+      {drawing}
+      <table className="data">
+        <thead><tr><th>{t("diagnostic")}</th><th className="num">{t("value")}</th><th>{t("status")}</th></tr></thead>
+        <tbody>{effect.diagnostics.map((d) => (
+          <tr key={d.id} data-verdict={d.verdict}>
+            <td>{d.label[lang]}</td><td className="num">{d.value === null ? "" : num(d.value, 3)}</td>
+            <td><Badge tone={d.verdict === "pass" ? "validated" : d.on_fail === "warning" ? "candidate" : "rejected"}>
+              {t(d.verdict === "pass" ? "satisfied" : d.on_fail === "warning" ? "noticed" : "unsatisfied")}</Badge></td>
+          </tr>))}</tbody>
+      </table>
+      <p><strong>{t("assumptions")}</strong></p>
+      <ul>{effect.assumptions.map((a) => <li key={a.id}>{a.label[lang]}</li>)}</ul>
+      {effect.sensitivity.text && <p className="muted">{effect.sensitivity.text[lang]}</p>}
+      {finding.signatures && finding.signatures.needed > 1 && (
+        <p className="muted">{t("signatures", { given: finding.signatures.given, needed: finding.signatures.needed })}</p>)}
+    </div>
+  );
+}
+
+/** The analyses proposed by the study pack: locked by the analyst, then run. */
+function PlanCard({ run, me, onChange }: { run: number; me: Me; onChange: () => void }) {
+  const { t, lang, date } = useI18n();
+  const [plan, reload] = useLoad(() => api.plan(run), [run]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const start = async () => {
+    setBusy(true); setError("");
+    try {
+      const { job } = await api.lockPlan(run);
+      const done = await waitForJob(job, () => undefined);
+      if (done.status !== "done") setError(done.error);
+      reload(); onChange();
+    } catch (caught) { setError((caught as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Async value={plan}>{(data) => data.entries.length === 0 ? null : (
+      <section className="card" data-testid="plan-card" data-locked={data.lock !== null}>
+        <h2>{t("planTitle")}</h2>
+        <ul>{data.entries.map((entry) => (
+          <li key={`${entry.question}${entry.method}`}>
+            {data.questions[entry.question]?.[lang] ?? data.questions[entry.question]?.en ?? entry.question}{" — "}
+            {data.methods[entry.method]?.[lang] ?? entry.method};{" "}
+            {data.outcomes[entry.primary_outcome ?? ""]?.[lang] ?? entry.primary_outcome}
+          </li>))}</ul>
+        {data.lock
+          ? <p className="muted">{t("planLocked", { who: data.lock.by, when: date(data.lock.at) })} <code>{data.lock.hash.slice(0, 16)}</code></p>
+          : <p className="muted">{t("planHelp")}</p>}
+        {data.deviations.map((d) => <p key={d.id} className="muted">{d.id}: {d.what}. {d.why}</p>)}
+        {error && <p className="error" role="alert">{error}</p>}
+        {me.role === "analyst" && !data.lock &&
+          <button type="button" className="primary" disabled={busy} onClick={start} data-testid="lock-plan">
+            {t(busy ? "planRunning" : "planLock")}</button>}
+      </section>)}</Async>
   );
 }
 
@@ -380,7 +480,7 @@ function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () 
           <div className="findings">
             {shown.map((finding) => (
               <FindingCard key={`${finding.id}:${finding.review?.at ?? ""}`} finding={finding} run={run}
-                           canReview={me.role === "reviewer"} onChange={changed} />
+                           canReview={me.role === "reviewer"} onChange={changed} questions={data.checklist} />
             ))}
           </div>
         </>
@@ -822,7 +922,7 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           {current === "reports" && <ReportsTab run={run} overview={data} />}
           {current === "compare" && <CompareTab run={run} overview={data} />}
           {current === "impact" && <ImpactTab run={run} />}
-          {current === "advisor" && <AdvisorTab run={run} />}
+          {current === "advisor" && <><AdvisorTab run={run} /><PlanCard run={run} me={me} onChange={reload} /></>}
         </>
       );
     }}</Async>

@@ -61,6 +61,20 @@ from polisight.validation.filters import filters_from_diagnostics
 
 REPO = Path(__file__).resolve().parents[1]
 AIR = REPO / "packs" / "clean_air_regulation"
+BUILT_IN = ["impact.experiment", "impact.matching", "structure.exploratory"]
+
+
+def version_1_of_the_second_pack(root: Path) -> Path:
+    """The second pack as phase 1 shipped it: without the sections that version 2 added."""
+    target = root / "training_v1"
+    shutil.copytree(REPO / "packs" / "training_jobseekers", target)
+    raw = yaml.safe_load((target / "pack.yaml").read_text(encoding="utf-8"))
+    for section in ("policy", "datasets", "evaluation", "designs"):
+        raw.pop(section)
+    raw["schema_version"] = 1
+    (target / "pack.yaml").write_text(yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
+                                      encoding="utf-8")
+    return target
 
 # The regression baseline of phase 2: replication mode and the files of the oracle tests.
 # A change to one of them is a decision to take in review, never a side effect.
@@ -202,8 +216,9 @@ def test_oracle_baseline_files_are_untouched() -> None:
 
 @pytest.mark.migration
 @pytest.mark.parametrize("name", ["dz_startup_label", "training_jobseekers"])
-def test_version_1_packs_load_unchanged(name: str) -> None:
-    path = REPO / "packs" / name / "pack.yaml"
+def test_version_1_packs_load_unchanged(name: str, tmp_path: Path) -> None:
+    folder = REPO / "packs" / name if name == "dz_startup_label" else version_1_of_the_second_pack(tmp_path)
+    path = folder / "pack.yaml"
     before = _sha(path)
     pack = load_pack(path.parent)
     assert _sha(path) == before                       # upgraded in memory, never rewritten
@@ -220,8 +235,8 @@ def test_version_1_packs_load_unchanged(name: str) -> None:
 
 
 @pytest.mark.migration
-def test_version_1_pack_may_not_use_phase_2_sections() -> None:
-    second = REPO / "packs" / "training_jobseekers" / "pack.yaml"
+def test_version_1_pack_may_not_use_phase_2_sections(tmp_path: Path) -> None:
+    second = version_1_of_the_second_pack(tmp_path) / "pack.yaml"
     raw = yaml.safe_load(second.read_text(encoding="utf-8"))
     raw["evaluation"] = {"questions": []}
     with pytest.raises(ValueError, match="schema_version 2"):
@@ -235,7 +250,7 @@ def test_version_1_pack_may_not_use_phase_2_sections() -> None:
 @pytest.mark.migration
 def test_pack_upgrade_writes_a_version_2_pack_and_leaves_the_original(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    source = REPO / "packs" / "training_jobseekers"
+    source = version_1_of_the_second_pack(tmp_path)
     before = _tree(source, skip=())
     assert main(["pack", "upgrade", "--pack", str(source), "--out", str(tmp_path / "v2")]) == 0
     assert _tree(source, skip=()) == before
@@ -463,7 +478,7 @@ def test_commands_print_counts_and_names_only(air: dict[str, Any], tmp_path: Pat
     assert "intake fields left undeclared: none" in out
     assert "structure.exploratory 1.0.0: not applicable (needs the unit registry" in out
     assert "questions that cannot be answered with the data declared: EQ3" in out
-    assert "questions of a type that no registered method answers: EQ1, EQ2" in out
+    assert "questions that no method available in this version answers: EQ1, EQ2" in out
     for place in air["study"].truth["district"]:          # no value of a row is printed
         assert place not in out
     record = json.loads((run / "results" / "methods.json").read_text())
@@ -502,7 +517,7 @@ def test_incomplete_or_inconsistent_declarations_are_refused() -> None:
         registry.register(_Contrast())
     with pytest.raises(RegistryError, match="`spec` and a `run`"):
         registry.register(object())  # type: ignore[arg-type]
-    assert list(registry) == ["impact.test_contrast", "structure.exploratory"]
+    assert list(registry) == [*BUILT_IN[:-1], "impact.test_contrast", BUILT_IN[-1]]
 
 
 @pytest.mark.registry
@@ -527,8 +542,8 @@ def test_plug_ins_are_discovered_through_entry_points() -> None:
 
     with pytest.raises(RegistryError, match="already registered"):
         load_registry(entry_points=[Clash()])
-    # Nothing is installed in the test environment: only the built-in method is found.
-    assert list(load_registry()) == ["structure.exploratory"]
+    # Nothing is installed in the test environment: only the built-in methods are found.
+    assert list(load_registry()) == BUILT_IN
 
 
 @pytest.mark.registry

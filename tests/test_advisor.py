@@ -310,10 +310,10 @@ def test_second_pack_reproduces_the_readiness_conditions(studies: dict[str, dict
     assert [c["id"] for c in advice["readiness"]] == ["stratification", "calendar", "comparison", "outcome",
                                                      "baseline", "support"]
     verdicts = _verdicts(advice)
-    assert verdicts["impact.matching"] == "C M7"           # the waiting list is the comparison
+    assert verdicts["impact.matching"] == "C M6"           # a waiting list; selection criteria unrecorded
     assert verdicts["impact.did"] == "C D5"                # one period before entry
     assert verdicts["structure.exploratory"] == "F X1"
-    assert advice["questions"] == [] and "assignment.mechanism" in advice["intake_undeclared"]
+    assert advice["unanswerable"] == [] and advice["intake_undeclared"] == ["costs"]
     # Without the data directory the pool cannot be read: nothing is assumed about it.
     alone = _verdicts(advise(study["pack"], study["run"], None))
     assert needs_readiness(study["pack"], study["run"])

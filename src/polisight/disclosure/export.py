@@ -22,6 +22,7 @@ import pandas as pd
 
 from polisight.core.pack import Pack
 from polisight.disclosure.gate import GateReport, Merge, Partition, TableRule, is_small, protect, scan
+from polisight.evaluation.plan import deviations, run_lock
 
 
 class DisclosureError(RuntimeError):
@@ -165,6 +166,8 @@ class ExportBundle:
     # Set for a report written after the expert review (reports.write_reviewed_reports).
     signoff: dict[str, Any] | None = None
     accepted_texts: list[dict[str, Any]] = field(default_factory=list)
+    plan: dict[str, Any] | None = None  # the locked analysis plan of the run, when it has one
+    deviations: list[dict[str, Any]] = field(default_factory=list)
 
     def get(self, name: str) -> pd.DataFrame | None:
         item = self.tables.get(name)
@@ -252,6 +255,9 @@ def build_exports(run_dir: Path, pack: Pack, *, write: bool = True) -> ExportBun
 
     bundle.findings = release_findings(stored["findings"], min_cell)
     bundle.limits = stored["limits"]
+    lock = run_lock(run_dir)
+    bundle.plan = lock.model_dump(mode="json") if lock is not None else None
+    bundle.deviations = deviations(run_dir)
     for journal in ("journal.jsonl", "analysis_journal.jsonl"):
         path = run_dir / journal
         if path.is_file():
@@ -270,10 +276,12 @@ def build_exports(run_dir: Path, pack: Pack, *, write: bool = True) -> ExportBun
         item.table.to_csv(target, index=False, float_format="%.10g")
         bundle.files[f"tables/{name}.csv"] = _sha256(target)
     target = exports / "findings.json"
-    target.write_text(json.dumps({"study_id": stored["study_id"], "run_id": stored["run_id"],
-                                  "min_cell": min_cell, "findings": bundle.findings,
-                                  "limits": bundle.limits}, ensure_ascii=False, indent=1,
-                                 sort_keys=True) + "\n", encoding="utf-8")
+    doc = {"study_id": stored["study_id"], "run_id": stored["run_id"], "min_cell": min_cell,
+           "findings": bundle.findings, "limits": bundle.limits}
+    if pack.review.impact_signatures > 1:
+        doc["impact_signatures"] = pack.review.impact_signatures
+    target.write_text(json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                      encoding="utf-8")
     bundle.files["findings.json"] = _sha256(target)
     write_manifest(bundle)
     return bundle

@@ -93,6 +93,7 @@ class Indicator(_Model):
     dataset: str
     variable: str
     unit: str = ""
+    unit_label: dict[str, str] = {}  # the unit in words, by language
     direction: Literal["increase", "decrease", "none"] = "none"
 
 

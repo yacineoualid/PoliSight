@@ -16,13 +16,17 @@ from polisight.core.pack import Pack
 from polisight.evaluation.matrix import write_matrix
 from polisight.evaluation.plan import (
     LockedPlan,
+    PlanEntry,
     PlanError,
     attach_lock,
+    pack_entries,
     record_deviation,
     run_lock,
 )
 from polisight.methods.context import MethodContext, MethodError
 from polisight.methods.registry import Registry, applicable, load_registry
+from polisight.methods.spec import MethodResult
+from polisight.validation.review import reopen
 
 RECORD = "methods.json"
 
@@ -67,6 +71,7 @@ def run_methods(
     deviation_reason: str | None = None,
     by: str = "command line",
     registry: Registry | None = None,
+    data_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Run the methods in order. Returns one record per method (also written to the run)."""
     run_dir = run_dir.resolve()
@@ -124,14 +129,25 @@ def run_methods(
             deviation=deviation,
             planned=planned,
             first_finding_number=1 + max((_number(f) for f in others), default=0),
+            data_dir=data_dir.resolve() if data_dir is not None else None,
         )
-        entry = lock.plan.entry(None, spec.id) if lock is not None else None
-        params = (
-            spec.parameters.model_validate(entry.parameters if entry else {})
-            if spec.id != "structure.exploratory"
-            else pack.analysis
-        )
-        result = method.run(ctx, params)
+        if spec.id == "structure.exploratory":
+            result = method.run(ctx, pack.analysis)
+        else:
+            # One pass per planned question. Outside the plan, the pack's own proposal is used.
+            entries: list[PlanEntry | None] = [
+                e for e in (lock.plan.entries if lock is not None else []) if e.method == spec.id
+            ]
+            if not entries:
+                entries = [PlanEntry(**e) for e in pack_entries(pack) if e.get("method") == spec.id]
+            produced: dict[str, Any] = {}
+            limits: dict[str, Any] = {}
+            for entry in entries or [None]:
+                ctx.entry = entry
+                partial = method.run(ctx, spec.parameters.model_validate(entry.parameters if entry else {}))
+                produced.update({f.id: f for f in partial.findings})
+                limits.update({item["id"]: item for item in partial.limits})
+            result = MethodResult(findings=list(produced.values()), limits=list(limits.values()))
         if result.wrote_findings:
             # The method rewrote findings.json: put back the findings of the other methods.
             kept = [f for f in others if f.get("method")]
@@ -163,4 +179,5 @@ def run_methods(
     ordered = [records[name] for name in sorted(records)]
     _write(path, ordered)
     write_matrix(run_dir, pack, methods)
+    reopen(run_dir)
     return [records[name] for name in method_ids]

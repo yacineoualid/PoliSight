@@ -61,7 +61,8 @@ def render_messages(evidence: dict[str, Any]) -> tuple[list[dict[str, str]], str
         "segments": ", ".join(evidence.get("segments", [])),
         "status_note": STATUS_NOTE.get(language, STATUS_NOTE["en"]),
     }
-    system = _fill(_template("system"), values)
+    effects = evidence["rules"]["causal_wording"] == "impact_findings_only"
+    system = _fill(_template("system_effects" if effects else "system"), values)
     user = _fill(_template("user"), {
         "task": _fill(_template(task), values),
         "schema": json.dumps(schema_of(task), ensure_ascii=False),

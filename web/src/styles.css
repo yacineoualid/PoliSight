@@ -107,7 +107,7 @@ fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; font-s
 .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600; background: var(--wash); color: var(--ink-2); white-space: nowrap; }
 .badge-validated, .badge-done { background: var(--good-bg); color: var(--good); }
 .badge-candidate, .badge-running, .badge-queued { background: var(--warn-bg); color: var(--warn); }
-.badge-rejected, .badge-failed { background: var(--bad-bg); color: var(--bad); }
+.badge-rejected, .badge-failed, .badge-not_credible { background: var(--bad-bg); color: var(--bad); }
 
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; inline-size: 100%; font-size: 0.88rem; }
@@ -166,3 +166,12 @@ dl.terms { grid-template-columns: 1fr; } dl.terms div { margin-block-end: 0.5rem
 section > h2 { margin-block-start: 1.5rem; }
 .card > h2 { margin-block-start: 0; }
 @media print { .top, .tabs, .foot, button { display: none; } body { background: #fff; } }
+
+.effect { display: block; width: 100%; max-width: 32rem; margin-block: 0.5rem; font-size: 12px; }
+.effect .zero { stroke: currentColor; opacity: 0.4; }
+.effect .interval { stroke: var(--good); stroke-width: 3; }
+.effect .estimate { fill: var(--good); }
+.effect.broken .interval { stroke: var(--bad); }
+.effect.broken .estimate { fill: none; stroke: var(--bad); stroke-width: 2; }
+.effect text { fill: currentColor; }
+.checklist { display: grid; gap: 0.5rem; border: 1px solid var(--line, #ccc); padding: 0.75rem; }

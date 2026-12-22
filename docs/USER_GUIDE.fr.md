@@ -88,6 +88,13 @@ sans vous.
    refusé les formulations causales, mais un brouillon reste un brouillon
    tant que vous ne l'avez pas accepté.
 
+Un effet (un constat qui nomme un plan d'évaluation) s'examine avec plus de soin. Lisez son
+intervalle, ses diagnostics et ses hypothèses, puis répondez aux sept questions de la
+liste de contrôle ; les réponses sont conservées et imprimées dans le rapport. Un
+amendement restreint la lecture et ne change jamais un chiffre. Un résultat marqué
+**non crédible** a échoué à un diagnostic décisif : il est montré, et personne ne peut
+l'accepter.
+
 Après la signature, les rapports sont réécrits à partir de vos décisions
 (onglet *Rapports*, « Après l'examen expert ») : ils reprennent les noms
 que vous avez donnés, laissent de côté ce que vous avez rejeté et portent les
@@ -99,6 +106,10 @@ Vous voyez les exécutions dont un expert a signé la revue et, dans
 celles-ci, les constats validés, les textes acceptés et les rapports après
 revue. Rien de ce que vous voyez n'est provisoire, et rien n'est au niveau
 des unités.
+
+Un effet est toujours montré avec son plan d'évaluation, son intervalle et ses hypothèses.
+« Aucun effet n'a été détecté » ne veut pas dire qu'il n'y en a pas : la phrase donne la
+taille que l'étude aurait probablement vue.
 
 Lisez chaque constat avec ses limites. Elles disent ce que les données ne
 peuvent pas montrer : une fenêtre d'observation encore ouverte, une variable
@@ -112,7 +123,10 @@ d'évaluation que PoliSight connaît et indique, pour cette étude, si chacun
 est possible, possible sous conditions ou impossible, avec la raison et les
 données qui changeraient la réponse. Les verdicts viennent d'une table de
 règles, non d'un modèle ; leurs seuils sont des conventions. Aucun effet n'y
-est estimé.
+est estimé. En dessous, *Analyses prévues* énumère les analyses que propose le pack
+d'étude. **Verrouiller le plan et l'exécuter** enregistre le plan avec son empreinte et son
+heure avant l'analyse des résultats, puis estime les effets ; un plan verrouillé ne peut
+plus être modifié, et une exécution porte un seul plan.
 
 L'onglet *Évaluation d'impact : préparation* ne fait pas partie de l'analyse.
 Il répond à une question : si l'organisation veut mesurer ce que le programme

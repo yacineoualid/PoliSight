@@ -59,6 +59,7 @@ class Timing(_Model):
 
 class Randomisation(_Model):
     level: Literal["unit", "cluster"]
+    compliance: Literal["full", "partial"] = "full"
     stratified_by: list[str] = []
 
 

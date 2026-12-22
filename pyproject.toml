@@ -18,6 +18,7 @@ dependencies = [
     "cryptography>=42",
     "scikit-learn>=1.5",
     "scipy>=1.13",
+    "statsmodels>=0.15",
     "python-docx>=1.1",
 ]
 
@@ -60,6 +61,10 @@ markers = [
     "migration: version 1 packs and the oracle baseline are unchanged by phase 2",
     "registry: method declarations, plug-in discovery, the exploratory analysis as the first method",
     "plan: the analysis plan is locked before outcomes are analysed; deviations are recorded",
+    "recovery: each impact estimator recovers a planted effect, and agrees with its reference",
+    "coverage: intervals and false positives of the impact estimators over simulated datasets",
+    "diagnostics: a planted violation of a design is caught, and the result is not credible",
+    "impact: what impact methods refuse, how effects are corrected, reviewed, reported and served",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]
 

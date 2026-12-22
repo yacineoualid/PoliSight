@@ -3,9 +3,9 @@
 # holds nothing specific to the first case: it runs end to end with no engine change
 # (`pytest -m generality`). There are no real data behind it; `polisight synth` writes them.
 
-schema_version: 1
+schema_version: 2
 id: training_jobseekers
-version: 1.0.0
+version: 1.1.0
 title:
   en: Vocational training for jobseekers (fictional)
   fr: Formation professionnelle des demandeurs d'emploi (fictif)
@@ -25,7 +25,77 @@ policy_context:
     - Public employment service
     - Accredited training centres
 
+policy:
+  title:
+    en: Funded vocational training for registered jobseekers
+    fr: Formation professionnelle financée pour les demandeurs d'emploi inscrits
+  kind: programme
+  applies_to:
+    level: unit
+    entity: {id: trainee, label: {en: trainee, fr: stagiaire}}
+    eligibility: {text: {en: "Registered jobseekers aged 16 to 64, within the places available"}}
+  timing: {start: 2021-01-01}
+  assignment:
+    mechanism: application_and_selection
+    selection: {criteria_recorded: false, scores_recorded: false}
+  objectives:
+    - {id: O1, text: {en: Bring registered jobseekers to a recognised qualification and to employment}}
+  intended_outcomes:
+    - {id: Y1, text: {en: Trainees spend more months in work after the course}, direction: increase, objective: O1}
+  instruments:
+    - {id: course, description: Funded training course leading to a certificate}
+    - {id: allowance, variable: allowance, description: Monthly allowance paid during the course}
+  actors:
+    - Public employment service
+    - Accredited training centres
+  jurisdiction: none (fictional)
+
 population: enrolment
+
+datasets:
+  study:
+    shape: unit_cross_section
+    registry: true
+    roles:
+      entry_period: cohort
+      equity_dimension: [gender, territory]
+      covariate: [age_at_entry, education_ord, months_unemployed]
+      outcome: [months_worked_after, months_worked_before]
+    measured_after: [months_worked_after]
+
+evaluation:
+  indicators:
+    - id: IND1
+      label:
+        en: months in work during the twelve months after
+        fr: mois en emploi pendant les douze mois suivants
+      dataset: study
+      variable: months_worked_after
+      unit: months
+      unit_label: {en: months, fr: mois}
+      direction: increase
+  questions:
+    - id: EQ1
+      criterion: relevance
+      type: reach_and_structure
+      text: {en: "Who does the training reach, and how do trainees group?", fr: "Qui la formation atteint-elle, et comment les stagiaires se regroupent-ils ?"}
+    - id: EQ2
+      criterion: effectiveness
+      type: effect_on_outcome
+      text: {en: "Do trainees spend more months in work because of the training?", fr: "Les stagiaires passent-ils plus de mois en emploi grâce à la formation ?"}
+      primary_outcome: IND1
+
+# Analyses proposed for the plan. Nothing runs before an analyst locks a plan.
+designs:
+  - question: EQ2
+    method: impact.matching
+    dataset: study
+    primary_outcome: IND1
+    subgroups: [gender]
+    parameters:
+      covariates: [gender, territory, age_at_entry, education_ord, months_unemployed]
+      exact: [gender]
+      binned: {age_at_entry: 2, education_ord: 2, months_unemployed: 2}
 
 sources:
   enrolment:

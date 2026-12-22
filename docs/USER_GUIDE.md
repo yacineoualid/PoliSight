@@ -79,6 +79,12 @@ The fourth filter of the method is yours: no finding is validated without you.
    every figure with the findings and refused causal wording, but a draft
    stays a draft until you accept it.
 
+An effect (a finding that names an evaluation design) is reviewed with more care. Read its
+interval, its diagnostics and its assumptions, then answer the seven questions of the
+checklist; the answers are kept and printed in the report. An amendment narrows the
+reading and never changes a figure. A result marked **not credible** failed a decisive
+diagnostic: it is shown, and nobody can accept it.
+
 After the sign-off, the reports are written again from your decisions (tab
 *Reports*, "After the expert review"): they show the names you gave, leave out
 what you rejected and carry the texts you accepted, marked as such.
@@ -88,6 +94,10 @@ what you rejected and carry the texts you accepted, marked as such.
 You see the runs that a reviewer signed off, and in them the validated
 findings, the accepted texts and the reports after review. Nothing you see is
 provisional, and nothing is at unit level.
+
+An effect is always shown with its design, its interval and its assumptions. "No effect was
+detected" does not mean that there is none: the sentence gives the size that the study
+would likely have seen.
 
 Read each finding with its limits. They say what the data cannot show: an
 observation window that is still open, a variable that is documented for part
@@ -99,7 +109,10 @@ The tab *Design advisor* lists every evaluation design PoliSight knows and
 says, for this study, whether it is feasible, feasible on conditions or not
 feasible, with the reason and the data that would change the answer. The
 verdicts come from a table of rules, not from a model; their thresholds are
-conventions. No effect is estimated there.
+conventions. No effect is estimated there. Below it, *Planned analyses* lists the analyses
+that the study pack proposes. **Lock the plan and run it** records the plan with its hash
+and time before the outcomes are analysed, then estimates the effects; a locked plan
+cannot be edited, and a run holds one plan.
 
 The tab *Impact evaluation: readiness* is not part of the analysis. It
 answers one question: if the organisation wants to measure what the programme

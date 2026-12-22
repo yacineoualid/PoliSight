@@ -113,9 +113,11 @@ class Registry:
 
 
 def builtin_methods() -> list[Method]:
+    from polisight.impact.experiment import Experiment
+    from polisight.impact.matching import Matching
     from polisight.methods.exploratory import ExploratoryStructure
 
-    return [ExploratoryStructure()]
+    return [ExploratoryStructure(), Experiment(), Matching()]
 
 
 def load_registry(entry_points: Any = None) -> Registry:

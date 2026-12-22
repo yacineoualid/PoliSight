@@ -13,7 +13,7 @@ import pandas as pd
 from polisight.advisor.facts import dataset_path
 from polisight.core.journal import Journal
 from polisight.core.pack import Pack
-from polisight.evaluation.plan import LockedPlan, PlanError
+from polisight.evaluation.plan import LockedPlan, PlanEntry, PlanError
 from polisight.findings.model import (
     PHASE2_KINDS,
     Diagnostic,
@@ -25,6 +25,7 @@ from polisight.findings.model import (
     resolve_status,
 )
 from polisight.methods.spec import MethodSpec
+from polisight.prep.comparison import read_comparison
 from polisight.prep.datasets import period_of, to_periods
 
 STUDY_ID = "study_id"
@@ -105,6 +106,8 @@ class MethodContext:
     deviation: str | None = None  # identifier of the recorded deviation, if any
     planned: bool = False  # the locked plan has an entry for this method
     first_finding_number: int = 1
+    entry: PlanEntry | None = None  # what the method runs for: from the plan, else from the pack
+    data_dir: Path | None = None  # only to read a comparison pool, which is never stored
     journal: Journal = field(default_factory=Journal)
 
     def __post_init__(self) -> None:
@@ -146,6 +149,26 @@ class MethodContext:
         if self.lock is not None and self.planned:
             return PlanRef(status="prespecified", role=role, plan_hash=plan_hash)
         return PlanRef(status="exploratory", role="none", plan_hash=plan_hash)
+
+    def comparison_pool(self, variables: Iterable[str]) -> pd.DataFrame:
+        """Units of the declared comparison pool, read in memory. It holds later outcomes, so it
+        is served only under a locked plan. Nothing of it may be written but aggregates."""
+        if self.lock is None:
+            raise PlanError("a comparison pool is served only under a locked analysis plan")
+        table, reason = read_comparison(self.pack, self.data_dir)
+        if table is None:
+            raise MethodError(
+                {
+                    "not_declared": "the pack declares neither a treatment variable nor a comparison pool",
+                    "no_data_dir": "the comparison pool is read from the data directory: pass it",
+                    "file_missing": "the file of the comparison pool is not in the data directory",
+                }[reason]
+            )
+        wanted = list(dict.fromkeys(variables))
+        absent = [name for name in wanted if name not in table.columns]
+        if absent:
+            raise MethodError(f"the comparison pool does not provide {absent}")
+        return table[wanted]
 
     def dataset(
         self, name: str, roles: Iterable[str], *, outcomes: Literal["all", "before"] = "all"

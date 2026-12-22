@@ -7,6 +7,7 @@ outcome. Error messages of the pipeline never contain values taken from a data r
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 from pathlib import Path
 from typing import Any
@@ -17,10 +18,12 @@ from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
 from polisight.counterfactual import write_design
+from polisight.evaluation.plan import run_lock
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.generate import draft_tasks
+from polisight.methods.runner import run_methods
 from polisight.prep.pipeline import prepare
-from polisight.reports import write_reports
+from polisight.reports import REVIEWED_DIR, write_reports
 from polisight.store.db import Database, Job, Run, Setting, Study, now
 
 LLM_SETTING = "llm"
@@ -82,6 +85,21 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
     return summary
 
 
+def _impact(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
+    """Run the methods of the locked plan, then write the exports and reports again."""
+    pack, run_dir = load_pack(study.pack_path), Path(run.directory)
+    lock = run_lock(run_dir)
+    if lock is None:
+        raise RuntimeError("the run has no locked analysis plan")
+    _set(db, job_id, step="impact")
+    methods = list(dict.fromkeys(entry.method for entry in lock.plan.entries))
+    records = run_methods(run_dir, pack, methods, by=params.get("by", ""), data_dir=Path(study.data_dir))
+    _set(db, job_id, step="report")
+    write_reports(run_dir, pack)
+    shutil.rmtree(run_dir / REVIEWED_DIR, ignore_errors=True)   # the review is open again
+    return {"methods": {r["id"]: r.get("findings", 0) for r in records}}
+
+
 def _draft(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
     config = llm_config(db)
     if config is None:
@@ -110,7 +128,7 @@ def run_next(db: Database) -> bool:
         if kind == "run":
             run.status = "running"
     try:
-        result = (_run_study if kind == "run" else _draft)(db, job_id, run, study, params)
+        result = {"run": _run_study, "impact": _impact}.get(kind, _draft)(db, job_id, run, study, params)
         status, error = "done", ""
     except Exception as exc:
         # Pipeline errors carry counts and names of columns, never values of a row.

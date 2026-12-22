@@ -21,12 +21,10 @@ from typing import Any
 
 import pandas as pd
 
-from polisight.core.journal import Journal
 from polisight.core.pack import OutcomeSpec, Pack
 from polisight.counterfactual import estimate as est
 from polisight.counterfactual import texts
-from polisight.prep.ingest import SourceError, Workbooks, read_source
-from polisight.prep.ops import Context, apply_operations, validate_operations
+from polisight.prep.comparison import read_comparison
 
 DIRECTORY = "counterfactual"
 KIND = "counterfactual_design"
@@ -51,24 +49,6 @@ def _mask(counts: list[int], min_cell: int) -> list[int | None]:
 
 def _both(pair: dict[str, str], *figures: Any) -> dict[str, str]:
     return {lang: text.format(*figures) for lang, text in pair.items()}
-
-
-def _read_comparison(pack: Pack, data_dir: Path | None) -> tuple[pd.DataFrame | None, str]:
-    spec = pack.counterfactual.comparison
-    if spec is None:
-        return None, "not_declared"
-    if data_dir is None:
-        return None, "no_data_dir"
-    validate_operations(spec.source.transforms)
-    ctx = Context(pack=pack, journal=Journal(), mode="product", source="comparison")
-    books = Workbooks()
-    try:
-        table = read_source(spec.source, data_dir, books, ctx)
-    except SourceError:
-        return None, "file_missing"
-    finally:
-        books.close()
-    return apply_operations(table, spec.source.transforms, ctx).reset_index(drop=True), ""
 
 
 def _participants(run_dir: Path) -> tuple[pd.DataFrame, dict[str, Any]]:
@@ -273,7 +253,7 @@ def assess(run_dir: Path, pack: Pack, data_dir: Path | None = None) -> dict[str,
     study, registry = _participants(run_dir)
     min_cell = pack.privacy.min_cell
     spec = pack.counterfactual
-    pool, pool_reason = _read_comparison(pack, data_dir.resolve() if data_dir else None)
+    pool, pool_reason = read_comparison(pack, data_dir.resolve() if data_dir else None)
     retained = _structure_retained(run_dir) and "segment" in study.columns
     outcome = spec.outcomes[0] if spec.outcomes else None
 

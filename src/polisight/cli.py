@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import os
 import sys
 from pathlib import Path
@@ -27,8 +28,10 @@ from polisight.evaluation.plan import (
     PlanError,
     check_plan,
     diff_plans,
+    draft_plan,
     load_plan,
     lock_plan,
+    pack_entries,
     read_lock,
     write_lock,
 )
@@ -150,28 +153,47 @@ def _cmd_methods(args: argparse.Namespace) -> int:
 def _cmd_run(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     lock = read_lock(Path(args.plan_lock)) if args.plan_lock else None
-    records = run_methods(Path(args.run), pack, args.method, lock=lock,
-                          deviation_reason=args.deviation, by=args.by)
+    records = run_methods(Path(args.run), pack, args.method, lock=lock, deviation_reason=args.deviation,
+                          by=args.by, data_dir=Path(args.data) if args.data else None)
     for record in records:
         if record["status"] == "run":
             print(f"{record['id']} {record['version']}: run on {', '.join(record['datasets'])}; "
                   f"findings {record['findings']}; plan {record['plan']}")
         else:
             print(f"{record['id']} {record['version']}: not applicable ({record['reason']})")
+    path = Path(args.run) / "findings.json"
+    if path.exists():
+        # Statements of effects hold aggregates only, on at least thirty units in each group.
+        for finding in json.loads(path.read_text(encoding="utf-8"))["findings"]:
+            if finding.get("family") == "impact" and (finding.get("method") or {}).get("id") in args.method:
+                print(f"{finding['id']}  {finding['status']}  {finding['statement']['text'][args.lang]}")
+                for d in finding["impact"]["diagnostics"]:
+                    note = " (notice)" if d["verdict"] == "fail" and d["on_fail"] == "warning" else ""
+                    print(f"      {d['id']} = {d['value']:g}: {d['verdict']}{note}")
     matrix = Path(args.run) / "evaluation" / "matrix.json"
     if matrix.exists():
-        import json
-
         doc = json.loads(matrix.read_text(encoding="utf-8"))
         print(f"evaluation matrix: {len(doc['rows'])} rows")
         print(f"questions that cannot be answered with the data declared: "
               f"{', '.join(doc['unanswerable']) or 'none'}")
-        print(f"questions of a type that no registered method answers: "
+        print(f"questions that no method available in this version answers: "
               f"{', '.join(doc['without_method']) or 'none'}")
     return 0
 
 
 def _cmd_plan(args: argparse.Namespace) -> int:
+    if args.plan_command == "draft":
+        import yaml
+
+        pack, out = load_pack(args.pack), Path(args.out)
+        if out.exists():
+            raise PlanError("the plan file exists already; it is not overwritten")
+        entries = pack_entries(pack)
+        check_plan(draft_plan(pack, entries), pack, load_registry())
+        out.write_text(yaml.safe_dump({"entries": entries}, sort_keys=False, allow_unicode=True),
+                       encoding="utf-8")
+        print(f"draft plan written: {len(entries)} entries proposed by the pack; edit it, then lock it")
+        return 0
     if args.plan_command == "lock":
         pack = load_pack(args.pack)
         plan = load_plan(Path(args.plan), pack)
@@ -223,7 +245,7 @@ def _cmd_intake(args: argparse.Namespace) -> int:
         rows = build_matrix(pack, load_registry())
         print(f"questions that cannot be answered with the data declared: "
               f"{', '.join(unanswerable(rows)) or 'none'}")
-        print(f"questions of a type that no registered method answers: "
+        print(f"questions that no method available in this version answers: "
               f"{', '.join(without_method(rows)) or 'none'}")
     return 0
 
@@ -760,12 +782,17 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--method", nargs="+", required=True, help="method identifiers, in order")
     run.add_argument("--plan-lock",
                      help="locked analysis plan (needed by impact, simulation and cost methods)")
+    run.add_argument("--data", help="data directory that holds a declared comparison pool, if any")
+    run.add_argument("--lang", choices=LANGUAGES, default="en")
     run.add_argument("--deviation", help="reason for running a method that the locked plan does not hold")
     run.add_argument("--by", default="command line", help="who runs it (recorded with a deviation)")
     run.set_defaults(run_command=_cmd_run)
 
     plan = commands.add_parser("plan", help="analysis plan: lock, show, compare")
     plan_actions = plan.add_subparsers(dest="plan_command", required=True)
+    draft = plan_actions.add_parser("draft", help="write the analyses that the pack proposes as a plan file")
+    draft.add_argument("--pack", required=True)
+    draft.add_argument("--out", required=True)
     lock = plan_actions.add_parser("lock", help="check a plan against the pack and lock it")
     lock.add_argument("--pack", required=True)
     lock.add_argument("--plan", required=True, help="plan file (YAML)")

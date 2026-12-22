@@ -14,6 +14,7 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | runtime |
 | scikit-learn | 1.9.1 (Python 3.11), 1.10.0 (3.12+) | BSD-3-Clause | runtime |
 | scipy | 1.17.1 (Python 3.11), 1.18.1 (3.12+) | BSD-3-Clause | runtime |
+| statsmodels | 0.15.0 | BSD-3-Clause | runtime: regression, logistic model, robust and clustered errors, correction for multiple tests in the impact designs. Brings patsy (BSD), formulaic, interface-meta (MIT) and wrapt (BSD) |
 | python-docx | 1.2.0 | MIT | runtime: Word reports |
 | weasyprint | 70.0 | BSD-3-Clause | optional (`pip install .[pdf]`): PDF reports; needs Pango on the system |
 | umap-learn | 0.6.0 | BSD-3-Clause | optional (`pip install .[umap]`), development |
