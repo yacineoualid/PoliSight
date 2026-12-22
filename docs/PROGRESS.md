@@ -217,6 +217,7 @@ Milestone 14a (reports by question, recommendations, plug-ins)
 - Web: tabs *Questions* and *Policy*, page *Recommendations* (append-only history, export), database schema version 2.
 - `docs/PLUGINS.md`, `examples/plugin_method/`, rows P1 to P4 of the advisor for methods of plug-ins.
 - Decisions: `docs/SPEC_PHASE2.md` section 25.
+- Merged as pull request 19.
 - Tests: 485 (`tests/test_questions.py`, `tests/test_followup.py`, `tests/test_plugins.py` are new). No new dependency.
 
 Milestone 14b (work in the browser)
@@ -291,7 +292,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. After the review of 14a and 14b, what remains is listed above, with a first tagged release.
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. After the review of 14b, what remains is listed above, with a first tagged release.
 
 ## Open questions
 
