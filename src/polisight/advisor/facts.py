@@ -16,6 +16,7 @@ import pandas as pd
 
 from polisight.core.datasets import DatasetSpec
 from polisight.core.pack import Pack
+from polisight.core.rules import evaluate
 from polisight.prep.datasets import DIRECTORY, period_of, to_periods
 
 CYCLE = {"quarter": 4, "month": 12, "week": 52, "day": 365}
@@ -178,6 +179,21 @@ def _cross_section(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFra
     return replace(facts, covariates_before=len(spec.many("covariate")))
 
 
+def _rule_facts(facts: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> Facts:
+    """Can the declared rule be applied to these units, and do they include some it leaves out?"""
+    applies = pack.policy.applies_to
+    needed = applies.eligibility.variables() if applies else []
+    if not needed or not set(needed) <= set(spec.variables()) or not set(needed) <= set(table.columns):
+        return facts
+    assert applies is not None and applies.eligibility.rule is not None
+    outside = int(evaluate(applies.eligibility.rule, table).no.sum())
+    return replace(
+        facts,
+        rule_variables_recorded=True,
+        covers_non_beneficiaries=facts.comparison_units or outside >= pack.privacy.min_cell,
+    )
+
+
 def _panel(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> Facts:
     assert spec.period is not None
     entity = spec.one("place_id") or spec.one("unit_id")
@@ -299,7 +315,7 @@ def dataset_facts(pack: Pack, run_dir: Path, name: str) -> Facts:
         return base
     table = pd.read_csv(path)
     if spec.shape in ("unit_cross_section", "survey"):
-        return _cross_section(base, pack, spec, table)
+        return _rule_facts(_cross_section(base, pack, spec, table), pack, spec, table)
     if spec.shape in ("unit_panel", "place_panel"):
         return _panel(base, pack, spec, table)
     if spec.shape == "time_series":

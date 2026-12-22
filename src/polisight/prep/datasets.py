@@ -4,8 +4,8 @@ docs/SPEC_PHASE2.md, sections 3.3 and 3.6. A dataset is read through the same
 whitelist and operations as any source, checked against its declared shape, and
 written with a summary of counts. This module prepares aggregate shapes (place
 panels and time series) and takes stock of corpora; unit-level shapes other than
-the registry need pseudonymised identifiers and are refused here until the
-milestone that uses them.
+the registry (panels, surveys) get pseudonymised identifiers and stay in the
+analysis store. Event logs are refused: no method reads them yet.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from polisight.core.datasets import AGGREGATE_SHAPES, CORPUS_SHAPES, DatasetSpec
@@ -22,6 +23,7 @@ from polisight.prep.ops import Context
 from polisight.prep.privacy import Vault, study_identifiers
 
 DIRECTORY = "datasets"
+UNIT_SHAPES = ("unit_panel", "survey")  # other than the registry, which the pipeline builds
 _FREQ = {"year": "Y", "quarter": "Q", "month": "M", "week": "W", "day": "D"}
 
 
@@ -170,6 +172,83 @@ def check_dataset(
     return table, summary
 
 
+def check_survey(name: str, spec: DatasetSpec, table: pd.DataFrame, ctx: Context
+                 ) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Validate a survey: one row per respondent, a positive weight, and its design. Respondents
+    without a usable weight stand for nobody: they are dropped and counted."""
+    missing = [v for v in spec.variables() if v not in table.columns]
+    if missing:
+        raise DatasetError(
+            f"dataset `{name}`: variables with a role that the source does not provide: {missing}"
+        )
+    table = table[spec.variables()].copy()
+    unit, weight = str(spec.one("unit_id")), str(spec.one("weight"))
+    empty, repeated = int(table[unit].isna().sum()), int(table[unit].dropna().duplicated().sum())
+    if empty or repeated:
+        raise DatasetError(f"dataset `{name}`: {empty} rows without a respondent, {repeated} repeated")
+    values = pd.to_numeric(table[weight], errors="coerce")
+    usable = (values > 0) & np.isfinite(values)
+    table = table[usable].assign(**{weight: values[usable].astype(float)}).reset_index(drop=True)
+    if table.empty:
+        raise DatasetError(f"dataset `{name}`: no respondent has a positive weight")
+    cluster, stratum = spec.one("cluster"), spec.one("stratum")
+    for role in (cluster, stratum):
+        if role and table[role].isna().any():
+            raise DatasetError(
+                f"dataset `{name}`: `{role}`, part of the survey design, is missing for some rows"
+            )
+    units = table[cluster] if cluster else table[unit]
+    strata = table[stratum] if stratum else pd.Series(0, index=table.index)
+    alone = int((units.groupby(strata).nunique() == 1).sum())
+    w = table[weight].to_numpy(dtype=float)
+    summary: dict[str, Any] = {
+        "shape": spec.shape,
+        "disclosure": spec.disclosure,
+        "rows_read": len(values),
+        "rows": len(table),
+        "rows_without_weight": int((~usable).sum()),
+        "roles": {k: v for k, v in sorted(spec.roles.items())},
+        "clusters": int(units.nunique()),
+        "strata": int(strata.nunique()),
+        "strata_with_one_cluster": alone,
+        "population_represented": round(float(w.sum()), 1),
+        "effective_size": round(float(w.sum() ** 2 / (w**2).sum()), 1),
+    }
+    ctx.log(
+        "dataset",
+        "survey",
+        f"survey `{name}` checked: respondents, weights, clusters and strata",
+        rows=len(table),
+        rows_without_weight=summary["rows_without_weight"],
+        clusters=summary["clusters"],
+        strata=summary["strata"],
+        strata_with_one_cluster=alone,
+    )
+    return table, summary
+
+
+def _pseudonymised(
+    name: str, spec: DatasetSpec, table: pd.DataFrame, pack: Pack, ctx: Context, vault: Vault
+) -> pd.DataFrame:
+    """Unit records: identifiers are replaced by pseudonyms and the correspondence goes to the vault.
+    The table belongs to the analysis store (zone A), never to the results."""
+    unit_var = str(spec.one("unit_id"))
+    units = sorted(table[unit_var].astype(str).unique())
+    pseudonym = pack.privacy.pseudonym
+    seed = vault.identifier_seed(f"{pack.id}|{name}")
+    ids = study_identifiers(len(units), pseudonym.prefix, pseudonym.width, seed, False)
+    vault.write_table(f"correspondence_{name}", pd.DataFrame({"study_id": ids, unit_var: units}))
+    table[unit_var] = table[unit_var].astype(str).map(dict(zip(units, ids, strict=True)))
+    order = [unit_var, *([str(spec.one("period"))] if spec.one("period") else [])]
+    ctx.log(
+        "privacy",
+        "pseudonymise",
+        "unit identifiers replaced by pseudonyms; correspondence written to the encrypted vault",
+        units=len(units),
+    )
+    return table.sort_values(order, kind="mergesort").reset_index(drop=True)
+
+
 def corpus_files(spec: DatasetSpec, data_dir: Path) -> list[Path]:
     return sorted({p for pattern in spec.files for p in data_dir.glob(pattern) if p.is_file()})
 
@@ -204,31 +283,17 @@ def prepare_datasets(
                 files=len(files),
             )
             continue
-        if spec.shape not in (*AGGREGATE_SHAPES, "unit_panel"):
+        if spec.shape not in (*AGGREGATE_SHAPES, *UNIT_SHAPES):
             raise DatasetError(f"dataset `{name}`: preparing a `{spec.shape}` dataset is not available yet")
         assert spec.source is not None
-        table, summary = check_dataset(name, spec, tables[spec.source], pack, ctx)
+        source = tables[spec.source]
+        table, summary = (check_survey(name, spec, source, ctx) if spec.shape == "survey"
+                          else check_dataset(name, spec, source, pack, ctx))
         where = target
-        if spec.shape == "unit_panel":
-            # Unit records: identifiers are replaced by pseudonyms, the correspondence goes to the
-            # vault, and the table is written in the analysis store (zone A), never with results.
+        if spec.shape in UNIT_SHAPES:
             if vault is None:
                 raise DatasetError(f"dataset `{name}` holds unit records: a vault directory is needed")
-            unit_var = str(spec.one("unit_id"))
-            units = sorted(table[unit_var].astype(str).unique())
-            pseudonym = pack.privacy.pseudonym
-            seed = vault.identifier_seed(f"{pack.id}|{name}")
-            ids = study_identifiers(len(units), pseudonym.prefix, pseudonym.width, seed, False)
-            vault.write_table(f"correspondence_{name}", pd.DataFrame({"study_id": ids, unit_var: units}))
-            table[unit_var] = table[unit_var].astype(str).map(dict(zip(units, ids, strict=True)))
-            table = table.sort_values([unit_var, str(spec.one("period"))], kind="mergesort")
-            table = table.reset_index(drop=True)
-            ctx.log(
-                "privacy",
-                "pseudonymise",
-                "unit identifiers replaced by pseudonyms; correspondence written to the encrypted vault",
-                units=len(units),
-            )
+            table = _pseudonymised(name, spec, table, pack, ctx, vault)
             where = out_dir / "store" / DIRECTORY
         where.mkdir(parents=True, exist_ok=True)
         table.to_csv(where / f"{name}.csv", index=False)

@@ -113,6 +113,7 @@ class Registry:
 
 
 def builtin_methods() -> list[Method]:
+    from polisight.economics.analysis import CostBenefit, CostEffectiveness
     from polisight.impact.did import DifferenceInDifferences
     from polisight.impact.discontinuity import Discontinuity
     from polisight.impact.experiment import Experiment
@@ -121,9 +122,10 @@ def builtin_methods() -> list[Method]:
     from polisight.impact.staggered import Staggered
     from polisight.impact.synthetic_control import SyntheticControl
     from polisight.methods.exploratory import ExploratoryStructure
+    from polisight.simulation.rule_change import RuleChange
 
     return [ExploratoryStructure(), Experiment(), Matching(), DifferenceInDifferences(), Staggered(),
-            SyntheticControl(), InterruptedSeries(),
+            SyntheticControl(), InterruptedSeries(), RuleChange(), CostEffectiveness(), CostBenefit(),
             Discontinuity()]
 
 

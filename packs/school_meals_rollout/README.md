@@ -48,3 +48,22 @@ polisight report --pack packs/school_meals_rollout --run /tmp/polisight-meals/ru
 The planted effect grows with the years since entry. The report shows the estimate year
 by year, and next to it the usual two-way regression, which is too low here because it
 compares late districts with districts already in the programme.
+
+A cost analysis uses only an effect that a reviewer has accepted, with the seven
+questions of the checklist answered:
+
+```bash
+polisight review --run /tmp/polisight-meals/run --finding F-0001 --decision accepted --reviewer reviewer --answer estimand=yes assignment=yes assumptions=yes diagnostics=yes precision=yes deviations=yes wording=yes
+```
+
+```bash
+polisight cost --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
+```
+
+```bash
+polisight report --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
+```
+
+The first result gives the cost of one point of attendance for the public budget. The
+second sets the value of attendance against all costs, teachers' time included, and
+lists what is not valued. All prices, rates and values are invented.

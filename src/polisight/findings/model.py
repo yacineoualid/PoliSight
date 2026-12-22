@@ -59,7 +59,7 @@ PHASE2_KINDS: dict[str, str] = {
 }
 # Fields added in phase 2. They are written only when set, so that the findings of the
 # exploratory analysis keep the exact content they had in phase 1.
-PHASE2_FIELDS = ("family", "method", "questions", "plan", "impact")
+PHASE2_FIELDS = ("family", "method", "questions", "plan", "impact", "simulation", "cost")
 # Statuses that may support a recommendation, a cost analysis or a causal claim.
 CITABLE = {"validated"}
 
@@ -128,6 +128,44 @@ class ImpactBlock(_Model):
         return self
 
 
+class SimulationBlock(_Model):
+    """What another rule would do, with nobody changing behaviour."""
+
+    alternative: dict[str, Any]         # id, label, rule in words
+    current: dict[str, str]             # the rule in force, in words
+    coverage: Literal["wider", "beneficiaries"]   # whom the data cover: decides what can be answered
+    population: dict[str, str]
+    take_up: dict[str, Any]             # share of entitled units that take part, and where it comes from
+    diagnostics: list[Diagnostic]
+    assumptions: list[dict[str, str]]
+
+
+class CostBlock(_Model):
+    """A cost result says whose effect it uses, and every figure that was entered."""
+
+    basis: Literal["finding", "assumption"]
+    rests_on: list[str] = []            # the impact findings that give the effect
+    effect: dict[str, Any]              # estimate, bounds, unit, source
+    outcome: str
+    perspective: Literal["public_budget", "society"]
+    currency: str
+    price_year: int
+    base_year: int
+    discount_rate: dict[str, Any]       # value and source
+    horizon: list[int]
+    years: list[dict[str, Any]]         # by year: cost, discounted cost, units reached, effect
+    entered: list[dict[str, Any]] = []  # figures entered by hand, each with its source
+    assumptions: list[dict[str, str]]
+    not_valued: list[dict[str, str]] = []
+    diagnostics: list[Diagnostic]
+
+    @model_validator(mode="after")
+    def _basis(self) -> CostBlock:
+        if (self.basis == "finding") != bool(self.rests_on):
+            raise ValueError("a cost result rests on an impact finding, or on an assumption")
+        return self
+
+
 class PlanRef(_Model):
     status: Literal["prespecified", "exploratory", "deviation"]
     role: Literal["primary", "secondary", "subgroup", "none"] = "none"
@@ -159,6 +197,8 @@ class Finding(_Model):
     questions: list[str] | None = None
     plan: PlanRef | None = None
     impact: ImpactBlock | None = None
+    simulation: SimulationBlock | None = None
+    cost: CostBlock | None = None
 
     @model_validator(mode="after")
     def _family_rules(self) -> Finding:
@@ -173,6 +213,9 @@ class Finding(_Model):
                              "diagnostics and interval")
         if family != "impact" and self.impact is not None:
             raise ValueError("only an impact finding carries an `impact` block")
+        for name, block in (("simulation", self.simulation), ("cost", self.cost)):
+            if (family == name) != (block is not None):
+                raise ValueError(f"a `{name}` finding, and only it, carries a `{name}` block")
         if self.impact is not None:
             known = {s.id for s in self.statistics}
             named = [self.impact.estimate, *self.impact.uncertainty.interval]
@@ -183,7 +226,8 @@ class Finding(_Model):
             raise ValueError("findings of phase 2 families use schema_version 2")
         if self.status == "not_credible" and family == "descriptive":
             raise ValueError("a descriptive finding that fails a filter is rejected, not `not_credible`")
-        failed = failed_diagnostics(self.impact.diagnostics) if self.impact is not None else []
+        checks = self.impact or self.simulation or self.cost
+        failed = failed_diagnostics(checks.diagnostics) if checks is not None else []
         if self.status == "validated" and failed:
             raise ValueError("a finding with a failed diagnostic cannot be validated")
         return self

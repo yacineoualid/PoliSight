@@ -440,6 +440,15 @@ def create_app(settings: Settings) -> FastAPI:
         assert study is not None
         return load_pack(study.pack_path)
 
+    def waiting_methods(directory: Path) -> list[str]:
+        """Methods of the locked plan that need an accepted effect, in the order of the plan."""
+        lock, path = run_lock(directory), directory / "results" / "methods.json"
+        if lock is None or not path.is_file():
+            return []
+        records = json.loads(path.read_text(encoding="utf-8"))
+        waiting = {r["id"] for r in records if r["status"] == "waiting"}
+        return [m for m in dict.fromkeys(e.method for e in lock.plan.entries) if m in waiting]
+
     @app.get("/api/runs/{run_pk}/plan")
     def analysis_plan(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
         """The locked plan of the run, or the analyses that the pack proposes."""
@@ -447,6 +456,7 @@ def create_app(settings: Settings) -> FastAPI:
         pack, lock = pack_of(run), run_lock(Path(run.directory))
         entries = [e.model_dump() for e in lock.plan.entries] if lock else pack_entries(pack)
         return {"entries": entries, "lock": lock.lock.model_dump() if lock else None,
+                "waiting": waiting_methods(Path(run.directory)),
                 "deviations": deviations(Path(run.directory)),
                 "questions": {q.id: q.text for q in pack.evaluation.questions},
                 "outcomes": {i.id: i.label for i in pack.evaluation.indicators},
@@ -471,6 +481,18 @@ def create_app(settings: Settings) -> FastAPI:
         job = enqueue(db, "impact", run.id, user.username, by=user.username)
         db.audit(user.username, user.role, "plan_locked", study_id=run.study_id, run_pk=run.id,
                  entries=len(entries))
+        return {"job": job}
+
+    @app.post("/api/runs/{run_pk}/plan/continue")
+    def run_what_waited(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
+        """Run the analyses of the locked plan that needed an accepted effect."""
+        run = get_run(run_pk, user, "plan")
+        waiting = waiting_methods(Path(run.directory))
+        if not waiting:
+            raise HTTPException(400, "no analysis of the plan is waiting")
+        job = enqueue(db, "impact", run.id, user.username, by=user.username, methods=waiting)
+        db.audit(user.username, user.role, "plan_continued", study_id=run.study_id, run_pk=run.id,
+                 methods=len(waiting))
         return {"job": job}
 
     @app.get("/api/runs/{run_pk}/advice")

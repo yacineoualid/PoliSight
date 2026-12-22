@@ -142,6 +142,30 @@ with comparable units in the pool), each met or not, and a calendar that shows f
 many units of each cohort the outcome is already observed. It holds no estimate. Take
 it to the people who would design the evaluation.
 
+## Rule changes and value for money (analyst, reviewer)
+
+When the study pack declares other rules, a finding says how many units would enter and
+leave, who they are by group, and what it would cost. The simulation is static: nobody
+changes what they do. When few units would move, their number and the costs that would
+reveal it are withheld.
+
+A cost analysis uses an effect that a reviewer has accepted. Until then the tab *Design
+advisor* says that it is waiting. Once the effect is accepted, the analyst opens that tab
+and presses **Run what was waiting**. If the reviewer later takes the acceptance back,
+the cost result is shown as not credible.
+
+Read a cost result in this order:
+
+- the figures entered by hand, each with its source: rate, prices, values, thresholds;
+- the assumptions: the effect is applied to every unit reached, although it was estimated
+  on some of them;
+- the range, and the share of the draws in which the conclusion is the same;
+- what is not valued. It is not zero.
+
+"No cost per unit is given" means that the effect was not detected, not that the policy
+costs nothing. A result that starts with "Scenario" rests on an effect entered by hand: it
+supports no recommendation.
+
 ## Reports
 
 Each run produces a report in English and French, as a self-contained web

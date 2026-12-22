@@ -41,9 +41,13 @@ policy:
     currency: fictional unit
     price_year: 2019
     items:
-      - {id: c_meals, label: {en: Meals and kitchens}, kind: budget,
+      - {id: c_meals, label: {en: Meals and kitchens, fr: Repas et cuisines}, kind: budget, prices: current,
          by_year: {2019: 900000, 2020: 950000, 2021: 1900000, 2022: 1950000, 2023: 2900000, 2024: 2950000},
+         factor: {kind: triangular, low: 0.95, value: 1.0, high: 1.15},
          source: {text: Programme budget (fictional)}}
+      - {id: c_time, label: {en: Teachers' time at midday, fr: Temps des enseignants à midi}, kind: opportunity,
+         by_year: {2019: 150000, 2020: 150000, 2021: 300000, 2022: 300000, 2023: 450000, 2024: 450000},
+         source: {text: Time survey of the education authority (fictional)}}
   jurisdiction: none (fictional)
 
 sources:
@@ -112,7 +116,27 @@ evaluation:
     - id: EQ4
       criterion: efficiency
       type: value_for_money
-      text: {en: "What does one point of attendance cost?"}
+      text:
+        en: "What does one point of attendance cost, and is it worth it?"
+        fr: "Combien coûte un point de présence, et cela en vaut-il la peine ?"
+      primary_outcome: IND1
+
+# Figures that a cost analysis needs. All are invented for this fictional case.
+economics:
+  discount_rate: {value: 0.03, source: {text: Invented rate for the demonstration}}
+  base_year: 2019
+  deflator:
+    by_year: {2019: 100.0, 2020: 101.5, 2021: 104.0, 2022: 110.0, 2023: 115.0, 2024: 117.5}
+    publication: {text: Consumer price index (fictional)}
+  outcomes:
+    - outcome: IND1
+      unit: {en: point of attendance in one school for one year, fr: point de présence dans une école pendant un an}
+      value:
+        amount: {kind: triangular, low: 6000, value: 10000, high: 13000}
+        source: {text: Invented range for the demonstration}
+      threshold: {value: 8000, source: {text: Invented ceiling for the demonstration}}
+  not_valued:
+    - {en: what pupils eat and their health, fr: l'alimentation et la santé des élèves}
 
 privacy:
   profile: generic_minimum_cell
@@ -126,3 +150,14 @@ designs:
     dataset: schools_by_year
     primary_outcome: IND1
     subgroups: [rural_school]
+  # Both run once a reviewer has accepted the effect they use.
+  - question: EQ4
+    method: economics.cost_effectiveness
+    dataset: schools_by_year
+    primary_outcome: IND1
+    parameters: {effect: {method: impact.staggered}}
+  - question: EQ4
+    method: economics.cost_benefit
+    dataset: schools_by_year
+    primary_outcome: IND1
+    parameters: {effect: {method: impact.staggered}, perspective: society}

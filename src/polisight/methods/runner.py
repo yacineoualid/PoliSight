@@ -23,7 +23,7 @@ from polisight.evaluation.plan import (
     record_deviation,
     run_lock,
 )
-from polisight.methods.context import MethodContext, MethodError
+from polisight.methods.context import MethodContext, MethodError, NotReadyError
 from polisight.methods.registry import Registry, applicable, load_registry
 from polisight.methods.spec import MethodResult
 from polisight.validation.review import reopen
@@ -78,8 +78,10 @@ def run_methods(
     by: str = "command line",
     registry: Registry | None = None,
     data_dir: Path | None = None,
+    may_wait: bool = False,
 ) -> list[dict[str, Any]]:
-    """Run the methods in order. Returns one record per method (also written to the run)."""
+    """Run the methods in order. Returns one record per method (also written to the run). With
+    `may_wait`, a method that needs an accepted effect is recorded as waiting instead of failing."""
     run_dir = run_dir.resolve()
     if not (run_dir / "registry.json").exists():
         raise MethodError("not a prepared run directory")
@@ -148,11 +150,22 @@ def run_methods(
                 entries = [PlanEntry(**e) for e in pack_entries(pack) if e.get("method") == spec.id]
             produced: dict[str, Any] = {}
             limits: dict[str, Any] = {}
+            waiting = ""
             for entry in entries or [None]:
                 ctx.entry = entry
-                partial = method.run(ctx, spec.parameters.model_validate(entry.parameters if entry else {}))
+                try:
+                    given = spec.parameters.model_validate(entry.parameters if entry else {})
+                    partial = method.run(ctx, given)
+                except NotReadyError as exc:
+                    if not may_wait:
+                        raise
+                    waiting = str(exc)
+                    continue
                 produced.update({f.id: f for f in partial.findings})
                 limits.update({item["id"]: item for item in partial.limits})
+            if waiting and not produced:
+                records[spec.id] = {**record, "status": "waiting", "reason": waiting}
+                continue
             result = MethodResult(findings=list(produced.values()), limits=list(limits.values()))
             datasets = list(dict.fromkeys(e.dataset for e in entries if e is not None)) or datasets
         if result.wrote_findings:

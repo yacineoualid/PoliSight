@@ -174,6 +174,19 @@ accepted by anyone.
 
 ![An effect on the school pack: estimate by period since entry, interval and diagnostics](docs/images/effect.png)
 
+### What another rule would do, and value for money
+
+- **Simulation of a rule change**: eligibility rules are declared as data. PoliSight
+  says how many units would enter and leave, who they are by group, and what it would
+  cost, with nobody changing what they do.
+- **Cost-effectiveness and cost-benefit**: declared costs, in constant prices and
+  discounted, set against an effect that a reviewer has accepted. When the effect is not
+  detected, no cost per unit is given. When the effect is an entered assumption, the
+  result is a scenario and says so.
+
+No discount rate, price or value is built in: each is declared with its source and listed
+with the result.
+
 ### Which design the data allow
 
 The design advisor judges every evaluation design from a table of rules: feasible,
@@ -368,6 +381,7 @@ Each promise is a test that runs on every change.
 | Impact estimators recover planted effects, and their intervals hold what they promise | `pytest -m recovery`, `pytest -m coverage` |
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
+| Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
 | Demonstration, schema version, Compose file, open-source files | `pytest -m packaging` |
 | No data file outside the directories for synthetic and public aggregate data | `python tools/check_data_files.py` |
 

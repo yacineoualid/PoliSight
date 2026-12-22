@@ -61,8 +61,9 @@ from polisight.validation.filters import filters_from_diagnostics
 
 REPO = Path(__file__).resolve().parents[1]
 AIR = REPO / "packs" / "clean_air_regulation"
-BUILT_IN = ["impact.did", "impact.experiment", "impact.its", "impact.matching", "impact.rd",
-            "impact.staggered", "impact.synthetic_control", "structure.exploratory"]
+BUILT_IN = ["economics.cost_benefit", "economics.cost_effectiveness", "impact.did", "impact.experiment",
+            "impact.its", "impact.matching", "impact.rd", "impact.staggered", "impact.synthetic_control",
+            "simulation.rule_change", "structure.exploratory"]
 
 
 def version_1_of_the_second_pack(root: Path) -> Path:
@@ -399,16 +400,16 @@ def test_dataset_shape_is_checked_at_preparation(air: dict[str, Any], tmp_path: 
     with pytest.raises(DatasetError, match="do not parse"):
         prepare(air["pack"], data, tmp_path / "bad", None)
 
-    def survey(raw: dict[str, Any]) -> None:
+    def event_log(raw: dict[str, Any]) -> None:
         raw["datasets"]["air_by_district"].update(
-            shape="survey", disclosure="unit_records", entity={"id": "household", "kind": "person"},
-            roles={"unit_id": "district", "weight": "inhabitants", "outcome": ["pm10_mean"]})
+            shape="event_log", disclosure="unit_records", entity={"id": "household", "kind": "person"},
+            roles={"unit_id": "district", "timestamp": "obs_year", "event_type": "pm10_mean"})
         raw["datasets"]["air_by_district"].pop("publication")
         raw["evaluation"] = {}
 
-    # Surveys and event logs are declared and validated; their preparation is not built yet.
+    # Event logs are declared and validated; no method reads them yet, so they are not prepared.
     with pytest.raises(DatasetError, match="not available yet"):
-        prepare(load_pack(_variant(tmp_path, survey)), air["study"].out_dir, tmp_path / "unit", None)
+        prepare(load_pack(_variant(tmp_path, event_log)), air["study"].out_dir, tmp_path / "unit", None)
 
 
 def test_pack_errors_are_reported_without_a_traceback(tmp_path: Path) -> None:
@@ -519,7 +520,7 @@ def test_incomplete_or_inconsistent_declarations_are_refused() -> None:
         registry.register(_Contrast())
     with pytest.raises(RegistryError, match="`spec` and a `run`"):
         registry.register(object())  # type: ignore[arg-type]
-    assert list(registry) == [*BUILT_IN[:-1], "impact.test_contrast", BUILT_IN[-1]]
+    assert list(registry) == sorted([*BUILT_IN, "impact.test_contrast"])
 
 
 @pytest.mark.registry

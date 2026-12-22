@@ -91,8 +91,9 @@ def _impact(db: Database, job_id: int, run: Run, study: Study, params: dict[str,
     if lock is None:
         raise RuntimeError("the run has no locked analysis plan")
     _set(db, job_id, step="impact")
-    methods = list(dict.fromkeys(entry.method for entry in lock.plan.entries))
-    records = run_methods(run_dir, pack, methods, by=params.get("by", ""), data_dir=Path(study.data_dir))
+    methods = params.get("methods") or list(dict.fromkeys(entry.method for entry in lock.plan.entries))
+    records = run_methods(run_dir, pack, methods, by=params.get("by", ""), data_dir=Path(study.data_dir),
+                          may_wait=True)
     _set(db, job_id, step="report")
     write_reports(run_dir, pack)
     shutil.rmtree(run_dir / REVIEWED_DIR, ignore_errors=True)   # the review is open again

@@ -34,7 +34,9 @@ FAMILIES: dict[str, tuple[str, ...]] = {
     "text": ("topic", "topic_trend", "language_mix"),
     "accountability": ("selection_contrast", "data_quality"),
     "effects": ("impact_estimate", "impact_subgroup"),
+    "value": ("simulation_result", "cost_result"),
 }
+MUST_SAY = {"static": ("static simulation", "simulation statique"), "scenario": ("scenario", "scénario")}
 TASK_KINDS: dict[str, tuple[str, ...] | None] = {
     "segment_naming": FAMILIES["structure"],
 }
@@ -73,6 +75,11 @@ def _slim(finding: dict[str, Any], language: str) -> dict[str, Any]:
     }
     if effect is not None:
         slim["effect"] = {**effect, "validated": finding["status"] == "validated"}
+    # A phrase that any claim citing the finding has to hold.
+    if finding.get("simulation"):
+        slim["must_say"] = "static"
+    elif (finding.get("cost") or {}).get("basis") == "assumption":
+        slim["must_say"] = "scenario"
     return slim
 
 
@@ -171,6 +178,9 @@ def render(pack: dict[str, Any]) -> str:
                          f"{e['population'].get(lang) or e['population']['en']}; "
                          f"{'effect detected' if e['detected'] else 'no effect was detected'}")
             lines += [f"assumes: {a.get(lang) or a['en']}" for a in e["assumptions"]]
+        if f.get("must_say"):
+            lines.append(f"CONDITION: a claim that cites this finding holds the words "
+                         f"\"{MUST_SAY[f['must_say']][0 if pack['language'] == 'en' else 1]}\"")
         if f["limits"]:
             lines.append(f"limits: {', '.join(f['limits'])}")
         lines.append("")
@@ -232,8 +242,9 @@ def build_evidence(doc: dict[str, Any], pack: Pack, task: str, language: str = "
     statuses = _statuses(include_candidates)
     chosen = [_slim(f, language) for f in released
               if f["status"] in statuses and (kinds is None or f["kind"] in kinds)
-              # An effect reaches a model only once a reviewer has accepted it, whatever the caller asks.
-              and (f.get("family") != "impact" or f["status"] == "validated")]
+              # An effect, a simulation or a cost result reaches a model only once a reviewer has accepted
+              # it, whatever the caller asks.
+              and (f.get("family") not in ("impact", "simulation", "cost") or f["status"] == "validated")]
     if task == "limits":
         # The register is drafted limit by limit; findings are not needed and are not sent.
         return [_pack(doc, pack, task, language, [], "all", question)] if doc.get("limits") else []

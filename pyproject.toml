@@ -65,6 +65,8 @@ markers = [
     "coverage: intervals and false positives of the impact estimators over simulated datasets",
     "diagnostics: a planted violation of a design is caught, and the result is not credible",
     "impact: what impact methods refuse, how effects are corrected, reviewed, reported and served",
+    "simulation: rules as data; who would enter and leave under another rule; surveys",
+    "economics: costs, discounting, cost-effectiveness and cost-benefit against figures worked out apart",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]
 

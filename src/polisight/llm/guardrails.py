@@ -16,6 +16,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from polisight.llm.effects import refusal
+from polisight.llm.evidence import MUST_SAY
 from polisight.llm.lint import causal_issues, labelling_issues
 from polisight.llm.numbers import Number, extract, mask_identifiers, matches
 from polisight.llm.schema import RecommendationItem, _Item, item_model
@@ -61,6 +62,7 @@ class Rules:
     unit_nouns: tuple[str, ...] = ()
     task: str = "narration"
     effects: dict[str, dict[str, Any]] = field(default_factory=dict)   # impact findings of the evidence
+    must_say: dict[str, str] = field(default_factory=dict)   # finding -> phrase its claims have to hold
     _unit: re.Pattern[str] | None = field(default=None, repr=False)
 
     @classmethod
@@ -72,7 +74,9 @@ class Rules:
             unsupported={f["id"] for f in evidence["findings"]
                          if f["kind"] == "method_artefact"
                          or f["status"] in {"artefact", "rejected", "not_credible"}
-                         or f.get("effect", {}).get("plan", "prespecified") != "prespecified"},
+                         or f.get("effect", {}).get("plan", "prespecified") != "prespecified"
+                         or f.get("must_say") == "scenario"},
+            must_say={f["id"]: f["must_say"] for f in evidence["findings"] if f.get("must_say")},
             effects={f["id"]: f["effect"] for f in evidence["findings"] if "effect" in f},
             segments=set(evidence.get("segments", [])),
             index=evidence["numeric_index"], years=set(evidence.get("years", [])),
@@ -180,9 +184,15 @@ def check_item(item: _Item, rules: Rules, position: int | None = None) -> list[V
             found.append(Violation("citation", f"rests on findings absent from the evidence: {missing}"))
         artefacts = [r for r in rests if r in rules.unsupported]
         if artefacts:
-            found.append(Violation("citation", f"a method artefact, a result that is not credible or an "
-                                               f"exploratory effect cannot support a recommendation: "
-                                               f"{artefacts}"))
+            found.append(Violation("citation", f"a method artefact, a result that is not credible, an "
+                                               f"exploratory effect or a scenario cannot support a "
+                                               f"recommendation: {artefacts}"))
+
+    for claim in item.claims_list():
+        for phrase in sorted({rules.must_say[c] for c in claim.cites if c in rules.must_say}):
+            if not any(words in claim.text.lower() for words in MUST_SAY[phrase]):
+                found.append(Violation("condition", f"the claim cites a {MUST_SAY[phrase][0]} and does not "
+                                                    f"say so"))
 
     for text, cites in item.units():                                            # 3-6
         found.extend(figure_violations(text, cites, rules))

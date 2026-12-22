@@ -17,6 +17,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from polisight.core.datasets import DatasetSpec
+from polisight.core.economics import EconomicsSpec
 from polisight.core.evaluation import EvaluationSpec
 from polisight.core.migrate import upgrade_pack
 from polisight.core.policy import PolicySpec
@@ -362,6 +363,7 @@ class Pack(_Model):
     replication: ReplicationSpec | None = None
     llm: LLMSpec = LLMSpec()
     counterfactual: CounterfactualSpec = CounterfactualSpec()
+    economics: EconomicsSpec = EconomicsSpec()
     review: ReviewSpec = ReviewSpec()
 
     # Set by `load_pack`.
@@ -389,6 +391,10 @@ class Pack(_Model):
     def _consistent(self) -> Pack:
         if self.schema_version != SCHEMA_VERSION:
             raise ValueError(f"unsupported schema_version {self.schema_version}")
+        valued = {o.outcome for o in self.economics.outcomes}
+        unknown = sorted(valued - {i.id for i in self.evaluation.indicators})
+        if unknown:
+            raise ValueError(f"`economics.outcomes` names undeclared indicators: {unknown}")
         if self.has_registry:
             if self.population not in self.sources:
                 raise ValueError(f"population source `{self.population}` is not declared")

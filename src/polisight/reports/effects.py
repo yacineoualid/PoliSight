@@ -117,7 +117,7 @@ def impact_findings(bundle: ExportBundle) -> list[dict[str, Any]]:
     return [f for f in bundle.findings if f["kind"] in IMPACT]
 
 
-def _figure(value: float | None) -> str:
+def figure(value: float | None) -> str:
     return "–" if value is None else f"{value:.3f}".rstrip("0").rstrip(".")
 
 
@@ -162,16 +162,16 @@ def _series(report: Report, f: dict[str, Any], lang: str) -> None:
         rows, by_year = _condensed(series["points"])
         report.add(Figure(drawing, caption, caption),
                    Table([t("when", lang), *names, t("difference", lang)],
-                         [[p["period"], *(_figure(p[k]) for k in ("observed", "comparison", "difference"))]
+                         [[p["period"], *(figure(p[k]) for k in ("observed", "comparison", "difference"))]
                           for p in rows], caption + (t("by_year", lang) if by_year else ""),
                          numeric_columns=[1, 2, 3]))
     if f["robustness"].get("weights"):
         report.add(Table([t("place", lang), t("weight", lang)],
-                         [[w["place"], _figure(w["weight"])] for w in f["robustness"]["weights"]],
+                         [[w["place"], figure(w["weight"])] for w in f["robustness"]["weights"]],
                          t("c_weights", lang, id=f["id"]), numeric_columns=[1]))
     if f["robustness"].get("placebo_limits"):
         report.add(Table([t("limit", lang), t("p_value", lang), t("placebos", lang)],
-                         [[_figure(p["limit"]), _figure(p["p_value"]), str(p["placebos"])]
+                         [[figure(p["limit"]), figure(p["p_value"]), str(p["placebos"])]
                           for p in f["robustness"]["placebo_limits"]],
                          t("c_limits", lang, id=f["id"]), numeric_columns=[0, 1, 2]))
 
@@ -183,7 +183,7 @@ def _pictures(report: Report, f: dict[str, Any], lang: str) -> None:
         caption = t("c_event", lang, id=f["id"])
         drawing = charts.event_study(rows, label=caption, x_label=t("since", lang))
         cells = [[f"{r['period']:+d}" if r["period"] else "0",
-                  *(_figure(r[k]) for k in ("estimate", "low", "high", "treated_units"))] for r in rows]
+                  *(figure(r[k]) for k in ("estimate", "low", "high", "treated_units"))] for r in rows]
         heads = [t(k, lang) for k in ("since", "estimate", "low", "high", "treated")]
         report.add(Figure(drawing, caption, caption),
                    Table(heads, cells, caption, count_columns=[4], numeric_columns=[0, 1, 2, 3, 4]))
@@ -194,10 +194,23 @@ def _pictures(report: Report, f: dict[str, Any], lang: str) -> None:
                                      sides=(t("entitled", lang), t("not_entitled", lang)))
         report.add(Figure(drawing, caption, caption),
                    Table([t(k, lang) for k in ("score", "side", "mean", "units")],
-                         [[_figure(p["score"]),
+                         [[figure(p["score"]),
                            t("entitled" if p["entitled"] else "not_entitled", lang),
-                           _figure(p["mean"]), _figure(p["units"])] for p in plot["points"]], caption,
+                           figure(p["mean"]), figure(p["units"])] for p in plot["points"]], caption,
                          count_columns=[3], numeric_columns=[0, 2, 3]))
+
+
+def diagnostics_table(finding: str, diagnostics: list[dict[str, Any]], lang: str) -> Table:
+    checks = []
+    for d in diagnostics:
+        name, limit = next(iter(d["threshold"].items()))
+        verdict = t(d["verdict"], lang)
+        if d["verdict"] == "fail" and d["on_fail"] == "warning":
+            verdict += f" ({t('notice', lang)})"
+        checks.append([(d["label"] or {"en": d["id"]}).get(lang) or (d["label"] or {"en": d["id"]})["en"],
+                       figure(d["value"]), f"{t(name, lang)} {figure(limit)}", verdict])
+    return Table([t("diagnostic", lang), t("value", lang), t("threshold", lang), t("verdict", lang)],
+                 checks, t("c_checks", lang, id=finding), numeric_columns=[1])
 
 
 def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
@@ -208,32 +221,23 @@ def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
             [t("inference", lang), _inference(impact["uncertainty"]["inference"]["method"], lang)],
             [t("plan", lang), t(f["plan"]["status"], lang)],
             *([t({"treated_units": "treated", "comparison_units": "comparison"}.get(name, name), lang),
-               _figure(stats[name]["value"])] for pair in COUNTS.values() for name in pair if name in stats)]
+               figure(stats[name]["value"])] for pair in COUNTS.values() for name in pair if name in stats)]
     note = impact["uncertainty"]["inference"].get("note")
     if note:
         rows.append([t("note", lang), pick(note)])
     for reference in impact["reference_estimates"]:
         value = next(s["value"] for s in f["statistics"] if s["id"] == reference["estimate"])
         rows.append([f"{t('references', lang)}{' :' if lang == 'fr' else ':'} {pick(reference['label'])}",
-                     _figure(value)])
+                     figure(value)])
     if impact["sensitivity"].get("text"):
         rows.append([t("sensitivity", lang), pick(impact["sensitivity"]["text"])])
     report.add(Table([t("item", lang), t("value", lang)], rows, t("c_effect", lang, id=f["id"])))
-    checks = []
-    for d in impact["diagnostics"]:
-        name, limit = next(iter(d["threshold"].items()))
-        verdict = t(d["verdict"], lang)
-        if d["verdict"] == "fail" and d["on_fail"] == "warning":
-            verdict += f" ({t('notice', lang)})"
-        checks.append([pick(d["label"] or {"en": d["id"]}), _figure(d["value"]),
-                       f"{t(name, lang)} {_figure(limit)}", verdict])
-    report.add(Table([t("diagnostic", lang), t("value", lang), t("threshold", lang), t("verdict", lang)],
-                     checks, t("c_checks", lang, id=f["id"]), numeric_columns=[1]))
+    report.add(diagnostics_table(f["id"], impact["diagnostics"], lang))
     _pictures(report, f, lang)
     _series(report, f, lang)
     if f["robustness"].get("balance"):
         report.add(Table([t("variable", lang), t("before", lang), t("after", lang)],
-                         [[b["variable"], _figure(b["before"]), _figure(b["after"])]
+                         [[b["variable"], figure(b["before"]), figure(b["after"])]
                           for b in f["robustness"]["balance"]],
                          t("c_balance", lang, id=f["id"]), numeric_columns=[1, 2]))
     report.add(Paragraph(t("assumptions", lang) + (" :" if lang == "fr" else ":")),

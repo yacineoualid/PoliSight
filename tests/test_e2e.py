@@ -91,9 +91,10 @@ def test_demonstration_study_in_the_browser(synthetic: SyntheticStudy, tmp_path:
 
 def test_effects_in_the_browser(tmp_path: Path) -> None:
     """A plan is locked and run, an effect is reviewed, a result that is not credible is shown, and
-    three studies without a list of units show the chart of their design."""
+    three studies without a list of units show the chart of their design. A simulation and, once their
+    effect is accepted, cost results are shown."""
     data = [generate(pack, tmp_path / pack, n_units=units, seed=42).out_dir
             for pack, units in (("reminder_letter_trial", 1200), ("training_jobseekers", 700),
                                 ("school_meals_rollout", 200), ("study_grant_threshold", 2000),
                                 ("clean_air_regulation", 40))]
-    assert _drive("effects.cjs", tmp_path, data)["steps"] >= 20
+    assert _drive("effects.cjs", tmp_path, data)["steps"] >= 26

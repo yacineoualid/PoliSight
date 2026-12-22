@@ -19,6 +19,7 @@ from polisight.advisor.table import DESIGNS, SEVERITY, Design, Judgement, judge
 from polisight.advisor.thresholds import Thresholds
 from polisight.core.evaluation import CRITERIA
 from polisight.core.pack import Pack
+from polisight.validation.review import ReviewError, reviewed_findings
 
 FILE = "advice.json"
 LABELS = {"F": "feasible", "C": "feasible on conditions", "N": "not feasible"}
@@ -34,10 +35,11 @@ def _plain(values: dict[str, Any]) -> dict[str, Any]:
 
 
 def _validated_impact(run_dir: Path) -> bool:
-    path = run_dir / "findings.json"
-    if not path.exists():
+    """Whether a reviewer has accepted an effect of this run."""
+    try:
+        findings = reviewed_findings(run_dir)["findings"]
+    except ReviewError:
         return False
-    findings = json.loads(path.read_text(encoding="utf-8"))["findings"]
     return any(f.get("family") == "impact" and f["status"] == "validated" for f in findings)
 
 
@@ -53,7 +55,7 @@ def collect_facts(
         covariates = len(pack.counterfactual.covariates)
         facts[registry] = comparison_pool_facts(facts[registry], readiness, covariates)
     validated = _validated_impact(run_dir)
-    eligibility = pack.policy.applies_to.eligibility if pack.policy.applies_to else {}
+    valued = any(o.value is not None for o in pack.economics.outcomes)
     documents = sum(f.documents for f in facts.values())
     contributions = sum(f.contributions for f in facts.values())
     for name, item in facts.items():
@@ -62,8 +64,7 @@ def collect_facts(
             validated_impact_finding=validated,
             documents=documents,
             contributions=contributions,
-            rule_variables_recorded=bool(eligibility.get("rule")),
-            covers_non_beneficiaries=item.comparison_units,
+            outcome_value_declared=valued,
         )
     return facts, readiness
 
@@ -75,6 +76,7 @@ def _judgement(design: Design, facts: dict[str, Facts], base: Facts, limits: Thr
         shared = replace(
             base,
             validated_impact_finding=any_facts.validated_impact_finding,
+            outcome_value_declared=any_facts.outcome_value_declared,
             documents=any_facts.documents,
             contributions=any_facts.contributions,
         )
