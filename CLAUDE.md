@@ -1,6 +1,6 @@
 # PoliSight
 
-Read `docs/PROGRESS.md` first, then `docs/SPEC.md`. Scope is in `docs/PROJECT_BRIEF.md`, the method in `docs/METHOD.md`.
+Read `docs/PROGRESS.md` first, then `docs/SPEC.md`. Scope is in `docs/PROJECT_BRIEF.md`, the method in `docs/METHOD.md`. Phase 2 (milestones 8 to 14): `docs/PROJECT_BRIEF_2.md` and `docs/SPEC_PHASE2.md`; the rules below change only in the milestone that the specification names.
 
 ## Checks
 

@@ -110,6 +110,15 @@ After milestone 7 (at the author's request)
 
 - French versions of the two guides: `docs/ADMIN_GUIDE.fr.md`, `docs/USER_GUIDE.fr.md`, with the wording of the French interface. The English user guide named several tabs differently from the interface; corrected. A test keeps the commands, the settings and the section structure of both languages identical.
 
+Phase 2, session 1 (specification)
+
+- `docs/PROJECT_BRIEF_2.md` committed: PoliSight becomes a general toolbox for policy evaluation (milestones 8 to 14).
+- `docs/SPEC_PHASE2.md` written, for the author's review: study model (policy intake, dataset shapes, roles, pack version 2 and its migration, aggregate inputs and the disclosure gate), method interface and registry, finding schema 2 and the four filters by family, evaluation framework and locked analysis plan, the advisor's decision table, the statistical choices and library of each estimator with licences read from the package index, simulation and value for money, evidence library and qualitative analysis, the exact changes to `CLAUDE.md` and to section 2 of `docs/SPEC.md` (to be made in milestone 10, not before), the interface plan, verification, milestones, 17 open questions.
+- No product code. Libraries were looked up and their archives listed, not installed.
+- Finding of the licence check: no permissively licensed regression-discontinuity library exists in Python (`rdrobust`, `rddensity` are GPL-3.0-only), so that estimator is to be written in the engine and checked against them as development-only references (question Q5).
+
+Waiting for the author on phase 2: approval of `docs/SPEC_PHASE2.md` and answers to its section 17. Nothing of milestone 8 starts before.
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -163,7 +172,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Candidates for later work, none started: what sections 18 to 20 list as not delivered (browser upload and pack editing, unit-level views, single sign-on, several pre-periods for the counterfactual module).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` and waits for the author's approval. Once approved, the next step is milestone 8 (foundations). Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 
