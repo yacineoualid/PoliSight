@@ -185,7 +185,7 @@ Milestone 11 (designs on places and series)
 - Departures from the approved specification, all in section 22 of `docs/SPEC_PHASE2.md`: pysyncon is a CI reference only (M11-1), the interval and the placebo statistic of a synthetic control (M11-3, M11-4), the errors of a series (M11-8). Corrections of earlier milestones: M11-14, M11-16, M11-18.
 - Tests: 399 (`tests/test_aggregates.py` is new). Coverage of 95 % intervals over 2,000 datasets per scenario: 0.927 to 0.973 across 20 estimators.
 
-To decide by the author: M11-1 departs from section 9.7 for the reason accepted for pyfixest. Confirm it, or ask for pysyncon as a run-time dependency.
+Decided by the author: pysyncon is a CI reference only (M11-1), like pyfixest.
 
 ## Waiting for the author
 
