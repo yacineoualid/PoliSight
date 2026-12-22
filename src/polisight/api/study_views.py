@@ -61,7 +61,7 @@ def _cell(value: object) -> str:
     return f"'{text}" if text[:1] in "=+-@\t\r" and text else text
 
 
-def add_followup_routes(app: FastAPI, tools: Tools) -> None:
+def add_study_views(app: FastAPI, tools: Tools) -> None:
     db, everyone = tools.db, tools.require(*tools.study_roles)
 
     @app.get("/api/runs/{run_pk}/questions")

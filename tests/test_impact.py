@@ -410,7 +410,8 @@ def test_a_result_that_is_not_credible_cannot_be_accepted(training: dict[str, An
     with pytest.raises(ReviewError, match="cannot be"):
         record_review(analysed, found["id"], "accepted", "reviewer", checklist=YES)
     text = (analysed / "exports" / "report_en.html").read_text(encoding="utf-8")
-    assert "Results that are not credible" in text and found["id"] in text   # shown, never hidden
+    assert "These estimates fail a decisive diagnostic" in text
+    assert found["id"] in text                                              # shown, never hidden
 
 
 @pytest.mark.impact
