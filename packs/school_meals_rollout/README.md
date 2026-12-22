@@ -26,4 +26,25 @@ polisight advise --pack packs/school_meals_rollout --run /tmp/polisight-meals/ru
 
 `--units` is the number of schools. The advisor finds the staggered-entry design
 feasible on conditions, and plain difference in differences not feasible because
-districts enter at several dates. The estimators arrive in a later milestone.
+districts enter at several dates. Lock the plan the pack proposes, run it and write the
+report:
+
+```bash
+polisight plan draft --pack packs/school_meals_rollout --out /tmp/polisight-meals/plan.yaml
+```
+
+```bash
+polisight plan lock --pack packs/school_meals_rollout --plan /tmp/polisight-meals/plan.yaml --out /tmp/polisight-meals/plan.lock.json --by analyst
+```
+
+```bash
+polisight run --pack packs/school_meals_rollout --run /tmp/polisight-meals/run --plan-lock /tmp/polisight-meals/plan.lock.json --method impact.staggered
+```
+
+```bash
+polisight report --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
+```
+
+The planted effect grows with the years since entry. The report shows the estimate year
+by year, and next to it the usual two-way regression, which is too low here because it
+compares late districts with districts already in the programme.

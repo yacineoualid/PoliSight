@@ -67,6 +67,7 @@ class Threshold(_Model):
     running_variable: str
     cutoff: float
     side: Literal["below", "above"]
+    cutoff_included: bool = True  # a unit exactly at the cut-off is on the treated side
     compliance: Literal["full", "partial"] = "full"
     shared_with: list[Text] = []  # other rules that change at the same cut-off
 

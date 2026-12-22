@@ -170,31 +170,33 @@ estime des effets :
 - **Appariement et pondération** : régression, pondération, estimation doublement
   robuste et appariement exact côte à côte, avec une analyse de sensibilité à ce
   qu'aucun fichier n'enregistre.
+- **Différence de différences** : les unités entrées à une même date face à celles qui
+  ne sont pas entrées, période par période, avec un test des tendances avant l'entrée
+  et un bootstrap quand peu de grappes sont observées.
+- **Entrées échelonnées** : des unités entrées à plusieurs dates, par un estimateur qui
+  reste valable quand les effets diffèrent entre cohortes, contrôlé par un second.
+- **Régression sur discontinuité** : les unités juste au-dessus et juste au-dessous du
+  seuil d'une règle, avec des tests de tri autour du seuil et de la largeur de fenêtre.
 
 Le plan d'analyse est verrouillé avec une empreinte et une heure avant l'analyse des
 résultats. Chaque effet dit ce qui est estimé, pour qui, son intervalle et ses
 hypothèses. Un résultat qui échoue à un diagnostic décisif est montré comme **non
-crédible** et personne ne peut l'accepter. La différence de différences, les entrées
-échelonnées et la régression sur discontinuité viennent ensuite
-(`docs/SPEC_PHASE2.md`).
+crédible** et personne ne peut l'accepter.
 
-### Préparation d'une évaluation d'impact
+![Un effet sur le pack des écoles : estimation par période depuis l'entrée, intervalle et diagnostics](docs/images/effect.png)
 
-Un module séparé indique ce qu'exigerait une évaluation d'impact ultérieure
-et ce dont l'étude dispose déjà : des segments pour stratifier, un calendrier
-de cohortes, un vivier de comparaison, un résultat observé après l'entrée.
-Lorsqu'un pack déclare un vivier de comparaison et un résultat, il calcule
-aussi une comparaison appariée et une différence de différences, chacune avec
-ses hypothèses, qu'aucune de ces données ne permet de vérifier. La sortie se
-trouve dans son propre onglet, sous son propre libellé (« aucun chiffre
-ci-dessous n'est un effet établi de la politique »), pour les analystes et
-les relecteurs seulement, et n'entre jamais dans les constats, les rapports
-ni les entrées d'un modèle.
+### Quel plan d'évaluation les données permettent
 
-![Onglet d'évaluation d'impact sur le second pack d'étude : estimations, équilibre et hypothèses](docs/images/impact.png)
+Le conseil sur les plans d'évaluation juge chaque plan d'après une table de règles :
+possible, possible sous conditions ou impossible, avec la raison et les données qui
+changeraient la réponse. Pour une étude qui dispose d'un registre de bénéficiaires, il
+indique aussi ce qui est prêt pour une évaluation : des segments pour stratifier, un
+calendrier de cohortes, un vivier de comparaison, un résultat observé après l'entrée.
 
-Le cas de la thèse n'a pas de vivier de comparaison : le module y énumère ce
-qui manque et ne produit aucune estimation.
+![Conseil sur les plans d'évaluation, pack des écoles : verdict et raison pour chaque plan](docs/images/advisor.png)
+
+Le cas de la thèse n'a pas de vivier de comparaison : le conseil y énumère ce qui
+manque, et aucun effet n'est estimé.
 
 ### Packs d'étude
 
@@ -275,11 +277,12 @@ constats et signer la revue, puis comme `decider` pour voir ce que reçoit un
 décideur. Tout se trouve sous `~/.polisight-demo` ; supprimez ce répertoire
 pour recommencer.
 
-Pour voir l'onglet d'évaluation d'impact, lancez la démonstration sur le
-second pack :
+Pour voir des effets estimés sous un plan verrouillé, lancez la démonstration sur le
+pack des écoles (dans son propre répertoire), ouvrez l'onglet *Conseil sur les plans
+d'évaluation* comme `analyst` et verrouillez le plan :
 
 ```bash
-polisight demo --pack training_jobseekers
+polisight demo --home ~/.polisight-meals --pack school_meals_rollout --units 300
 ```
 
 ## Installer sur un serveur
@@ -346,11 +349,9 @@ polisight llm stub --port 11435
 polisight llm draft --pack packs/dz_startup_label --run /tmp/polisight-demo/run --base-url http://127.0.0.1:11435/v1 --model stub --include-candidates
 ```
 
-La préparation d'une évaluation d'impact, sur une exécution du second pack :
-
-```bash
-polisight counterfactual --pack packs/training_jobseekers --run /tmp/polisight-training/run --data /tmp/polisight-training/data
-```
+Des effets sous un plan verrouillé : `packs/reminder_letter_trial/README.md` et
+`packs/school_meals_rollout/README.md` donnent les commandes, des données synthétiques
+jusqu'au rapport.
 
 Pour servir l'application sur une instance à vous plutôt que sur la
 démonstration :
@@ -383,7 +384,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Rôles, zones, revue et journal d'audit | `pytest tests/test_web.py` |
 | L'interface fonctionne de bout en bout, en anglais et en français | `pytest -m e2e` |
 | Un second cas ne demande aucun changement du moteur | `pytest -m generality` |
-| Le module d'impact ne change rien d'autre et étiquette chaque sortie | `pytest -m counterfactual` |
+| Les estimateurs d'impact concordent avec des bibliothèques publiées, dans un travail de CI à part | `pytest tests/test_oracle_impact.py` |
 | Les estimateurs d'impact retrouvent des effets plantés, et leurs intervalles tiennent leur promesse | `pytest -m recovery`, `pytest -m coverage` |
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |

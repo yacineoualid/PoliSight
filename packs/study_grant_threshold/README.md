@@ -21,5 +21,27 @@ polisight prepare --pack packs/study_grant_threshold --data /tmp/polisight-grant
 polisight advise --pack packs/study_grant_threshold --run /tmp/polisight-grant/run
 ```
 
-The advisor finds a fuzzy regression discontinuity feasible on conditions and prefers
-it to matching. The estimator itself arrives in a later milestone.
+The advisor finds a regression discontinuity feasible on conditions and prefers it to
+matching. Lock the plan the pack proposes, run it and write the report:
+
+```bash
+polisight plan draft --pack packs/study_grant_threshold --out /tmp/polisight-grant/plan.yaml
+```
+
+```bash
+polisight plan lock --pack packs/study_grant_threshold --plan /tmp/polisight-grant/plan.yaml --out /tmp/polisight-grant/plan.lock.json --by analyst
+```
+
+```bash
+polisight run --pack packs/study_grant_threshold --run /tmp/polisight-grant/run --plan-lock /tmp/polisight-grant/plan.lock.json --method impact.rd
+```
+
+```bash
+polisight report --pack packs/study_grant_threshold --run /tmp/polisight-grant/run
+```
+
+Not every entitled applicant claims the grant, so the effect is the one on applicants
+near the threshold who take the grant because they are entitled. The generator plants 12
+points on enrolment and 4 credits. With 2,000 applicants the intervals are wide: only
+those near the threshold count, and the report gives the smallest effect that the study
+could have detected.

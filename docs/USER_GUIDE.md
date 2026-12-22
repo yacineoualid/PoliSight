@@ -13,9 +13,9 @@ It describes structure: which groups of beneficiaries resemble each other,
 which cases are unusual, how entry cohorts differ, what themes the project
 descriptions carry.
 
-- It does not measure the effect of the policy. No finding is a causal
-  estimate, and no sentence of a report should be read as one. A separate tab
-  prepares an impact evaluation; it is described near the end of this guide.
+- Structure is not an effect. Only a finding that names an evaluation design states an
+  effect of the policy, with its interval and its assumptions; no other sentence of a
+  report should be read as one.
 - A segment is a statistical group, not an administrative category. It gives
   no right and no status to its members.
 - An atypical case is a case to look at. It is not a suspicion and not a
@@ -114,31 +114,24 @@ that the study pack proposes. **Lock the plan and run it** records the plan with
 and time before the outcomes are analysed, then estimates the effects; a locked plan
 cannot be edited, and a run holds one plan.
 
-The tab *Impact evaluation: readiness* is not part of the analysis. It
-answers one question: if the organisation wants to measure what the programme
-changes, what is needed, and what is already there?
+When a design compares periods or units around a threshold, the effect comes with a
+chart:
 
-- The first table lists six conditions and says which are met: segments to
-  stratify on, a calendar of cohorts, a comparison pool (units that applied
-  and did not enter), an outcome observed after entry for both groups, the
-  same outcome before entry, and participants who have comparable units in
-  the pool.
-- The calendar shows, cohort by cohort, for how many units the outcome is
-  already observed. A cohort whose window is still open cannot be evaluated
-  yet.
-- Estimates appear only when a comparison pool and an outcome after entry
-  exist. There are up to four lines: the raw difference (a reference, not an
-  answer), a matched comparison, a difference in differences, and the two
-  combined. Each line names the assumptions it needs, written out below.
-- No assumption can be checked with the data. Read the lines together. If
-  they agree, the result does not hang on one assumption. If they differ, at
-  least one assumption fails, and the balance table often says which: an
-  outcome before entry that stays unbalanced after matching points to a
-  difference between the groups that no file records.
+- *Estimate by period since entry*: before entry the estimates should stay near zero. A
+  passed test of earlier trends does not prove that trends would have stayed parallel.
+- *Outcome around the cut-off*: the jump at the line is the effect, for units
+  near the cut-off only.
 
-Nothing in this tab is a finding. It is not reviewed, it is not shown to
-decision-makers, and it never enters a report. Take it to the people who
-would design the evaluation.
+A line "For comparison only" gives other estimates of the same quantity. They are not
+findings. When two designs answer one question, read them together: if they differ, at
+least one assumption fails.
+
+For a study with a register of beneficiaries, the same tab ends with what is ready for
+an evaluation: six conditions (segments to stratify on, a calendar of cohorts, a
+comparison pool, an outcome after entry, the same outcome before entry, participants
+with comparable units in the pool), each met or not, and a calendar that shows for how
+many units of each cohort the outcome is already observed. It holds no estimate. Take
+it to the people who would design the evaluation.
 
 ## Reports
 

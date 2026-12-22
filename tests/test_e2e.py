@@ -71,7 +71,7 @@ def _drive(script: str, tmp_path: Path, data: list[Path]) -> dict[str, Any]:
     try:
         with StubServer(ollama=True) as stub:
             env = {**os.environ, "BASE_URL": f"http://127.0.0.1:{port}", "DATA_DIR": str(data[0]),
-                   "DATA_DIR_2": str(data[-1]),
+                   **{f"DATA_DIR_{i}": str(path) for i, path in enumerate(data[1:], start=2)},
                    "PASSWORD": PASSWORD, "STUB_URL": stub.base_url, "SHOTS": shots}
             done = subprocess.run([node, str(SCRIPT.parent / script)], cwd=SCRIPT.parent, env=env,
                                   capture_output=True, text=True, timeout=900)
@@ -90,7 +90,9 @@ def test_demonstration_study_in_the_browser(synthetic: SyntheticStudy, tmp_path:
 
 
 def test_effects_in_the_browser(tmp_path: Path) -> None:
-    """A plan is locked and run, an effect is reviewed, a result that is not credible is shown."""
+    """A plan is locked and run, an effect is reviewed, a result that is not credible is shown, and
+    two studies without a list of units show the chart of their design."""
     data = [generate(pack, tmp_path / pack, n_units=units, seed=42).out_dir
-            for pack, units in (("reminder_letter_trial", 1200), ("training_jobseekers", 700))]
-    assert _drive("effects.cjs", tmp_path, data)["steps"] >= 9
+            for pack, units in (("reminder_letter_trial", 1200), ("training_jobseekers", 700),
+                                ("school_meals_rollout", 200), ("study_grant_threshold", 2000))]
+    assert _drive("effects.cjs", tmp_path, data)["steps"] >= 15

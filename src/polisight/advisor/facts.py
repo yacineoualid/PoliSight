@@ -8,7 +8,6 @@ of an outcome measured after the start of the policy.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -57,6 +56,7 @@ class Facts:
     running_variable: bool = False
     running_values_each_side: int = 0
     n_each_side: int = 0
+    n_in_bandwidth: int = 0  # on the smaller side, within the bandwidth a fit would start from
     treatment_jump: float = 1.0  # difference in the share treated across the cut-off
     treated_places: int = 0
     donor_places: int = 0
@@ -147,13 +147,19 @@ def _cross_section(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFra
         )
     else:
         facts = replace(facts, n_treated=len(table), outcome_after=bool(after), outcome_before=bool(before))
+    if treatment and facts.outcome_before and facts.outcome_after:
+        facts = replace(facts, pre_periods=1, post_periods=1, entry_dates=1)
     running = spec.one("running_variable")
     threshold = pack.policy.assignment.threshold
     if running and threshold is not None:
         score = pd.to_numeric(table[running], errors="coerce").dropna()
         window = float(score.std()) if len(score) > 1 else 0.0
-        below = score[(score < threshold.cutoff) & (score >= threshold.cutoff - window)]
-        above = score[(score >= threshold.cutoff) & (score <= threshold.cutoff + window)]
+        at_below = (threshold.side == "below") == threshold.cutoff_included
+        under = score <= threshold.cutoff if at_below else score < threshold.cutoff
+        below = score[under & (score >= threshold.cutoff - window)]
+        above = score[~under & (score <= threshold.cutoff + window)]
+        # Rule of thumb for the bandwidth: it reads the score only, never an outcome.
+        narrow = 2.576 * window * max(len(score), 1) ** (-1 / 5)
         jump = 1.0
         if treatment and len(below) and len(above):
             received = _binary(table[treatment])
@@ -162,6 +168,9 @@ def _cross_section(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFra
             facts,
             running_variable=True,
             n_each_side=int(min(len(below), len(above))),
+            n_in_bandwidth=int(
+                min((side - threshold.cutoff).abs().le(narrow).sum() for side in (below, above))
+            ),
             running_values_each_side=int(min(below.nunique(), above.nunique())),
             treatment_jump=round(jump, 3),
             comparison_units=bool(len(below) and len(above)) or facts.comparison_units,
@@ -298,18 +307,13 @@ def dataset_facts(pack: Pack, run_dir: Path, name: str) -> Facts:
     return base
 
 
-def comparison_pool_facts(facts: Facts, design: dict[str, Any], covariates: int) -> Facts:
-    """Add what a declared comparison pool brings (the readiness assessment of the registry).
-
-    `design` is the output of `polisight.counterfactual.assess`: the pool is read in memory
-    and never stored, so its counts come from there.
-    """
-    status = {c["id"]: c["status"] for c in design["conditions"]}
+def comparison_pool_facts(facts: Facts, readiness: dict[str, Any], covariates: int) -> Facts:
+    """Add what a declared comparison pool brings. The pool is never stored: its counts come from
+    the readiness assessment, which read it in memory."""
+    status = {c["id"]: c["status"] for c in readiness["conditions"]}
     if status.get("comparison") != "met":
         return facts
-    detail = next(c["detail"]["en"] for c in design["conditions"] if c["id"] == "comparison")
-    found = re.search(r"\d+", detail)
-    pool = int(found.group()) if found else 0
+    pool = int(readiness["pool_units"])
     return replace(
         facts,
         comparison_units=True,

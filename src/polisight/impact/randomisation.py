@@ -30,11 +30,13 @@ def _draws(rng: np.random.Generator, size: int, assigned: Array, strata: Array) 
 
 
 def randomisation_test(y: Array, t: Array, z: Array, groups: Array, strata: Array, *, seed: int,
-                       draws: int = 1999, alpha: float = 0.05) -> Effect:
+                       draws: int = 1999, alpha: float = 0.05, received: Array | None = None) -> Effect:
     """Effect of assignment with its randomisation p-value and interval.
 
     `z` holds a constant and the adjustment variables; `groups` is what was randomised (a
-    unit, or a cluster); `strata` is constant within a group.
+    unit, or a cluster); `strata` is constant within a group. With `received`, the effect is that
+    of treatment received, for units whose treatment follows the assignment: the test is applied
+    to the outcome less the effect times the treatment received, and may leave an open interval.
     """
     _, first, codes = np.unique(groups, return_index=True, return_inverse=True)
     n_groups = len(first)
@@ -46,7 +48,9 @@ def randomisation_test(y: Array, t: Array, z: Array, groups: Array, strata: Arra
         return total
 
     sizes, z_sum = by_group(np.ones(len(y))), by_group(z)
-    residual_y, residual_t = by_group(y - z @ (gram @ (z.T @ y))), by_group(t - z @ (gram @ (z.T @ t)))
+    dose = t if received is None else received
+    residual_y = by_group(y - z @ (gram @ (z.T @ y)))
+    residual_t = by_group(dose - z @ (gram @ (z.T @ dose)))
 
     def coefficients(a: Array) -> tuple[Array, Array]:
         """Coefficient of each drawn assignment, on the outcome and on the true assignment."""
@@ -55,7 +59,8 @@ def randomisation_test(y: Array, t: Array, z: Array, groups: Array, strata: Arra
         return (a @ residual_y) / spread, (a @ residual_t) / spread
 
     assigned = t[first]
-    observed = float(coefficients(assigned[None, :])[0][0])
+    on_outcome, on_dose = (float(v[0]) for v in coefficients(assigned[None, :]))
+    observed = on_outcome / on_dose
     rng = np.random.default_rng(seed)
     parts = [coefficients(_draws(rng, min(CHUNK, draws - i), assigned, strata[first]))
              for i in range(0, draws, CHUNK)]
@@ -63,11 +68,11 @@ def randomisation_test(y: Array, t: Array, z: Array, groups: Array, strata: Arra
     on_t = np.concatenate([p[1] for p in parts])
 
     def p_value(effect: float) -> float:
-        extreme = np.abs(on_y - effect * on_t) >= abs(observed - effect) - 1e-12
+        extreme = np.abs(on_y - effect * on_t) >= abs(on_outcome - effect * on_dose) - 1e-12
         return float((extreme.sum() + 1) / (draws + 1))
 
     def bound(direction: int) -> float:
-        inside, step = observed, float(on_y.std()) or 1.0
+        inside, step = observed, float(on_y.std()) / abs(on_dose) or 1.0
         outside = observed + direction * step
         for _ in range(60):
             if p_value(outside) <= alpha:

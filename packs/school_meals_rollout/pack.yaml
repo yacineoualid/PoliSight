@@ -91,7 +91,7 @@ evaluation:
       - {source: A1, target: P1}
       - {source: P1, target: R1, assumption: {en: The meal is a reason to come to school}}
   indicators:
-    - {id: IND1, label: {en: Attendance rate}, dataset: schools_by_year, variable: attendance_rate_pct,
+    - {id: IND1, label: {en: attendance rate, fr: taux de présence}, dataset: schools_by_year, variable: attendance_rate_pct,
        unit: "%", direction: increase}
   questions:
     - id: EQ1
@@ -118,3 +118,11 @@ privacy:
   profile: generic_minimum_cell
   min_cell: 5
   pseudonym: {prefix: SC, width: 4}
+
+# Analyses proposed for the plan. Nothing runs before an analyst locks a plan.
+designs:
+  - question: EQ1
+    method: impact.staggered
+    dataset: schools_by_year
+    primary_outcome: IND1
+    subgroups: [rural_school]

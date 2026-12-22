@@ -88,6 +88,14 @@ evaluation:
 # Analyses proposed for the plan. Nothing runs before an analyst locks a plan.
 designs:
   - question: EQ2
+    method: impact.did
+    dataset: study
+    primary_outcome: IND1
+    subgroups: [gender]
+    parameters:
+      covariates: [gender, territory, age_at_entry, education_ord, months_unemployed, cohort]
+      earlier: {IND1: months_worked_before}
+  - question: EQ2
     method: impact.matching
     dataset: study
     primary_outcome: IND1
@@ -307,8 +315,8 @@ analysis:
     n_topics: 5
     official_nomenclature: field
 
-# Materials of a later impact evaluation. Read by `polisight counterfactual` only; the two
-# employment variables are kept out of the analysis spaces, and nothing here reaches the findings.
+# Comparison pool, read by the design advisor and by the impact designs only. The two employment
+# variables are kept out of the analysis spaces.
 counterfactual:
   comparison:
     label:

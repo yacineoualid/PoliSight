@@ -10,7 +10,8 @@ import re
 from typing import Any
 
 from polisight.disclosure.export import ExportBundle
-from polisight.reports.model import Bullets, Heading, Paragraph, Report, Table
+from polisight.reports import charts
+from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
 from polisight.validation.checklist import CHECKLIST
 
 T: dict[str, tuple[str, str]] = {
@@ -52,6 +53,18 @@ T: dict[str, tuple[str, str]] = {
     "max": ("at most", "au plus"), "min": ("at least", "au moins"),
     "assumptions": ("Assumptions", "Hypothèses"), "variable": ("Characteristic", "Caractéristique"),
     "before": ("Before", "Avant"), "after": ("After", "Après"),
+    "note": ("About the interval", "À propos de l'intervalle"),
+    "references": ("For comparison only", "Pour comparaison seulement"),
+    "c_event": ("{id}: estimate by period since entry (the last period used before entry is zero)",
+                "{id} : estimation par période depuis l'entrée (la dernière période utilisée avant l'entrée "
+                "vaut zéro)"),
+    "since": ("Periods since entry", "Périodes depuis l'entrée"), "estimate": ("Estimate", "Estimation"),
+    "low": ("Interval from", "Intervalle de"), "high": ("to", "à"),
+    "c_plot": ("{id}: mean of the outcome by group of units around the cut-off",
+               "{id} : moyenne du résultat par groupe d'unités autour du seuil"),
+    "score": ("Score", "Score"), "mean": ("Mean outcome", "Résultat moyen"), "units": ("Units", "Unités"),
+    "side": ("Side", "Côté"), "entitled": ("entitled", "a droit"), 
+    "not_entitled": ("not entitled", "n'a pas droit"),
     "h_deviations": ("Deviations from the analysis plan", "Écarts au plan d'analyse"),
     "none": ("None.", "Aucun."),
     "locked": ("Plan locked on {at} by {by}, hash {hash}.",
@@ -65,6 +78,10 @@ INFERENCE_FR = {
     "cluster-robust standard errors": "erreurs types robustes par grappes",
     "robust standard errors": "erreurs types robustes",
     "standard errors within cells": "erreurs types au sein des cellules",
+    "cluster-robust standard errors, corrected for few clusters by cohort":
+        "erreurs types robustes par grappes, corrigées pour le petit nombre de grappes par cohorte",
+    "robust bias-corrected interval, local quadratic at the same bandwidth":
+        "intervalle robuste corrigé du biais, ajustement local quadratique de même fenêtre",
 }
 IMPACT = ("impact_estimate", "impact_subgroup")
 
@@ -85,8 +102,35 @@ def _figure(value: float | None) -> str:
 def _inference(method: str, lang: str) -> str:
     if lang != "fr":
         return method
+    wild = re.fullmatch(r"wild cluster bootstrap, (\d+) draws, (\d+) clusters", method)
+    if wild:
+        return f"rééchantillonnage « wild » par grappes, {wild.group(1)} tirages, {wild.group(2)} grappes"
     draws = re.fullmatch(r"randomisation test, (\d+) draws", method)
     return f"test de randomisation, {draws.group(1)} tirages" if draws else INFERENCE_FR.get(method, method)
+
+
+def _pictures(report: Report, f: dict[str, Any], lang: str) -> None:
+    """The figure of a design, followed by the table it is drawn from."""
+    rows = f["robustness"].get("event_study")
+    if rows and len(rows) > 2:
+        caption = t("c_event", lang, id=f["id"])
+        drawing = charts.event_study(rows, label=caption, x_label=t("since", lang))
+        cells = [[f"{r['period']:+d}" if r["period"] else "0",
+                  *(_figure(r[k]) for k in ("estimate", "low", "high", "treated_units"))] for r in rows]
+        heads = [t(k, lang) for k in ("since", "estimate", "low", "high", "treated")]
+        report.add(Figure(drawing, caption, caption),
+                   Table(heads, cells, caption, count_columns=[4], numeric_columns=[0, 1, 2, 3, 4]))
+    plot = f["robustness"].get("plot")
+    if plot and plot["points"]:
+        caption = t("c_plot", lang, id=f["id"])
+        drawing = charts.cutoff_plot(plot["points"], plot["cutoff"], label=caption, x_label=plot["score"],
+                                     sides=(t("entitled", lang), t("not_entitled", lang)))
+        report.add(Figure(drawing, caption, caption),
+                   Table([t(k, lang) for k in ("score", "side", "mean", "units")],
+                         [[_figure(p["score"]),
+                           t("entitled" if p["entitled"] else "not_entitled", lang),
+                           _figure(p["mean"]), _figure(p["units"])] for p in plot["points"]], caption,
+                         count_columns=[3], numeric_columns=[0, 2, 3]))
 
 
 def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
@@ -98,6 +142,13 @@ def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
             [t("plan", lang), t(f["plan"]["status"], lang)],
             [t("treated", lang), _figure(stats["treated_units"]["value"])],
             [t("comparison", lang), _figure(stats["comparison_units"]["value"])]]
+    note = impact["uncertainty"]["inference"].get("note")
+    if note:
+        rows.append([t("note", lang), pick(note)])
+    for reference in impact["reference_estimates"]:
+        value = next(s["value"] for s in f["statistics"] if s["id"] == reference["estimate"])
+        rows.append([f"{t('references', lang)}{' :' if lang == 'fr' else ':'} {pick(reference['label'])}",
+                     _figure(value)])
     if impact["sensitivity"].get("text"):
         rows.append([t("sensitivity", lang), pick(impact["sensitivity"]["text"])])
     report.add(Table([t("item", lang), t("value", lang)], rows, t("c_effect", lang, id=f["id"])))
@@ -111,6 +162,7 @@ def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
                        f"{t(name, lang)} {_figure(limit)}", verdict])
     report.add(Table([t("diagnostic", lang), t("value", lang), t("threshold", lang), t("verdict", lang)],
                      checks, t("c_checks", lang, id=f["id"]), numeric_columns=[1]))
+    _pictures(report, f, lang)
     if f["robustness"].get("balance"):
         report.add(Table([t("variable", lang), t("before", lang), t("after", lang)],
                          [[b["variable"], _figure(b["before"]), _figure(b["after"])]

@@ -2,7 +2,7 @@
 
 Participants and comparison units are compared inside cells of identical (binned)
 characteristics, and the cell differences are averaged with the participants' weights.
-Written in milestone 7; used by the readiness module and by `impact.matching`.
+Used by `impact.matching` and by the readiness part of the design advisor.
 """
 
 from __future__ import annotations

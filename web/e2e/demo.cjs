@@ -67,6 +67,7 @@ async function openTab(page, name) {
   await signIn(page, "analyst");
   await page.click('[data-testid="new-study-button"]');
   await page.fill('[data-testid="new-study"] input[name="title"]', "Demonstration study");
+  await page.selectOption('[data-testid="new-study"] select', "dz_startup_label");
   await page.fill('[data-testid="new-study"] input[name="data_dir"]', "/etc");
   await page.click('[data-testid="new-study"] button[type="submit"]');
   await page.waitForSelector('[data-testid="new-study"] [role="alert"]');
@@ -160,19 +161,6 @@ async function openTab(page, name) {
   expect(true, "two runs are compared, with the agreement of their segmentations");
   await shot(page, "fr-compare");
 
-  // Preparation of an impact evaluation: its own tab, labelled, and no estimate without
-  // a comparison pool and an outcome after entry (this study has neither).
-  await openTab(page, "impact");
-  await page.waitForSelector('[data-testid="impact-conditions"]');
-  const impactLabel = await page.innerText('[data-testid="impact-label"]');
-  expect(impactLabel.includes("Séparée des constats exploratoires"), "the impact tab opens under its label");
-  expect(await page.locator('[data-testid="impact-none"]').count() === 1
-    && await page.locator('[data-testid="impact-estimates"]').count() === 0,
-  "no estimate is shown without a comparison pool and an outcome after entry");
-  expect(await page.locator('[data-testid="impact-conditions"] tr[data-status="not_met"]').count() >= 3,
-    "the missing conditions are listed");
-  await shot(page, "fr-impact");
-
   // Design advisor: verdicts from a table of rules, with what is missing; no effect is estimated.
   await openTab(page, "advisor");
   await page.waitForSelector('[data-testid="advisor-designs"]');
@@ -184,6 +172,10 @@ async function openTab(page, name) {
     "matching is not feasible without a comparison pool, and the advisor says what would change it");
   expect(await page.locator('[data-testid="advisor-undeclared"]').count() === 1,
     "fields left undeclared in the intake are listed as unknown");
+  expect(await page.locator('[data-testid="readiness"] tr[data-status="not_met"]').count() >= 3,
+    "what an impact evaluation of this study lacks is listed");
+  expect(await page.locator('[data-testid="readiness-calendar"] tbody tr').count() >= 3,
+    "the calendar of entry cohorts is shown");
   await shot(page, "fr-advisor");
   await signOut(page);
 
@@ -204,7 +196,7 @@ async function openTab(page, name) {
   expect(await page.locator('[data-testid="run-2"]').count() === 0, "a run without sign-off stays hidden");
   await page.click('[data-testid="run-1"] a');
   await page.waitForSelector(".tiles");
-  for (const hidden of ["quality", "compare", "impact", "advisor"]) {
+  for (const hidden of ["quality", "compare", "advisor"]) {
     expect(await page.locator(`[data-testid="tab-${hidden}"]`).count() === 0, `no ${hidden} view for a decision-maker`);
   }
   await openTab(page, "findings");

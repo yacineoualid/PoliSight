@@ -1,9 +1,10 @@
 // End-to-end test of effects: a plan is locked and run, an effect is reviewed with its
 // checklist, a result that is not credible is shown and cannot be accepted.
-// Started by tests/test_e2e.py: BASE_URL, DATA_DIR (trial), DATA_DIR_2 (training), PASSWORD, SHOTS.
+// Started by tests/test_e2e.py: BASE_URL, DATA_DIR (trial), DATA_DIR_2 (training), DATA_DIR_3 (meals),
+// DATA_DIR_4 (grant), PASSWORD, SHOTS.
 const { chromium } = require("playwright");
 
-const { BASE_URL, DATA_DIR, DATA_DIR_2, PASSWORD, SHOTS } = process.env;
+const { BASE_URL, DATA_DIR, DATA_DIR_2, DATA_DIR_3, DATA_DIR_4, PASSWORD, SHOTS } = process.env;
 const results = { requests: 0, foreign_requests: [], page_errors: [], steps: [] };
 
 function expect(condition, message) {
@@ -70,7 +71,22 @@ async function study(page, title, pack, data, number) {
   expect(await broken.count() >= 1, "a result that is not credible is shown");
   expect(await broken.first().locator('[data-testid="not-credible"]').count() === 1, "and says so");
   await broken.first().scrollIntoViewIfNeeded();
+  expect(await page.locator('[data-design="impact.did"]').count() >= 1, "the second design of the plan is shown as well");
   await shot(page, "not-credible");
+
+  // Studies without a list of units: no segments, a planned method, and the chart of its design.
+  await study(page, "School meals", "school_meals_rollout", DATA_DIR_3, 3);
+  const entries = page.locator('[data-design="impact.staggered"]').first();
+  expect(await entries.locator("figure.chart svg").count() === 1, "effects by period since entry are drawn");
+  await entries.locator("figure.chart svg g").nth(8).hover();
+  expect(await entries.locator(".tooltip").count() === 1, "a period shows its figures on hover");
+  await entries.scrollIntoViewIfNeeded();
+  await shot(page, "staggered");
+  await study(page, "Study grant", "study_grant_threshold", DATA_DIR_4, 4);
+  const cutoff = page.locator('[data-design="impact.rd"]').first();
+  expect(await cutoff.locator("figure.chart svg").count() >= 1, "the outcome around the cut-off is drawn");
+  expect((await cutoff.innerText()).includes("centred on the corrected value"), "the interval says what it is centred on");
+  await shot(page, "discontinuity");
   await signOut(page);
 
   await signIn(page, "reviewer");

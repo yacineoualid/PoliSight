@@ -1,14 +1,15 @@
 import { useState } from "react";
 import {
-  api, waitForJob, type Checklist, type Draft, type Finding, type FindingsDoc, type Impact, type Job, type Lang, type Me, type Overview,
+  api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Impact, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
 } from "./api";
-import { BarChart, LineChart, StackedBars, type Stack } from "./charts";
+import { BarChart, CutoffChart, EventStudyChart, LineChart, StackedBars,
+  type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { useI18n } from "./i18n";
 import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
-  | "impact" | "advisor"
+  | "advisor"
   | "reports" | "compare";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
@@ -28,7 +29,7 @@ const tabsFor = (me: Me, overview: Overview): Tab[] => {
   for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
   tabs.push("findings", "insights");
   if (me.role !== "decision_maker" || overview.reviewed_reports.length > 0) tabs.push("reports");
-  if (me.role !== "decision_maker") tabs.push("compare", "advisor", "impact");
+  if (me.role !== "decision_maker") tabs.push("compare", "advisor");
   return tabs;
 };
 
@@ -365,6 +366,8 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
   const estimate = value(effect.estimate);
   const [low, high] = effect.uncertainty.interval.map(value);
   const broken = finding.status === "not_credible";
+  const { event_study: periods, plot } = finding.robustness as {
+    event_study?: EventRow[]; plot?: { cutoff: number; score: string; points: CutoffPoint[] } };
   let drawing = null;
   if (estimate !== null && low !== null && high !== null) {
     const span = Math.max(Math.abs(low), Math.abs(high), 1e-9) * 1.15;
@@ -375,7 +378,7 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
         <line x1="200" x2="200" y1="4" y2="36" className="zero" />
         <line x1={x(low)} x2={x(high)} y1="20" y2="20" className="interval" strokeDasharray={broken ? "4 4" : undefined} />
         <circle cx={x(estimate)} cy="20" r="6" className="estimate" />
-        <text x="200" y="50" textAnchor="middle">0</text>
+        {[low, high].every((v) => Math.abs(x(v) - 200) > 26) && <text x="200" y="50" textAnchor="middle">0</text>}
         <text x={x(low)} y="50" textAnchor="middle">{num(low, 2)}</text>
         <text x={x(high)} y="50" textAnchor="middle">{num(high, 2)}</text>
       </svg>);
@@ -384,6 +387,12 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
     <div data-testid="effect" data-design={effect.design.id}>
       {broken && <p className="banner" data-testid="not-credible">{t("notCredibleNote")}</p>}
       {drawing}
+      {effect.uncertainty.inference.note && <p className="muted">{effect.uncertainty.inference.note[lang]}</p>}
+      {periods && periods.length > 2 && (
+        <EventStudyChart title={t("eventStudy")} subtitle={t("eventStudyNote")} rows={periods} xLabel={t("sinceEntry")} />)}
+      {plot && plot.points.length > 0 && (
+        <CutoffChart title={t("cutoffPlot")} subtitle={t("cutoffNote")} points={plot.points} cutoff={plot.cutoff}
+                     xLabel={humanise(plot.score)} sides={[t("entitled"), t("notEntitled")]} />)}
       <table className="data">
         <thead><tr><th>{t("diagnostic")}</th><th className="num">{t("value")}</th><th>{t("status")}</th></tr></thead>
         <tbody>{effect.diagnostics.map((d) => (
@@ -393,6 +402,11 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
               {t(d.verdict === "pass" ? "satisfied" : d.on_fail === "warning" ? "noticed" : "unsatisfied")}</Badge></td>
           </tr>))}</tbody>
       </table>
+      {effect.reference_estimates.length > 0 && (
+        <p className="muted">{t("forComparison")}: {effect.reference_estimates.map((r) => {
+          const shown = value(r.estimate);
+          return `${r.label[lang]} ${shown === null ? "–" : num(shown, 2)}`;
+        }).join("; ")}.</p>)}
       <p><strong>{t("assumptions")}</strong></p>
       <ul>{effect.assumptions.map((a) => <li key={a.id}>{a.label[lang]}</li>)}</ul>
       {effect.sensitivity.text && <p className="muted">{effect.sensitivity.text[lang]}</p>}
@@ -773,119 +787,50 @@ function AdvisorTab({ run }: { run: number }) {
               </tbody>
             </table>
           </section>)}
+        {data.readiness && <Readiness data={data.readiness} />}
       </>
     )}</Async>
   );
 }
 
 /** Preparation of an impact evaluation. Its own tab, under its own label: nothing here is a finding. */
-function ImpactTab({ run }: { run: number }) {
+/** What a study with a list of units has for an impact evaluation, and what is missing. */
+function Readiness({ data }: { data: NonNullable<Advice["readiness"]> }) {
   const { t, lang } = useI18n();
-  const [design] = useLoad(() => api.impactDesign(run), [run]);
   const count = (value: number | null) => (value === null ? <em className="muted">{t("withheld")}</em> : value);
-  const signed = (value: number | null) =>
-    value === null ? <em className="muted">{t("withheld")}</em>
-      : `${value > 0 ? "+" : ""}${value.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return (
-    <Async value={design}>{(data) => {
-      const numbered = Object.keys(data.assumptions).sort();
-      return (
-        <>
-          <p className="banner" data-testid="impact-label">{data.label[lang]}</p>
-          <section className="card" data-testid="impact-conditions">
-            <h2>{t("impactConditions")}</h2>
-            <table className="data">
-              <thead><tr><th>{t("impactCondition")}</th><th>{t("status")}</th><th>{t("impactDetail")}</th></tr></thead>
-              <tbody>{data.conditions.map((item) => (
-                <tr key={item.id} data-status={item.status}>
-                  <td>{item.label[lang]}</td>
-                  <td><Badge tone={item.status === "met" ? "ok" : item.status === "partial" ? "warn" : "muted"}>
-                    {t(`impact_${item.status}`)}</Badge></td>
-                  <td>{item.detail[lang]}</td>
-                </tr>))}</tbody>
-            </table>
-            {data.comparison_pool && <p className="muted">{t("impactPool")}: {data.comparison_pool[lang]}.</p>}
-          </section>
-          {data.stratification.length > 0 && (
-            <section className="card">
-              <h2>{t("impactStrata")}</h2>
-              <table className="data">
-                <thead><tr><th>{t("segment")}</th><th className="num">{t("impactParticipants")}</th></tr></thead>
-                <tbody>{data.stratification.map((row) => (
-                  <tr key={row.segment}><td>{row.segment}</td><td className="num">{count(row.participants)}</td></tr>))}
-                </tbody>
-              </table>
-            </section>)}
-          {data.calendar.length > 0 && (
-            <section className="card">
-              <h2>{t("impactCalendar")}</h2>
-              <table className="data">
-                <thead><tr><th>{t("cohort")}</th><th className="num">{t("impactParticipants")}</th>
-                  <th className="num">{t("impactComparison")}</th><th className="num">{t("impactObservedP")}</th>
-                  <th className="num">{t("impactObservedC")}</th><th>{t("impactWindow")}</th></tr></thead>
-                <tbody>{data.calendar.map((row) => (
-                  <tr key={row.cohort}><td>{row.cohort}</td><td className="num">{count(row.participants)}</td>
-                    <td className="num">{count(row.comparison)}</td>
-                    <td className="num">{count(row.outcome_observed_participants)}</td>
-                    <td className="num">{count(row.outcome_observed_comparison)}</td>
-                    <td>{t(`impact_${row.window}`)}</td></tr>))}
-                </tbody>
-              </table>
-            </section>)}
-          {!data.estimates_produced && (
-            <section className="card" data-testid="impact-none">
-              <h2>{t("impactEstimates")}</h2><p>{t("impactNone")}</p>
-            </section>)}
-          {data.outcomes.filter((outcome) => outcome.estimates.length > 0).map((outcome) => (
-            <section className="card" key={outcome.outcome} data-testid="impact-estimates">
-              <h2>{t("impactEstimates")}</h2>
-              <p>{t("impactOutcome")}: {outcome.label[lang] ?? outcome.outcome}.</p>
-              <p className="banner">{t("impactEstimatesNote")}</p>
-              <table className="data">
-                <thead><tr><th>{t("impactDesign")}</th><th className="num">{t("impactEstimate")}</th>
-                  <th className="num">{t("impactInterval")}</th><th className="num">{t("impactParticipants")}</th>
-                  <th className="num">{t("impactComparison")}</th><th>{t("impactNeeds")}</th></tr></thead>
-                <tbody>{outcome.estimates.map((row) => (
-                  <tr key={row.id} data-estimate={row.id}><td>{data.estimators[row.id][lang]}</td>
-                    <td className="num">{signed(row.estimate)}</td>
-                    <td className="num">[{signed(row.ci_low)} ; {signed(row.ci_high)}]</td>
-                    <td className="num">{row.n_participants}</td><td className="num">{row.n_comparison}</td>
-                    <td>{row.assumptions.map((name) => numbered.indexOf(name) + 1).sort((a, b) => a - b).join(", ")}</td></tr>))}
-                </tbody>
-              </table>
-              <h3>{t("impactBalance")}</h3>
-              <p className="muted">{t("impactBalanceNote")}</p>
-              <table className="data">
-                <thead><tr><th>{t("impactVariable")}</th><th className="num">{t("impactBefore")}</th>
-                  <th className="num">{t("impactAfter")}</th></tr></thead>
-                <tbody>{outcome.balance.map((row) => (
-                  <tr key={row.variable}><td>{row.baseline_outcome ? t("impactBaseline") : humanise(row.variable)}</td>
-                    <td className="num">{signed(row.before)}</td><td className="num">{signed(row.after)}</td></tr>))}
-                </tbody>
-              </table>
-              {outcome.by_segment.length > 0 && (
-                <>
-                  <h3>{t("impactSegments")}</h3>
-                  <table className="data">
-                    <thead><tr><th>{t("segment")}</th><th className="num">{t("impactEstimate")}</th>
-                      <th className="num">{t("impactInterval")}</th>
-                      <th className="num">{t("impactParticipants")}</th></tr></thead>
-                    <tbody>{outcome.by_segment.map((row) => (
-                      <tr key={row.segment}><td>{row.segment}</td><td className="num">{signed(row.estimate)}</td>
-                        <td className="num">{row.estimate === null ? "" : <>[{signed(row.ci_low)} ; {signed(row.ci_high)}]</>}</td>
-                        <td className="num">{count(row.n_participants)}</td></tr>))}
-                    </tbody>
-                  </table>
-                </>)}
-            </section>))}
-          {numbered.length > 0 && (
-            <section className="card" data-testid="impact-assumptions">
-              <h2>{t("impactAssumptions")}</h2>
-              <ol>{numbered.map((name) => <li key={name}>{data.assumptions[name][lang]}</li>)}</ol>
-            </section>)}
-        </>
-      );
-    }}</Async>
+    <>
+      <section className="card" data-testid="readiness">
+        <h2>{t("impactConditions")}</h2>
+        <table className="data">
+          <thead><tr><th>{t("impactCondition")}</th><th>{t("status")}</th><th>{t("impactDetail")}</th></tr></thead>
+          <tbody>{data.conditions.map((item) => (
+            <tr key={item.id} data-status={item.status}>
+              <td>{item.label[lang]}</td>
+              <td><Badge tone={item.status === "met" ? "ok" : item.status === "partial" ? "warn" : "muted"}>
+                {t(`impact_${item.status}`)}</Badge></td>
+              <td>{item.detail[lang]}</td>
+            </tr>))}</tbody>
+        </table>
+        {data.pool && <p className="muted">{t("impactPool")}: {data.pool[lang]}.</p>}
+      </section>
+      {data.calendar.length > 0 && (
+        <section className="card" data-testid="readiness-calendar">
+          <h2>{t("impactCalendar")}</h2>
+          <table className="data">
+            <thead><tr><th>{t("cohort")}</th><th className="num">{t("impactParticipants")}</th>
+              <th className="num">{t("impactComparison")}</th><th className="num">{t("impactObservedP")}</th>
+              <th className="num">{t("impactObservedC")}</th><th>{t("impactWindow")}</th></tr></thead>
+            <tbody>{data.calendar.map((row) => (
+              <tr key={row.cohort}><td>{row.cohort}</td><td className="num">{count(row.participants)}</td>
+                <td className="num">{count(row.comparison)}</td>
+                <td className="num">{count(row.outcome_observed_participants)}</td>
+                <td className="num">{count(row.outcome_observed_comparison)}</td>
+                <td>{t(`impact_${row.window}`)}</td></tr>))}
+            </tbody>
+          </table>
+        </section>)}
+    </>
   );
 }
 
@@ -921,7 +866,6 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           {current === "insights" && <InsightsTab run={run} me={me} />}
           {current === "reports" && <ReportsTab run={run} overview={data} />}
           {current === "compare" && <CompareTab run={run} overview={data} />}
-          {current === "impact" && <ImpactTab run={run} />}
           {current === "advisor" && <><AdvisorTab run={run} /><PlanCard run={run} me={me} onChange={reload} /></>}
         </>
       );

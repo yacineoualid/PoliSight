@@ -6,6 +6,26 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 10b: comparisons over time and around a threshold
+
+- `impact.did`, `impact.staggered` and `impact.rd`: difference in differences with
+  estimates by period, staggered entry, regression discontinuity (full or partial
+  take-up; a score with few values is compared in a window). Under a locked plan, with
+  diagnostics that can make a result not credible.
+- Wild cluster bootstrap when few clusters are observed.
+- Charts of these designs in the reports and in the interface.
+- **Removed:** the package `polisight.counterfactual`, its tab and its route. What is
+  ready for an evaluation is now part of `polisight advise` and of the design advisor;
+  `polisight counterfactual` says so and exits with code 2.
+- **Corrected:** the advisor's smallest detectable effect of a regression discontinuity
+  was about half of what the design can detect.
+- Reports, the web application and `polisight demo --pack` accept studies without a
+  register of beneficiaries.
+- The packs `study_grant_threshold`, `school_meals_rollout` and `training_jobseekers`
+  propose these designs.
+- The estimators are compared with published packages in a CI job of their own
+  (`requirements-oracle.lock`). No new run-time dependency.
+
 ### Milestone 10a: first impact designs and the review of effects
 
 - Effects are reported, as impact findings only: randomised experiment, matching

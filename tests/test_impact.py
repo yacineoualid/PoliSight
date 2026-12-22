@@ -53,14 +53,14 @@ def _ready(root: Path, folder: Path, units: int, seed: int, *, analysed: bool = 
     return {"pack": pack, "run": root / "run", "data": study.out_dir, "study": study}
 
 
-def _run(ready: dict[str, Any], run: Path, method: str, pack: Pack | None = None, **changes: Any
+def _run(ready: dict[str, Any], run: Path, proposed: str, pack: Pack | None = None, **changes: Any
          ) -> list[dict[str, Any]]:
     """Run the pack's proposed analysis, with changes, under a locked plan."""
     pack = pack or ready["pack"]
-    entry = copy.deepcopy(next(e for e in pack_entries(pack) if e["method"] == method))
-    entry["parameters"].update(changes.pop("parameters", {}))
+    entry = copy.deepcopy(next(e for e in pack_entries(pack) if e["method"] == proposed))
+    entry.setdefault("parameters", {}).update(changes.pop("parameters", {}))
     entry.update(changes)
-    run_methods(run, pack, [method], lock=lock_plan(draft_plan(pack, [entry]), "analyst"),
+    run_methods(run, pack, [entry["method"]], lock=lock_plan(draft_plan(pack, [entry]), "analyst"),
                 data_dir=ready["data"])
     doc = json.loads((run / "findings.json").read_text(encoding="utf-8"))
     return [f for f in doc["findings"] if f.get("family") == "impact"]
@@ -167,10 +167,11 @@ def test_intervals_hold_what_they_promise() -> None:
         table = module.study(200)
     finally:
         sys.path.remove(str(REPO / "tools"))
-    assert len(table) == 8
+    assert len(table) == 15
     assert table["covered"].between(0.91, 0.99).all(), table
     assert table["rejected"].between(0.01, 0.09).all(), table
-    assert (table["error"].abs() < 0.05).all(), table
+    # The mean error is judged against its own simulation error, which differs between designs.
+    assert (table["error"].abs() < 4 * table["noise"]).all() and (table["noise"] < 0.03).all(), table
 
 
 @pytest.mark.recovery

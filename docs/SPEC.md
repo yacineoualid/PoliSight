@@ -131,7 +131,7 @@ Each requirement has an identifier, the thesis section or brief section it comes
 | GN-1 | brief | A second study pack with individuals as units runs end to end with no engine change | `packs/` | `test_second_pack_end_to_end`, `test_engine_has_no_case_specific_strings` | 6 |
 | GN-2 | brief | Determinism: same configuration and seed give identical outputs | whole pipeline | `test_determinism` | 1, 2 |
 | GN-3 | brief | No egress: the pipeline passes with outbound network blocked | whole pipeline | `test_no_egress` | 4 |
-| CF-1 | §7.4.4 | Counterfactual-readiness module, separate, labelled, with stated assumptions | `counterfactual` | `test_counterfactual_outputs_never_in_findings` | 7 |
+| CF-1 | §7.4.4 | Counterfactual-readiness module, separate, labelled, with stated assumptions; since milestone 10b, readiness in the design advisor and effects as impact findings | `advisor.readiness`, `impact` | `tests/test_readiness.py`, `tests/test_designs.py` | 7, 10b |
 
 ---
 
@@ -158,7 +158,7 @@ src/polisight/
   disclosure/             minimum cell, aggregation of small categories, export gate
   reports/                deterministic templates: HTML, Word, PDF, methods annex
   llm/                    egress guard, client, evidence packs, prompts, guardrails, linter, harness
-  counterfactual/         separate module (milestone 7)
+  counterfactual/         separate module (milestone 7); removed in milestone 10b, see SPEC_PHASE2.md section 21
 packs/
   dz_startup_label/       pack.yaml, mappings/, reference_lists/, stopwords/
   <second pack>/          individuals as units
@@ -691,7 +691,7 @@ Coverage by keyword groups is crude. It is a floor, cheap and deterministic. The
 | Generality | `pytest -m generality`: second pack end to end; grep of the engine for case vocabulary | 6 |
 | Packaging | `pytest -m packaging` (demonstration mode, schema version, Compose file, open-source files); CI job `packaging`: `docker compose up`, the demonstration, `tools/smoke_test.py --new-run` | 6 |
 | Licences | `python tools/check_licences.py` on both lock files | 6 |
-| Counterfactual module | `pytest -m counterfactual`: run directory unchanged by the module, label and assumptions present, no estimate without a comparison pool and an outcome after entry, minimum cell, planted effect | 7 |
+| Counterfactual module (until milestone 10b; now `tests/test_readiness.py` and `tests/test_designs.py`) | `pytest -m counterfactual`: run directory unchanged by the module, label and assumptions present, no estimate without a comparison pool and an outcome after entry, minimum cell, planted effect | 7 |
 | Secrets | secret scan of the diff | 1 |
 
 Determinism has a boundary that should be stated now: outputs are identical for the same configuration, seed, platform and locked dependency versions. Floating-point results of scikit-learn and UMAP are not guaranteed bit-identical across CPU architectures or BLAS builds, so the test compares within one environment, and the run registry records platform and library versions.
@@ -949,6 +949,8 @@ Not delivered in milestone 6: an egress-proof Compose default (M6-10); an Ollama
 ---
 
 ## 20. Decisions taken during milestone 7
+
+> Milestone 10b of phase 2 removed this module: its conditions and calendar are in the design advisor, its estimates are registered designs under a locked plan (`docs/SPEC_PHASE2.md`, section 21). This section is kept as the record of milestone 7.
 
 The counterfactual-readiness module (CF-1, thesis §7.4.4). It is the only part of PoliSight that speaks of effects, and it is built so that it cannot be mistaken for the analysis.
 

@@ -35,13 +35,15 @@ export interface Finding {
   statement: { text: Localised }; statistics: Statistic[]; limits: string[]; functions: string[];
   filters: Record<"statistical" | "robustness" | "interpretability" | "expert", FilterState>;
   expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
+  robustness: Record<string, unknown>;
   family?: string; impact?: Impact; plan?: { status: string; role: string };
   signatures?: { given: number; needed: number };
 }
 export interface Impact {
   estimate: string; detected: boolean; design: { id: string; label: Text2 };
   estimand: { text: Text2; population: Text2; period: { from: string; to: string }; unit_of_effect: string };
-  uncertainty: { interval: [string, string]; inference: { method: string } };
+  uncertainty: { interval: [string, string]; inference: { method: string; note?: Text2 } };
+  reference_estimates: { label: Text2; estimate: string }[];
   assumptions: { id: string; label: Text2 }[];
   diagnostics: { id: string; label: Text2; value: number | null; threshold: Record<string, number>;
                  verdict: "pass" | "fail" | "not_applicable"; on_fail: string }[];
@@ -129,7 +131,6 @@ export const api = {
     call<{ job: number }>("POST", `/api/runs/${run}/drafts/generate`, { tasks, language }),
   reviewDraft: (run: number, draft: string, state: string) =>
     call<Draft>("POST", `/api/runs/${run}/drafts/${draft}/review`, { state }),
-  impactDesign: (run: number) => call<ImpactDesign>("GET", `/api/runs/${run}/impact-design`),
   advice: (run: number) => call<Advice>("GET", `/api/runs/${run}/advice`),
   compare: (a: number, b: number) => call<Comparison>("GET", `/api/compare?a=${a}&b=${b}`),
   users: () => call<Account[]>("GET", "/api/admin/users"),
@@ -159,17 +160,6 @@ export const findingCount = (value: RunInfo["summary"]["findings"]): number | nu
   value === undefined ? null : typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);
 
 export type Text2 = Record<Lang, string>;
-export interface ImpactEstimate {
-  id: string; estimate: number; ci_low: number; ci_high: number;
-  n_participants: number; n_comparison: number; assumptions: string[];
-}
-export interface ImpactOutcome {
-  outcome: string; label: Partial<Text2>;
-  estimates: ImpactEstimate[];
-  by_segment: { segment: string; estimate: number | null; ci_low: number | null; ci_high: number | null;
-                n_participants: number | null }[];
-  balance: { variable: string; baseline_outcome: boolean; before: number | null; after: number | null }[];
-}
 export interface Advice {
   note: string; intake_undeclared: string[]; unanswerable: string[];
   designs: {
@@ -181,15 +171,11 @@ export interface Advice {
     question: string; criterion: string; text: Partial<Text2>; answerable: boolean; preferred: string | null;
     feasible: { design: string; verdict: string }[];
   }[];
-}
-export interface ImpactDesign {
-  label: Text2; comparison_pool: Text2 | null; estimates_produced: boolean;
-  conditions: { id: string; label: Text2; status: "met" | "partial" | "not_met"; detail: Text2 }[];
-  stratification: { segment: string; participants: number | null }[];
-  calendar: { cohort: number; window: "complete" | "open"; participants: number | null;
-              comparison: number | null; outcome_observed_participants: number | null;
-              outcome_observed_comparison: number | null }[];
-  outcomes: ImpactOutcome[];
-  assumptions: Record<string, Text2>;
-  estimators: Record<string, Text2>;
+  readiness: {
+    conditions: { id: string; label: Text2; status: "met" | "partial" | "not_met"; detail: Text2 }[];
+    pool: Text2 | null;
+    calendar: { cohort: number; window: "complete" | "open"; participants: number | null;
+                comparison: number | null; outcome_observed_participants: number | null;
+                outcome_observed_comparison: number | null }[];
+  } | null;
 }

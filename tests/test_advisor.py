@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from polisight.advisor.advise import advise, needs_readiness, write_advice
+from polisight.advisor.advise import advise, write_advice
 from polisight.advisor.facts import Facts, dataset_facts
 from polisight.advisor.mde import design_effect, intra_cluster_correlation, multiplier, two_groups
 from polisight.advisor.table import DESIGNS, judge, rows
@@ -23,7 +23,6 @@ from polisight.advisor.thresholds import Thresholds
 from polisight.analysis.pipeline import analyse
 from polisight.cli import main
 from polisight.core.pack import load_pack
-from polisight.counterfactual import assess
 from polisight.prep.datasets import DatasetError
 from polisight.prep.pipeline import prepare
 from polisight.prep.privacy import Vault
@@ -225,8 +224,7 @@ def studies(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any
             analyse(run, pack)
         out[name] = {"pack": pack, "run": run, "data": study.out_dir, "study": study,
                      "vault": root / name / "vault",
-                     "advice": advise(pack, run, assess(run, pack, study.out_dir)
-                                      if needs_readiness(pack, run) else None)}
+                     "advice": advise(pack, run, study.out_dir)}
     return out
 
 
@@ -275,7 +273,8 @@ def test_rule_with_a_threshold(studies: dict[str, dict[str, Any]]) -> None:
     assert rd["variance_from"] == "pooled outcome, treatment column not read"
     assert rd["inputs"]["jump_in_share_treated"] == facts["treatment_jump"]
     # Dividing by the jump in treatment makes the fuzzy design less precise than the count suggests.
-    sharp = multiplier(0.05, 0.80) * np.sqrt(2 * 4.8 / facts["n_each_side"])
+    assert 30 < facts["n_in_bandwidth"] < facts["n_each_side"]
+    sharp = multiplier(0.05, 0.80) * np.sqrt(2 * 72 / 7 / facts["n_in_bandwidth"])
     assert rd["in_standard_deviations"] == pytest.approx(sharp / facts["treatment_jump"], abs=0.002)
 
 
@@ -304,19 +303,16 @@ def test_phased_roll_out(studies: dict[str, dict[str, Any]]) -> None:
 def test_second_pack_reproduces_the_readiness_conditions(studies: dict[str, dict[str, Any]]) -> None:
     study = studies["training_jobseekers"]
     advice = study["advice"]
-    design = assess(study["run"], study["pack"], study["data"])
-    assert [(c["id"], c["status"]) for c in advice["readiness"]] == [
-        (c["id"], c["status"]) for c in design["conditions"]]
-    assert [c["id"] for c in advice["readiness"]] == ["stratification", "calendar", "comparison", "outcome",
-                                                     "baseline", "support"]
+    assert {c["id"]: c["status"] for c in advice["readiness"]["conditions"]} == {
+        "stratification": "met", "calendar": "met", "comparison": "met", "outcome": "met", "baseline": "met",
+        "support": "partial"}                              # some participants have no counterpart
     verdicts = _verdicts(advice)
     assert verdicts["impact.matching"] == "C M6"           # a waiting list; selection criteria unrecorded
     assert verdicts["impact.did"] == "C D5"                # one period before entry
     assert verdicts["structure.exploratory"] == "F X1"
     assert advice["unanswerable"] == [] and advice["intake_undeclared"] == ["costs"]
     # Without the data directory the pool cannot be read: nothing is assumed about it.
-    alone = _verdicts(advise(study["pack"], study["run"], None))
-    assert needs_readiness(study["pack"], study["run"])
+    alone = _verdicts(advise(study["pack"], study["run"]))
     assert alone["impact.matching"] == "N M1" and alone["impact.did"] == "N D1"
 
 
@@ -326,7 +322,9 @@ def test_first_pack_has_no_comparison_and_says_so(studies: dict[str, dict[str, A
     assert verdicts["structure.exploratory"] == "F X1"
     assert all(verdict.startswith("N") for design, verdict in verdicts.items()
                if design.startswith("impact."))
-    assert verdicts["impact.matching"] == "N M1" and advice["readiness"] == []
+    assert verdicts["impact.matching"] == "N M1"
+    assert {c["id"]: c["status"] for c in advice["readiness"]["conditions"]}["comparison"] == "not_met"
+    assert studies["clean_air_regulation"]["advice"]["readiness"] is None
     matching = next(e for e in advice["designs"] if e["design"] == "impact.matching")
     assert "waiting list" in matching["remedy"]["en"] and "liste d'attente" in matching["remedy"]["fr"]
 

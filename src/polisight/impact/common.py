@@ -32,7 +32,14 @@ SPECIAL_ASSUMPTIONS = ("only_through_treatment",)  # stated only with the estima
 BEFORE_ROLES = ("covariate", "equity_dimension", "running_variable", "entry_period", "stratum")
 
 
+def bounded(value: float) -> float | None:
+    """A limit that does not exist (an interval open on one side) is stored as missing."""
+    return value if np.isfinite(value) else None
+
+
 def fmt(value: float) -> str:
+    if not np.isfinite(value):
+        return "∞" if value > 0 else "−∞"
     return f"{value:.3f}".rstrip("0").rstrip(".") if abs(value) >= 0.0005 else "0"
 
 
@@ -60,6 +67,9 @@ class Result:
     adjusted: float | None = None
     heterogeneity: float | None = None
     extra_assumptions: tuple[str, ...] = ()  # assumptions only this estimate needs
+    remark: Text | None = None  # added to the statement
+    note: Text | None = None  # how the interval was obtained, when it needs saying
+    references: list[tuple[Text, float]] = field(default_factory=list)  # shown for comparison only
 
 
 @dataclass
@@ -89,7 +99,9 @@ def check_covariates(ctx: MethodContext, dataset: str, names: list[str]) -> None
 
 
 def load_sample(ctx: MethodContext, entry: PlanEntry, covariates: list[str], *,
-                allow_pool: bool) -> Sample:
+                allow_pool: bool, use_treatment: bool = True) -> Sample:
+    """The study's units with their outcomes. `_t` is the treatment variable, or 1 for the
+    study's units and 0 for a comparison pool; with `use_treatment=False` it is left out."""
     spec = ctx.pack.datasets[entry.dataset]
     roles = [role for role in spec.roles if role in ctx.spec.roles_of(spec.shape)]
     frame = ctx.dataset(entry.dataset, roles)
@@ -102,10 +114,12 @@ def load_sample(ctx: MethodContext, entry: PlanEntry, covariates: list[str], *,
     if any(i.variable not in spec.many("outcome") for i, _ in outcomes):
         raise MethodError("an outcome of the plan has no `outcome` role in the dataset")
     treatment = spec.one("treatment")
-    pool = treatment is None
-    if treatment is not None:
+    pool = treatment is None and use_treatment
+    if treatment is not None and use_treatment:
         known = pd.to_numeric(frame[treatment], errors="coerce")
         frame = frame[known.notna()].assign(_t=(known[known.notna()] > 0).astype(float))
+    elif not use_treatment:
+        frame = frame.copy()
     elif allow_pool:
         entry_period = spec.one("entry_period")
         wanted = [i.variable for i, _ in outcomes] + covariates
@@ -132,12 +146,17 @@ def require_feasible(ctx: MethodContext, design_id: str, facts: Facts) -> None:
         raise MethodError(f"{design_id} is not feasible (row {found.row}): {found.reason['en']}")
 
 
+def unit_of_effect(outcome: Indicator) -> str:
+    """A difference between two percentages is in percentage points."""
+    return "percentage points" if outcome.unit == "%" else outcome.unit
+
+
 def outcome_values(frame: pd.DataFrame, outcome: Indicator) -> tuple[Array, str]:
     """Values of an outcome and the unit of its effect. A 0/1 outcome is read in percentage points."""
     values = pd.to_numeric(frame[outcome.variable], errors="coerce")
     if set(values.dropna().unique()) <= {0, 1}:
         return (values * 100).to_numpy(dtype=float), "percentage points"
-    return values.to_numpy(dtype=float), outcome.unit
+    return values.to_numpy(dtype=float), unit_of_effect(outcome)
 
 
 def design_matrix(frame: pd.DataFrame, covariates: list[str]) -> tuple[Array, dict[str, list[int]]]:
@@ -222,6 +241,17 @@ def period_of_units(ctx: MethodContext, frame: pd.DataFrame, dataset: str) -> di
     return {"from": str(start.year) if start else "undeclared", "to": ""}
 
 
+def skipped(ctx: MethodContext, id: str) -> Diagnostic:
+    """A diagnostic that the data do not allow to compute."""
+    spec = next(d for d in ctx.spec.diagnostics if d.id == id)
+    return Diagnostic(id=id, label=dict(spec.text), value=None, threshold=dict(spec.threshold),
+                      verdict="not_applicable", on_fail=spec.on_fail)
+
+
+def withheld(ctx: MethodContext, why: str) -> None:
+    ctx.journal.log("impact", ctx.spec.id, "withheld", f"estimate withheld: {why}")
+
+
 def check(ctx: MethodContext, id: str, value: float, ok: Callable[[float, float], bool]) -> Diagnostic:
     """A diagnostic with the wording and the threshold that the method declared."""
     spec = next(d for d in ctx.spec.diagnostics if d.id == id)
@@ -268,11 +298,14 @@ def statement(result: Result, detectable: float, label: Text, failed: list[Diagn
         text = (f"Effet estimé sur « {label['fr']} »{group}, pour {who}, par {design} : {fmt(e.value)}{unit} "
                 f"(intervalle à 95 % : {figures[1]} à {figures[2]}).")
         if e.low <= 0 <= e.high:
-            text += (f" Aucun effet n'a été détecté ; un effet d'au moins {fmt(detectable)}{unit} aurait "
-                     f"probablement été détecté.")
+            text += " Aucun effet n'a été détecté" + (
+                "." if bounded(detectable) is None else
+                f" ; un effet d'au moins {fmt(detectable)}{unit} aurait probablement été détecté.")
         elif not detected:
             text += (f" Après correction pour tests multiples, aucun effet n'a été détecté (valeur p "
                      f"corrigée : {result.adjusted:.3f}).")
+        if result.remark:
+            text += " " + result.remark["fr"]
         if failed:
             text += (" Non crédible, diagnostics non satisfaits : "
                      + " ; ".join(d.label.get("fr", d.id) for d in failed) + ".")
@@ -280,11 +313,14 @@ def statement(result: Result, detectable: float, label: Text, failed: list[Diagn
     text = (f"Estimated effect on \"{label['en']}\"{group}, for {who}, by {design}: {figures[0]} "
             f"(95 % interval {figures[1]} to {figures[2]}).")
     if e.low <= 0 <= e.high:
-        text += (f" No effect was detected; an effect of at least {fmt(detectable)}{unit} would likely "
-                 f"have been detected.")
+        text += " No effect was detected" + (
+            "." if bounded(detectable) is None else f"; an effect of at least {fmt(detectable)}{unit} would "
+            "likely have been detected.")
     elif not detected:
         text += (f" After correction for multiple tests, no effect was detected (corrected p-value "
                  f"{result.adjusted:.3f}).")
+    if result.remark:
+        text += " " + result.remark["en"]
     if failed:
         text += (" Not credible, diagnostics that fail: "
                  + "; ".join(d.label.get("en", d.id) for d in failed) + ".")
@@ -300,8 +336,8 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
         group = r.group_id
         n = r.n_treated + r.n_comparison
         estimate = stats.add("effect", e.value, unit=r.unit, group=group, denominator_n=n)
-        low = stats.add("interval_low", e.low, unit=r.unit, group=group)
-        high = stats.add("interval_high", e.high, unit=r.unit, group=group)
+        low = stats.add("interval_low", bounded(e.low), unit=r.unit, group=group)
+        high = stats.add("interval_high", bounded(e.high), unit=r.unit, group=group)
         stats.add("treated_units", r.n_treated, group=group, denominator_n=r.n_treated)
         stats.add("comparison_units", r.n_comparison, group=group, denominator_n=r.n_comparison)
         se = stats.add("standard_error", e.se, unit=r.unit, group=group) if e.se is not None else None
@@ -312,11 +348,15 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
         excludes = not e.low <= 0 <= e.high
         detected = excludes and (r.adjusted is None or r.adjusted <= entry.alpha)
         detectable = multiplier(entry.alpha, 0.80) * spread
-        smallest = stats.add("detectable_effect", detectable, unit=r.unit, group=group)
+        smallest = stats.add("detectable_effect", bounded(detectable), unit=r.unit, group=group)
         if r.heterogeneity is not None:
             stats.add("subgroups_differ_p_value", r.heterogeneity, group=group, digits=4)
         for name, value, unit in r.figures:
             stats.add(name, value, unit=unit, group=group)
+        references = []
+        for i, (words, value) in enumerate(r.references, start=1):
+            shown = stats.add(f"reference_{i}", value, unit=r.unit, group=group)
+            references.append({"label": words, "estimate": shown.id})
         for d in r.diagnostics:
             stats.add(f"diagnostic_{d.id}", d.value, group=group, digits=4)
         failed = [d for d in r.diagnostics if d.verdict == "fail" and d.on_fail == "not_credible"]
@@ -333,13 +373,14 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
             design={"id": ctx.spec.id, "label": r.design_label}, estimate=estimate.id,
             uncertainty=Uncertainty(
                 interval=[low.id, high.id], level=1 - entry.alpha, standard_error=se.id if se else None,
-                inference={"method": e.inference}, p_value=p.id,
+                inference={"method": e.inference, **({"note": r.note} if r.note else {})}, p_value=p.id,
                 adjusted_p_value=adjusted.id if adjusted else None,
                 adjustment=entry.multiplicity if adjusted else None),
             assumptions=[AssumptionRef(id=a.id, label=dict(a.text), testable=a.testable,
                                        probed_by=list(a.probed_by)) for a in ctx.spec.assumptions
                          if a.id not in SPECIAL_ASSUMPTIONS or a.id in r.extra_assumptions],
-            diagnostics=r.diagnostics, sensitivity=r.sensitivity, minimum_detectable_effect=smallest.id,
+            diagnostics=r.diagnostics, sensitivity=r.sensitivity, reference_estimates=references,
+            minimum_detectable_effect=smallest.id,
             detected=detected)
         ctx.findings.add(
             "impact_subgroup" if r.role == "subgroup" else "impact_estimate",
@@ -351,6 +392,11 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
 
 
 LIMITS: dict[str, dict[str, Any]] = {
+    "L-effect-local": {
+        "family": "scope",
+        "limit": "The effect is that of units close to the cut-off; it says nothing of units far from it.",
+        "limit_fr": "L'effet est celui des unités proches du seuil ; il ne dit rien de celles qui en sont "
+                    "éloignées."},
     "L-effect-assumptions": {
         "family": "method",
         "limit": "An effect holds only under the assumptions stated with it, which the data cannot prove.",
