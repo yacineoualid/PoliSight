@@ -247,3 +247,60 @@ export function CutoffChart({ title, subtitle, points, cutoff, xLabel, sides }:
     </Frame>
   );
 }
+
+export interface SeriesPoint { period: string; observed: number; comparison: number | null; difference: number | null; used: string }
+
+/** An observed series (solid) and what it is compared with (dashed). The line marks the start. */
+export function TwoLinesChart({ title, subtitle, points, start, names }:
+  { title: string; subtitle: string; points: SeriesPoint[]; start: string; names: [string, string] }) {
+  const { num } = useI18n();
+  const [tip, show, hide] = useTip();
+  const [at, setAt] = useState<number | null>(null);
+  const width = 640, height = 250, left = 52, right = 16, topPad = 14, bottom = 30;
+  const values = points.flatMap((p) => [p.observed, p.comparison]).filter((v): v is number => v !== null);
+  const pad = (Math.max(...values) - Math.min(...values)) * 0.08 || 1;
+  const yMin = Math.min(...values) - pad, yMax = Math.max(...values) + pad;
+  const last = Math.max(points.length - 1, 1);
+  const px = (i: number) => left + 8 + (i / last) * (width - left - right - 16);
+  const py = (v: number) => topPad + ((yMax - v) / (yMax - yMin)) * (height - topPad - bottom);
+  const begins = points.findIndex((p) => p.period >= start);
+  const step = Math.max(1, Math.ceil(points.length / 9));
+  const styles = [{ key: "observed", color: SERIES[0], dash: undefined }, { key: "comparison", color: SERIES[1], dash: "6 4" }] as const;
+  // A period left out breaks the line.
+  const path = (key: "observed" | "comparison") => points.map((p, i) => {
+    const v = p[key], before = i > 0 ? points[i - 1][key] : null;
+    return v === null ? "" : `${before === null ? "M" : "L"}${px(i).toFixed(1)},${py(v).toFixed(1)}`;
+  }).join("");
+  return (
+    <Frame title={title} subtitle={subtitle} legend={
+      <ul className="legend">{styles.map((s, i) => (
+        <li key={s.key}><svg width="26" height="10" aria-hidden="true"><line x1="1" x2="25" y1="5" y2="5" stroke={s.color}
+          strokeWidth={2} strokeDasharray={s.dash} /></svg> {names[i]}</li>))}
+      </ul>}>
+      <div className="plot">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} onMouseLeave={() => { hide(); setAt(null); }}
+             onMouseMove={(e) => {
+               const box = e.currentTarget.getBoundingClientRect();
+               const x = ((e.clientX - box.left) / box.width) * width;
+               const i = Math.min(points.length - 1, Math.max(0, Math.round(((x - left - 8) / (width - left - right - 16)) * last)));
+               const p = points[i];
+               setAt(i);
+               show(e, `${p.period} · ${names[0]}: ${num(p.observed, 2)}` + (p.comparison === null ? "" : ` · ${names[1]}: ${num(p.comparison, 2)}`));
+             }}>
+          {[0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3).map((tick) => (
+            <g key={tick}>
+              <line x1={left} x2={width - right} y1={py(tick)} y2={py(tick)} className="grid" />
+              <text x={left - 6} y={py(tick) + 4} textAnchor="end" className="tick">{num(tick, 1)}</text>
+            </g>))}
+          {begins > 0 && <line x1={px(begins - 0.5)} x2={px(begins - 0.5)} y1={topPad} y2={height - bottom} className="axis" strokeDasharray="2 3" />}
+          {at !== null && <line x1={px(at)} x2={px(at)} y1={topPad} y2={height - bottom} className="grid" />}
+          {styles.map((s) => <path key={s.key} d={path(s.key)} fill="none" stroke={s.color} strokeWidth={2}
+            strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />)}
+          {points.map((p, i) => i % step === 0 &&
+            <text key={p.period} x={px(i)} y={height - bottom + 18} textAnchor="middle" className="tick">{p.period}</text>)}
+        </svg>
+        <Tooltip tip={tip} />
+      </div>
+    </Frame>
+  );
+}

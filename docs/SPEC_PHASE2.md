@@ -1175,3 +1175,58 @@ Limits to know:
 - Subgroups are named by the raw value of the variable (`rural_school: 0`), as in the data.
 
 Not delivered in 10b: difference in differences on place panels (11, with synthetic control); preparation of surveys and event logs, which section 20 announced for 10b (12); editing a plan in the browser (14).
+
+---
+
+## 22. Decisions taken during milestone 11
+
+Designs on aggregate data: synthetic control, interrupted time series, difference in differences and staggered entry on places, inference with few treated places. No new run-time dependency.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M11-1 | pysyncon: **departs from section 9.7** | The weights are found in `impact/synthetic.py` with scipy; pysyncon is a reference in the CI job only | Same reasoning as M10b-1, confirmed by the author for pyfixest: it would bring matplotlib and four other packages into the image. The solution is exact and fast enough to repeat for every place |
+| M11-2 | Agreement with pysyncon | On four simulated panels: with every earlier outcome as predictor, the same weights to 0.01 and the same error to 0.1 %. With characteristics, a fit at least as good (within 5 %) | Section 9.10. A first version of the search was worse on one panel (0.144 against 0.114): with few characteristics many weights match equally well, and the earlier outcome now decides between them |
+| M11-3 | Interval of a synthetic control: **departs from section 9.7** | The interval holds the constant effects that the placebo test does not reject. The leave-one-out range is stated next to it, in words | Section 9.7 used the leave-one-out range as the interval. That range says how much one place matters, not how uncertain the estimate is, and would have been read as a confidence interval |
+| M11-4 | Placebo statistic: **departs from section 9.7** | One treated place: average gap after the start, divided by the place's own error before it. Several: average gap of the set, compared with sets drawn among all places, each handled as the treated ones are: none of its places is a comparison for another. The p-value of the usual ratio of errors is kept as a statistic, and the tests limited to 2, 5 and 20 times the treated error are in the report | The average gap is the estimand, and for one place it found a planted effect more often than the ratio (0.52 against 0.44 with 30 earlier periods). Dividing the gap of a set left the interval open in up to 42 % of simulated studies. Reusing the gaps of single places for the sets, which is faster, gave 6.5 to 7 % of false positives |
+| M11-5 | Poor fit | The estimate is kept and shown as not credible, not withheld | `CLAUDE.md`: a result that fails its diagnostics is never hidden. Section 9.7 said "blocked" |
+| M11-6 | Several treated places | The fit is judged on their average, which is what is estimated; the share of places poorly fitted on their own is a notice | A place that is noisy on its own does not make the average wrong |
+| M11-7 | Several start dates | Row S2d added to the advisor's table: a synthetic control is not feasible, the staggered-entry design is | The estimator assumes one start |
+| M11-8 | Errors of a series: **departs from section 9.8** | Second-order autoregressive errors, averaged over the strength of the autocorrelation with the weight that the residual likelihood gives to each. No Newey-West, no choice of ARMA orders | False positives at 5 %, on series of 15 to 120 periods with autocorrelation 0.4 to 0.7: Newey-West 14 to 37 %, this method 3 to 9 % |
+| M11-9 | Break at an earlier date | Two questions, level and trend, the smaller p-value doubled. False alarms: 1 to 4 % | Section 9.8 |
+| M11-10 | Dependence left over | The Ljung-Box statistic is compared with that of independent errors passed through the same model. A notice | The usual table raised a false alarm in 12 to 27 % of simulated series |
+| M11-11 | Seasons | Indicators for quarters and months; two pairs of waves for weeks and days, and days of the week. Left out, with a limit, under two full cycles | Section 9.8 |
+| M11-12 | Comparison series | Declared in the plan: a covariate of the series, or `untreated_places` on a panel of places; as a difference or as a regressor. Without one, a limit says so. Every declared event inside the window is a limit, by date and text | Section 9.8 |
+| M11-13 | Few treated places or clusters | Under 5 in a group, or under 6 in all, the treated ones are drawn again among all. It also applies to panels of units, where milestone 10b gave no estimate under 6 clusters | With 2 or 3 treated places among 40, the wild bootstrap found a planted effect in 0 to 47 % of studies, the redraw in 67 to 82 %, with 4 to 8 % of false positives. When treated places vary twice as much as the others, false positives rise to 21 %: the note under the interval states this assumption |
+| M11-14 | Earlier trends with few treated places: **corrects milestone 10b** | The test draws the treated places again | With 3 treated places among 40, the test of 10b rejected 29 % of sound studies; the new one 2 % |
+| M11-15 | Counts | Places and periods are counted as such in findings and reports (`treated_places`, `periods_before`), and are not subject to the minimum cell. Rows of a derived aggregate under the minimum cell are still dropped at preparation | Section 3.6: places are not units |
+| M11-16 | Questions and datasets: **corrects milestone 9** | A design answers a question only on the datasets that hold the outcomes of that question | The advisor offered difference in differences on districts for a question whose outcome is the national series |
+| M11-17 | Smallest detectable effect | Synthetic control: gaps found at an earlier date. Series: the whole design with the variation seen before the start. A test scrambles every later outcome and checks that the figures do not move | Section 8.4 |
+| M11-18 | A check that does not apply: **corrects milestone 10b** | The interface shows "not applicable"; it showed "not satisfied" in red | Found on a screenshot. Reports were right |
+| M11-19 | Regulation pack | `clean_air_regulation` proposes the three designs. The national series becomes the outcome of its own question (EQ4), because a plan holds one primary outcome per question | Section 6.4 |
+
+Coverage study (`python tools/coverage_study.py --reps 2000`, planted effect 0.5), estimators added here; the figures of the others are unchanged:
+
+| Estimator | Mean error | Coverage of 95 % intervals | False positives at 5 % |
+|---|---|---|---|
+| synthetic control, 1 place | -0.005 | 0.973 | 0.027 |
+| synthetic control, 5 places | 0.001 | 0.943 | 0.054 |
+| 3 treated places, places redrawn | 0.005 | 0.945 | 0.051 |
+| interrupted series, 20 years | -0.002 | 0.944 | 0.054 |
+| interrupted series, 96 months | -0.007 | 0.948 | 0.044 |
+
+Regulation pack, 40 districts, seed 42 (planted: -4.125 µg/m³ in the regulated districts, -1.03 nationally):
+
+| Design | Estimate | 95 % interval |
+|---|---|---|
+| difference in differences | -4.279 | -5.02 to -3.744 |
+| synthetic control | -4.01 | -4.78 to -3.237 |
+| interrupted series, national | -1.199 | -1.941 to -0.455 |
+
+Limits to know:
+
+- An interrupted series cannot separate the policy from anything else that changed at the same date.
+- With fewer than 19 untreated places, one treated place can never give an effect that is detected at 5 %: the interval is open, and the statement says so.
+- Places count the same whatever their population.
+- With characteristics declared, the importance found for each place is kept when sets are drawn; searching again for every set would be too slow.
+
+Not delivered in 11: augmented and penalised synthetic controls (section 9.7 leaves them for later).

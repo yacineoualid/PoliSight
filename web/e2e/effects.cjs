@@ -1,10 +1,10 @@
 // End-to-end test of effects: a plan is locked and run, an effect is reviewed with its
 // checklist, a result that is not credible is shown and cannot be accepted.
 // Started by tests/test_e2e.py: BASE_URL, DATA_DIR (trial), DATA_DIR_2 (training), DATA_DIR_3 (meals),
-// DATA_DIR_4 (grant), PASSWORD, SHOTS.
+// DATA_DIR_4 (grant), DATA_DIR_5 (regulation), PASSWORD, SHOTS.
 const { chromium } = require("playwright");
 
-const { BASE_URL, DATA_DIR, DATA_DIR_2, DATA_DIR_3, DATA_DIR_4, PASSWORD, SHOTS } = process.env;
+const { BASE_URL, DATA_DIR, DATA_DIR_2, DATA_DIR_3, DATA_DIR_4, DATA_DIR_5, PASSWORD, SHOTS } = process.env;
 const results = { requests: 0, foreign_requests: [], page_errors: [], steps: [] };
 
 function expect(condition, message) {
@@ -87,6 +87,20 @@ async function study(page, title, pack, data, number) {
   expect(await cutoff.locator("figure.chart svg").count() >= 1, "the outcome around the cut-off is drawn");
   expect((await cutoff.innerText()).includes("centred on the corrected value"), "the interval says what it is centred on");
   await shot(page, "discontinuity");
+  // A policy on places: two designs on districts, and the national series.
+  await study(page, "Clean air", "clean_air_regulation", DATA_DIR_5, 5);
+  const control = page.locator('[data-design="impact.synthetic_control"]').first();
+  expect(await control.locator("figure.chart svg path").count() === 2, "the treated places and their comparison are drawn");
+  await control.locator("figure.chart svg").last().hover();
+  expect((await control.locator(".tooltip").innerText()).includes("Weighted average"), "a period shows both values on hover");
+  await control.locator('[data-testid="weights"] summary').click();
+  expect(await control.locator('[data-testid="weights"] tbody tr').count() >= 3, "the comparison places are listed with their weights");
+  const apart = control.locator('tr[data-verdict="not_applicable"]');
+  expect(await apart.count() === 1 && (await apart.innerText()).includes("not applicable"),
+    "a check that does not apply is not shown as failed");
+  const series = page.locator('[data-design="impact.its"]').first();
+  expect(await series.locator("figure.chart svg path").count() === 2, "the series and its projection are drawn");
+  await shot(page, "places");
   await signOut(page);
 
   await signIn(page, "reviewer");

@@ -76,11 +76,12 @@ packages in one test file, which needs an environment of its own:
 | rddensity | 3.0 | GPL-3.0-only | test of sorting around the cut-off |
 | pyfixest | 0.70.1 | MIT | fixed effects, two-stage and cohort-by-period estimators |
 | wildboottest | 0.3.2 | MIT | wild cluster bootstrap |
+| pysyncon | 1.7.1 | MIT | weights of synthetic controls |
 
 They are in `requirements-oracle.lock` only. They are never installed with PoliSight,
 never in the container image or the offline bundle, and no code of theirs was copied.
-pyfixest is left out of the run-time dependencies because of the thirty packages it
-brings (`docs/SPEC_PHASE2.md`, decision M10b-1). To run the comparison:
+pyfixest and pysyncon are left out of the run-time dependencies because of the packages
+they bring (`docs/SPEC_PHASE2.md`, decisions M10b-1 and M11-1). To run the comparison:
 
 ```bash
 python -m venv .oracle && .oracle/bin/pip install --require-hashes -r requirements-oracle.lock && .oracle/bin/pip install --no-deps -e .

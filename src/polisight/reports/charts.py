@@ -8,6 +8,7 @@ the same numbers are in the table next to it.
 from __future__ import annotations
 
 from html import escape
+from typing import Any
 
 # Categorical colours in a fixed order, with the ink that is legible on each.
 SERIES = [("#257de0", "#ffffff"), ("#f47230", "#191919"), ("#00b894", "#191919"),
@@ -184,4 +185,50 @@ def cutoff_plot(points: list[dict[str, float]], cutoff: float, *, label: str, x_
         parts.append(f'<circle cx="{x(p["score"]):.1f}" cy="{y(p["mean"]):.1f}" r="5" '
                      f'fill="{colour if p["entitled"] else SURFACE}" stroke="{colour}" stroke-width="2"/>')
     parts.append(_text((left + width - right) / 2, height - 8, x_label, anchor="middle", fill=MUTED, size=11))
+    return "".join(parts) + "</svg>"
+
+
+def two_lines(points: list[dict[str, Any]], start: str, *, label: str, names: tuple[str, str]) -> str:
+    """An observed series (solid) and what it is compared with (dashed). The policy starts at the
+    vertical line."""
+    width, height, left, right, top, bottom = 640, 270, 56, 16, 34, 34
+    seen = [p[k] for p in points for k in ("observed", "comparison") if p[k] is not None]
+    low, high, ticks = _scale(seen)
+    last = max(len(points) - 1, 1)
+
+    def x(i: float) -> float:
+        return left + 8 + i / last * (width - left - right - 16)
+
+    def y(v: float) -> float:
+        return top + (high - v) / (high - low) * (height - top - bottom)
+
+    parts = [_open(width, height, label)]
+    styles = ((names[0], "observed", SERIES[0][0], ""), (names[1], "comparison", SERIES[1][0], "6 4"))
+    for i, (name, _, colour, dash) in enumerate(styles):
+        at = left + 10 + 250 * i
+        parts.append(f'<line x1="{at}" y1="14" x2="{at + 24}" y2="14" stroke="{colour}" stroke-width="2"'
+                     + (f' stroke-dasharray="{dash}"' if dash else "") + "/>")
+        parts.append(_text(at + 30, 18, name, size=11))
+    for tick in ticks:
+        parts.append(f'<line x1="{left}" y1="{y(tick):.1f}" x2="{width - right}" y2="{y(tick):.1f}" '
+                     f'stroke="{GRID}"/>')
+        parts.append(_text(left - 8, y(tick) + 4, f"{tick:.2f}", anchor="end", fill=MUTED, size=11))
+    at = next((i for i, p in enumerate(points) if p["period"] >= start), last)
+    parts.append(f'<line x1="{x(at - 0.5):.1f}" y1="{top}" x2="{x(at - 0.5):.1f}" y2="{height - bottom}" '
+                 f'stroke="{MUTED}" stroke-dasharray="2 3"/>')
+    for _, key, colour, dash in styles:
+        # A period left out breaks the line.
+        stretch: list[str] = []
+        for i, p in enumerate([*points, {key: None}]):
+            if p[key] is not None:
+                stretch.append(f"{x(i):.1f},{y(p[key]):.1f}")
+            elif stretch:
+                parts.append(f'<polyline points="{" ".join(stretch)}" fill="none" stroke="{colour}" '
+                             f'stroke-width="2" stroke-linejoin="round" stroke-linecap="round"'
+                             + (f' stroke-dasharray="{dash}"' if dash else "") + "/>")
+                stretch = []
+    step = max(1, -(-len(points) // 9))
+    for i in range(0, len(points), step):
+        parts.append(_text(x(i), height - bottom + 18, str(points[i]["period"]), anchor="middle", fill=MUTED,
+                           size=11))
     return "".join(parts) + "</svg>"

@@ -3,7 +3,7 @@ import {
   api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Impact, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
 } from "./api";
-import { BarChart, CutoffChart, EventStudyChart, LineChart, StackedBars,
+import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
   type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { useI18n } from "./i18n";
 import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
@@ -366,8 +366,9 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
   const estimate = value(effect.estimate);
   const [low, high] = effect.uncertainty.interval.map(value);
   const broken = finding.status === "not_credible";
-  const { event_study: periods, plot } = finding.robustness as {
-    event_study?: EventRow[]; plot?: { cutoff: number; score: string; points: CutoffPoint[] } };
+  const { event_study: periods, plot, series, weights } = finding.robustness as {
+    series?: { kind: "synthetic" | "projection"; start: string; points: SeriesPoint[] };
+    weights?: { place: string; weight: number }[]; event_study?: EventRow[]; plot?: { cutoff: number; score: string; points: CutoffPoint[] } };
   let drawing = null;
   if (estimate !== null && low !== null && high !== null) {
     const span = Math.max(Math.abs(low), Math.abs(high), 1e-9) * 1.15;
@@ -393,13 +394,23 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
       {plot && plot.points.length > 0 && (
         <CutoffChart title={t("cutoffPlot")} subtitle={t("cutoffNote")} points={plot.points} cutoff={plot.cutoff}
                      xLabel={humanise(plot.score)} sides={[t("entitled"), t("notEntitled")]} />)}
+      {series && (
+        <TwoLinesChart title={t(`series_${series.kind}`)} subtitle={t("seriesNote")} points={series.points} start={series.start}
+                       names={[t("observed"), t(`line_${series.kind}`)]} />)}
+      {weights && (
+        <details data-testid="weights"><summary>{t("weights", { n: weights.length })}</summary>
+          <table className="data"><thead><tr><th>{t("place")}</th><th className="num">{t("weight")}</th></tr></thead>
+            <tbody>{weights.map((w) => <tr key={w.place}><td>{w.place}</td><td className="num">{num(w.weight, 3)}</td></tr>)}</tbody>
+          </table></details>)}
       <table className="data">
         <thead><tr><th>{t("diagnostic")}</th><th className="num">{t("value")}</th><th>{t("status")}</th></tr></thead>
         <tbody>{effect.diagnostics.map((d) => (
           <tr key={d.id} data-verdict={d.verdict}>
             <td>{d.label[lang]}</td><td className="num">{d.value === null ? "" : num(d.value, 3)}</td>
-            <td><Badge tone={d.verdict === "pass" ? "validated" : d.on_fail === "warning" ? "candidate" : "rejected"}>
-              {t(d.verdict === "pass" ? "satisfied" : d.on_fail === "warning" ? "noticed" : "unsatisfied")}</Badge></td>
+            <td>{d.verdict === "not_applicable"
+              ? <span className="muted">{t("answer_not_applicable")}</span>
+              : <Badge tone={d.verdict === "pass" ? "validated" : d.on_fail === "warning" ? "candidate" : "rejected"}>
+                  {t(d.verdict === "pass" ? "satisfied" : d.on_fail === "warning" ? "noticed" : "unsatisfied")}</Badge>}</td>
           </tr>))}</tbody>
       </table>
       {effect.reference_estimates.length > 0 && (

@@ -2,6 +2,7 @@
 # (tests/test_oracle_impact.py). rdrobust and rddensity are under the GPL: they are never installed
 # with PoliSight, never in requirements.lock or requirements-runtime.lock, never in the image.
 pyfixest==0.70.1
+pysyncon==1.7.1
 rddensity==3.0
 rdrobust==2.1.2
 wildboottest==0.3.2

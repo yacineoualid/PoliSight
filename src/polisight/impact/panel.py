@@ -105,6 +105,38 @@ def pre_trend_test(distance: Array, found: Scored) -> float:
     return float(min(1.0, 2 * min(steady, float(each.min()))))
 
 
+def pre_trend_redrawn(table: Array, treated: Array, cluster: Codes, reference: int, *, seed: int,
+                      draws: int = 4999) -> float:
+    """The same two questions when few clusters are treated: the treated ones are drawn again.
+
+    `table` holds the periods before entry without missing values, `reference` the column of the
+    reference period, `treated` is 1 or 0. With 3 treated places among 40, the clustered errors of
+    `pre_trend_test` rejected 29 % of simulated studies with parallel trends instead of 5 %.
+    """
+    others = np.delete(np.arange(table.shape[1]), reference)
+    if not len(others):
+        return float("nan")
+    size = int(cluster.max()) + 1
+    change = _sum_by(table[:, others] - table[:, [reference]], cluster, size)
+    count = np.bincount(cluster, minlength=size).astype(float)
+    own = np.zeros(size)
+    own[cluster] = treated
+    m = int(own.sum())
+    drawn = np.zeros((draws + 1, size))
+    drawn[0] = own
+    order = np.argsort(np.random.default_rng(seed).random((draws, size)), axis=1)[:, :m]
+    np.put_along_axis(drawn[1:], order, 1.0, axis=1)
+    inside, total = drawn @ change, drawn @ count
+    gaps = inside / total[:, None] - (change.sum(axis=0) - inside) / (count.sum() - total)[:, None]
+    line = (others - reference) / float(((others - reference) ** 2).sum())
+    asked = np.abs(np.column_stack([gaps, gaps @ line]))
+    asked /= np.maximum(np.sqrt((asked[1:] ** 2).mean(axis=0)), 1e-12)
+    # Each question weighs the same: the steady trend is not drowned by the single periods.
+    single, steady = asked[:, :-1].max(axis=1), asked[:, -1]
+    ranks = [((v[1:] >= v[0] - 1e-12).sum() + 1) / (draws + 1) for v in (single, steady)]
+    return float(min(1.0, 2 * min(ranks)))
+
+
 def wild_bootstrap(fit: Fit, *, seed: int, alpha: float = 0.05, draws: int = 9999) -> Effect:
     """Wild cluster bootstrap of the first coefficient, with the null imposed.
 

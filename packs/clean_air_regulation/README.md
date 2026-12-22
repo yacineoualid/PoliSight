@@ -30,6 +30,33 @@ polisight run --pack packs/clean_air_regulation --run /tmp/polisight-air/run --m
 
 `--units` is the number of districts. The last command reports that the exploratory
 structure is not applicable, because the study has no unit registry, and writes the
-evaluation matrix with the questions that cannot be answered yet. The impact designs
-for this pack (synthetic control, difference in differences on places, interrupted time
-series) arrive in a later milestone.
+evaluation matrix.
+
+Ask which designs the data allow, then lock the plan the pack proposes, run it and write
+the report:
+
+```bash
+polisight advise --pack packs/clean_air_regulation --run /tmp/polisight-air/run
+```
+
+```bash
+polisight plan draft --pack packs/clean_air_regulation --out /tmp/polisight-air/plan.yaml
+```
+
+```bash
+polisight plan lock --pack packs/clean_air_regulation --plan /tmp/polisight-air/plan.yaml --out /tmp/polisight-air/plan.lock.json --by analyst
+```
+
+```bash
+polisight run --pack packs/clean_air_regulation --run /tmp/polisight-air/run --plan-lock /tmp/polisight-air/plan.lock.json --method impact.did impact.synthetic_control impact.its
+```
+
+```bash
+polisight report --pack packs/clean_air_regulation --run /tmp/polisight-air/run
+```
+
+The first two designs answer the same question on the districts, with different
+assumptions: other districts as they are, or a weighted average that followed the
+regulated ones before 2021. The third reads the national series, which has nothing to
+be compared with but its own past. The generator plants a fall of 3 µg/m³ in the first
+year and 4.5 afterwards in the regulated districts, and a quarter of it nationally.

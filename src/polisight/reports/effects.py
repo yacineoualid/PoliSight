@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from polisight.disclosure.export import ExportBundle
+from polisight.impact.common import COUNTS
 from polisight.reports import charts
 from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
 from polisight.validation.checklist import CHECKLIST
@@ -39,6 +40,10 @@ T: dict[str, tuple[str, str]] = {
     "exploratory": ("exploratory", "exploratoire"),
     "treated": ("Treated units", "Unités traitées"),
     "comparison": ("Comparison units", "Unités de comparaison"),
+    "treated_places": ("Treated places", "Lieux traités"),
+    "comparison_places": ("Comparison places", "Lieux de comparaison"),
+    "periods_after": ("Periods after the start", "Périodes après le début"),
+    "periods_before": ("Periods before the start", "Périodes avant le début"),
     "sensitivity": ("Sensitivity to an unrecorded difference",
                     "Sensibilité à une différence non enregistrée"),
     "item": ("Item", "Élément"), "value": ("Value", "Valeur"), "to": ("to", "à"),
@@ -65,6 +70,21 @@ T: dict[str, tuple[str, str]] = {
     "score": ("Score", "Score"), "mean": ("Mean outcome", "Résultat moyen"), "units": ("Units", "Unités"),
     "side": ("Side", "Côté"), "entitled": ("entitled", "a droit"), 
     "not_entitled": ("not entitled", "n'a pas droit"),
+    "c_synthetic": ("{id}: the treated places and the weighted average of comparison places",
+                    "{id} : les lieux traités et la moyenne pondérée des lieux de comparaison"),
+    "c_projection": ("{id}: the observed series and its projection from the earlier trend",
+                     "{id} : la série observée et sa projection selon la tendance antérieure"),
+    "observed": ("Observed", "Observé"), "synthetic": ("Weighted average", "Moyenne pondérée"),
+    "projection": ("Projection", "Projection"), "difference": ("Difference", "Écart"),
+    "when": ("Period", "Période"), "by_year": (" (means by year)", " (moyennes par année)"),
+    "c_weights": ("{id}: comparison places and their weights",
+                  "{id} : lieux de comparaison et leurs poids"),
+    "place": ("Place", "Lieu"), "weight": ("Weight", "Poids"),
+    "c_limits": ("{id}: the placebo test without the places fitted worst",
+                 "{id} : le test placebo sans les lieux les moins bien ajustés"),
+    "limit": ("Error before the start, at most this many times that of the treated places",
+              "Erreur avant le début, au plus ce multiple de celle des lieux traités"),
+    "p_value": ("p-value", "Valeur p"), "placebos": ("Comparisons", "Comparaisons"),
     "h_deviations": ("Deviations from the analysis plan", "Écarts au plan d'analyse"),
     "none": ("None.", "Aucun."),
     "locked": ("Plan locked on {at} by {by}, hash {hash}.",
@@ -82,6 +102,8 @@ INFERENCE_FR = {
         "erreurs types robustes par grappes, corrigées pour le petit nombre de grappes par cohorte",
     "robust bias-corrected interval, local quadratic at the same bandwidth":
         "intervalle robuste corrigé du biais, ajustement local quadratique de même fenêtre",
+    "autoregressive errors, averaged over the strength of the autocorrelation":
+        "erreurs autorégressives, moyenne sur l'intensité de l'autocorrélation",
 }
 IMPACT = ("impact_estimate", "impact_subgroup")
 
@@ -105,8 +127,53 @@ def _inference(method: str, lang: str) -> str:
     wild = re.fullmatch(r"wild cluster bootstrap, (\d+) draws, (\d+) clusters", method)
     if wild:
         return f"rééchantillonnage « wild » par grappes, {wild.group(1)} tirages, {wild.group(2)} grappes"
+    one = re.fullmatch(r"placebo test over (\d+) untreated places", method)
+    if one:
+        return f"test placebo sur {one.group(1)} lieux non traités"
+    sets = re.fullmatch(r"placebo test, (\d+) draws of (\d+) places among (\d+)", method)
+    if sets:
+        return f"test placebo, {sets.group(1)} tirages de {sets.group(2)} lieux parmi {sets.group(3)}"
     draws = re.fullmatch(r"randomisation test, (\d+) draws", method)
     return f"test de randomisation, {draws.group(1)} tirages" if draws else INFERENCE_FR.get(method, method)
+
+
+def _condensed(points: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]:
+    """Rows of the table next to a series: by period, or means by year when the series is long."""
+    used = [p for p in points if p["used"] != "left_out"]
+    if len(used) <= 26:
+        return used, False
+    out = []
+    for year, used_as in dict.fromkeys((p["period"][:4], p["used"]) for p in used):
+        rows = [p for p in used if p["period"][:4] == year and p["used"] == used_as]
+        out.append({"period": year, "used": used_as,
+                    **{k: sum(p[k] for p in rows) / len(rows)
+                       for k in ("observed", "comparison", "difference")}})
+    return out, True
+
+
+def _series(report: Report, f: dict[str, Any], lang: str) -> None:
+    """Observed series and comparison, then the weights and the stricter placebo tests."""
+    series = f["robustness"].get("series")
+    if series:
+        kind = series["kind"]
+        caption = t(f"c_{kind}", lang, id=f["id"])
+        names = (t("observed", lang), t(kind, lang))
+        drawing = charts.two_lines(series["points"], series["start"], label=caption, names=names)
+        rows, by_year = _condensed(series["points"])
+        report.add(Figure(drawing, caption, caption),
+                   Table([t("when", lang), *names, t("difference", lang)],
+                         [[p["period"], *(_figure(p[k]) for k in ("observed", "comparison", "difference"))]
+                          for p in rows], caption + (t("by_year", lang) if by_year else ""),
+                         numeric_columns=[1, 2, 3]))
+    if f["robustness"].get("weights"):
+        report.add(Table([t("place", lang), t("weight", lang)],
+                         [[w["place"], _figure(w["weight"])] for w in f["robustness"]["weights"]],
+                         t("c_weights", lang, id=f["id"]), numeric_columns=[1]))
+    if f["robustness"].get("placebo_limits"):
+        report.add(Table([t("limit", lang), t("p_value", lang), t("placebos", lang)],
+                         [[_figure(p["limit"]), _figure(p["p_value"]), str(p["placebos"])]
+                          for p in f["robustness"]["placebo_limits"]],
+                         t("c_limits", lang, id=f["id"]), numeric_columns=[0, 1, 2]))
 
 
 def _pictures(report: Report, f: dict[str, Any], lang: str) -> None:
@@ -140,8 +207,8 @@ def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
     rows = [[t("estimand", lang), pick(impact["estimand"]["text"])], [t("period", lang), period],
             [t("inference", lang), _inference(impact["uncertainty"]["inference"]["method"], lang)],
             [t("plan", lang), t(f["plan"]["status"], lang)],
-            [t("treated", lang), _figure(stats["treated_units"]["value"])],
-            [t("comparison", lang), _figure(stats["comparison_units"]["value"])]]
+            *([t({"treated_units": "treated", "comparison_units": "comparison"}.get(name, name), lang),
+               _figure(stats[name]["value"])] for pair in COUNTS.values() for name in pair if name in stats)]
     note = impact["uncertainty"]["inference"].get("note")
     if note:
         rows.append([t("note", lang), pick(note)])
@@ -163,6 +230,7 @@ def _detail(report: Report, f: dict[str, Any], lang: str) -> None:
     report.add(Table([t("diagnostic", lang), t("value", lang), t("threshold", lang), t("verdict", lang)],
                      checks, t("c_checks", lang, id=f["id"]), numeric_columns=[1]))
     _pictures(report, f, lang)
+    _series(report, f, lang)
     if f["robustness"].get("balance"):
         report.add(Table([t("variable", lang), t("before", lang), t("after", lang)],
                          [[b["variable"], _figure(b["before"]), _figure(b["after"])]
