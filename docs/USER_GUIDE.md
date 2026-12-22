@@ -32,10 +32,12 @@ dark. A session lasts eight hours.
 
 ## Analyst
 
-1. **Create a study.** Studies, New study. Choose the study pack that describes
-   your sources and the directory, on the server, that holds the files. Files
-   are never uploaded through the browser: ask your administrator where to put
-   them.
+1. **Create a study.** Studies, New study. Two ways:
+   - *Describe a policy and add files*: step by step, without writing a file. See
+     "Creating a study in the browser" below.
+   - *From a study pack*: choose the pack that describes your sources and the
+     directory, on the server, that holds the files. Ask your administrator where
+     to put them.
 2. **Start a run.** The run prepares the data (cleaning, linkage,
    pseudonymisation), analyses them and writes the reports. It takes from a
    few seconds to a few minutes. A run is never modified afterwards; a new set
@@ -59,8 +61,45 @@ dark. A session lasts eight hours.
    the reviewer's sign-off first: the model then receives validated findings
    only.
 
-Work at unit level (for example the linkage review queue) is done on the
-server with the command line, never in the browser.
+No screen shows the row of a unit. Two pages for analysts do show names or texts, and each
+opening is recorded: *Unmatched names* and *Contributions*.
+
+## Creating a study in the browser (analyst)
+
+Five steps. Each is saved when you go to the next, and you can come back later: the study is
+listed under *Studies being prepared*.
+
+1. **Policy.** Its name, its dates, and how it was decided who receives it. That last field
+   decides which evaluation designs are possible. If your organisation runs a local model, you
+   can paste a decree or a circular: values are proposed with the words that support them, and
+   nothing is filled in before you accept it.
+2. **Files.** Send the data (CSV, Excel) and the texts of the policy (PDF, Word, HTML, text),
+   then say what a row of each file is: a unit of the register, a complement on these units, a
+   unit or a place in a period, a survey answer, a written contribution. When the headers are not
+   on the first line, say how many lines stand above them.
+3. **Columns.** *Read the columns* gives their types and counts, without any value.
+   - Tick every column that names or numbers a person or an organisation. Some are ticked for
+     you; check them all. Those columns are replaced by a code.
+   - Say when each column was recorded: before the policy, by it, or after it. A result taken for
+     a characteristic would distort everything that follows, so this is never assumed.
+   - *Show frequent values* then helps with the others: only values shared by five rows or
+     more, and quartiles.
+   - The local model can propose roles. You accept them one by one.
+   - A complement is attached to the register by a common key, or by names written in
+     different ways.
+4. **Questions.** Indicators, evaluation questions, theory of change. If you have them: the
+   rule that says who is entitled, needed to simulate another one, and the costs, needed for
+   cost analyses. Give each figure with its source.
+5. **Check and create.** The data are prepared once, in a place that is erased, and you see
+   counts of what was done. Then create the study and start a run.
+
+A created study is not edited. To change what was declared, open it again under *Already
+created*, correct it and create it again: this gives another study, and the runs of the first
+keep their meaning.
+
+**Unmatched names.** When files are attached by name, the names that found no unit are listed
+with the nearest ones. Choose the unit you recognise, or say that there is none. Your decisions
+apply to the next run of the study, where they can still be corrected.
 
 ## Reviewer
 
@@ -109,10 +148,15 @@ The tab *Design advisor* lists every evaluation design PoliSight knows and
 says, for this study, whether it is feasible, feasible on conditions or not
 feasible, with the reason and the data that would change the answer. The
 verdicts come from a table of rules, not from a model; their thresholds are
-conventions. No effect is estimated there. Below it, *Planned analyses* lists the analyses
-that the study pack proposes. **Lock the plan and run it** records the plan with its hash
-and time before the outcomes are analysed, then estimates the effects; a locked plan
-cannot be edited, and a run holds one plan.
+conventions. No effect is estimated there.
+
+The tab *Analysis plan* starts with the analyses that the study proposes, if any. Add, change or
+remove some: the question, the design (with the advisor's verdict next to it), the outcomes, the
+groups to look at separately, the parameters. *Check the plan* says what is missing. **Lock the
+plan and run it** records the plan with its hash and time before the outcomes are analysed, then
+estimates the effects. A locked plan cannot be edited, and a run holds one plan. To change your
+mind, start another run, choose *Amends the plan of another run* and give the reason: both plans
+are kept.
 
 When a design compares periods or units around a threshold, the effect comes with a
 chart:
@@ -144,6 +188,9 @@ it to the people who would design the evaluation.
 
 ## Rule changes and value for money (analyst, reviewer)
 
+To write another rule, add an analysis with the design "What-if simulation of a rule change" in
+the tab *Analysis plan*: each condition is a variable, a comparison and a value.
+
 When the study pack declares other rules, a finding says how many units would enter and
 leave, who they are by group, and what it would cost. The simulation is static: nobody
 changes what they do. When few units would move, their number and the costs that would
@@ -168,14 +215,13 @@ supports no recommendation.
 
 ## Documents and open answers (analyst, reviewer)
 
-In this version the analyst works on both from the command line; the findings are reviewed
-in the application like all others.
+Both can also be done on the server, with `polisight library` and `polisight qual`.
 
-**Questions to the documents** (`polisight library`). The documents that the study pack
-declares are read when the data are prepared; others can be added. They are policy texts:
+**Tab *Documents*.** The documents that the study declares are read when the data are
+prepared; others can be added there. They are policy texts:
 a file that holds personal data does not belong there. An answer gives statements, each
 with the exact words of the document and their place. The analyst keeps the answers worth
-reviewing.
+reviewing: they become findings.
 
 The reviewer compares the statement with the words below it. The application has checked
 that these words stand in the document and that no figure was added. It cannot check that
@@ -183,18 +229,17 @@ they support the statement. "Not found in the documents" means that the search a
 model found nothing, not that nothing is written: look at the nearest passages, and ask
 again with the words of the documents.
 
-**Open answers** (`polisight qual`), in this order:
+**Tab *Contributions***, for open answers, in this order:
 
-1. `propose` (optional): the model drafts a codebook from a sample. Rewrite it: one subject
-   by code, a definition in your own words.
-2. `approve`: a person puts their name to the codebook. A definition that repeats a
+1. *Codebook*. The model can draft one from a sample. Rewrite it: one subject by code, a
+   definition in your own words. You approve it in your own name. A definition that repeats a
    contribution is refused, because definitions are printed.
-3. `code`: the model gives each contribution the codes of the list, or none.
-4. `sample`: writes 100 contributions, drawn at random, in a sheet. Somebody who has not
-   seen the model's codes fills it in. At least 50 are needed.
-5. `agreement`: compares both codings. Kappa is 1 when they always agree and 0 when they
-   agree no more than chance would. Under 0.60 the theme is not credible.
-6. `run --method qualitative.themes`: writes the findings.
+2. *Coding by the local model*. It gives each contribution the codes of the list, or none.
+3. *Coding of a sample by a person*. 100 contributions, drawn at random, are shown one after the
+   other. At least 50 are needed. Until the sample is finished, the application shows nothing of
+   what the model gave.
+4. *Agreement between the two*. Kappa is 1 when both codings always agree and 0 when they agree no more than
+   chance would. Under 0.60 the theme is not credible. Then write the themes as findings.
 
 If agreement is low, the definition is usually unclear. Correct the codebook, approve it,
 code again and draw a new sample: the former one served to correct the codebook, so it no
@@ -204,9 +249,8 @@ Reading a theme: 22 % is a share of the contributions, not of the population. Th
 answer a consultation are not a sample of those concerned. A theme whose agreement is not
 assessed stays a candidate: a reviewer cannot accept it, and can sign off without it.
 
-The analyst can read the contributions under a code (`polisight qual read`). They are
-written to a file on the server, and the reading is noted. Reviewers and decision-makers
-do not see them, and none may be quoted.
+Once the sample is coded, the analyst can read the contributions under a code. The reading is
+recorded. Reviewers and decision-makers do not see them, and none may be quoted.
 
 ## The study by question, and the follow-up of recommendations (all study roles)
 

@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 
 from polisight.advisor.advise import write_advice
@@ -145,3 +146,29 @@ def test_texts_in_the_browser(tmp_path: Path) -> None:
     write_advice(load_pack(air), runs[0][1])
     write_reports(runs[0][1], load_pack(air), formats=["html"])
     assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 19
+
+
+def test_a_study_is_created_and_worked_on_in_the_browser(tmp_path: Path) -> None:
+    """From an upload to an effect without a file of declarations, then the plan editor, unmatched names,
+    the coding of contributions and the documents."""
+    data = tmp_path / "files"
+    data.mkdir()
+    letter = generate("reminder_letter_trial", tmp_path / "letter", n_units=1200, seed=42).out_dir
+    shutil.copy(next(letter.glob("*.csv")), data / "trial.csv")
+    firms = [f"Atelier {chr(65 + i)}{chr(75 + i % 9)}" for i in range(24)]
+    pd.DataFrame({"Company": firms, "Size": [i % 7 for i in range(24)],
+                  "Sector": ["A", "B"] * 12}).to_csv(data / "firms.csv", index=False)
+    pd.DataFrame({"Holder": ["Attelier AK", "Boulangerie", *firms[2:]],
+                  "Aid": range(24)}).to_csv(data / "aid.csv", index=False)
+    said = ["The queue was long at noon, we were waiting for our turn",
+            "My child likes the soup and the bread",
+            "The kitchen is clean and people are kind", "We wait in line for half an hour every day"]
+    voices = pd.DataFrame({"Number": range(60), "Who": ["Parent", "Teacher"] * 30, "Language": ["en"] * 60,
+                           "Answer": [f"{said[i % 4]}, class {i}" for i in range(60)]})
+    voices.to_csv(data / "voices.csv", index=False)
+    (data / "circular.html").write_text(
+        "<html><title>Circular on meals</title><h2>Article 2</h2>"
+        "<p>The meals are prepared by the municipal kitchen every morning.</p></html>")
+    (data / "guide.txt").write_text(
+        "Guide for schools\n\nThe register of pupils is kept by the head teacher.\n")
+    assert _drive("workbench.cjs", tmp_path, [data])["steps"] >= 20

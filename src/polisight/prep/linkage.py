@@ -27,11 +27,22 @@ class LinkResult:
 
 
 def apply_link(
-    left: pd.DataFrame, right: pd.DataFrame, link: LinkSpec, ctx: Context
+    left: pd.DataFrame, right: pd.DataFrame, link: LinkSpec, ctx: Context,
+    decided: dict[str, str] | None = None,
 ) -> tuple[pd.DataFrame, LinkResult]:
-    """Enrich the population table from one source. Rows of `left` are never added or removed."""
+    """Enrich the population table from one source. Rows of `left` are never added or removed.
+
+    `decided` gives, for keys of the right source that matched nothing, the key of the population that a
+    person recognised. An empty one means that the person looked and found no unit.
+    """
     rows = len(left)
     right = right[right[link.right_key].notna()]
+    decided = decided or {}
+    if decided:
+        known = {k: v for k, v in decided.items() if v}
+        right = right.assign(**{link.right_key: right[link.right_key].map(lambda key: known.get(key, key))})
+        ctx.log("link", "review", f"link {link.id}: keys decided by a person", decided=len(decided),
+                attached=int(sum(bool(v) for v in decided.values())))
     duplicated = int(right.duplicated(link.right_key).sum())
     if duplicated and link.on_multiple_right == "error":
         raise LinkageError(f"link `{link.id}`: {duplicated} duplicated keys in the right source")
@@ -53,7 +64,7 @@ def apply_link(
     if len(left) != rows:
         raise LinkageError(f"link `{link.id}` changed the number of rows")
 
-    residual = sorted(set(right.index) - set(left_keys.dropna()))
+    residual = sorted(set(right.index) - set(left_keys.dropna()) - set(decided))
     ctx.journal.audit(f"link.{link.id}.matched", int(matched.sum()))
     ctx.journal.log(
         "link",

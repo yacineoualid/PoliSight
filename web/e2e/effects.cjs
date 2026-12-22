@@ -51,7 +51,7 @@ async function study(page, title, pack, data, number) {
   await page.click(`[data-testid="study-${number}"] [data-testid="start-run"]`);
   await page.waitForSelector(`[data-testid="run-${number}"] a`, { timeout: 300000 });
   await page.click(`[data-testid="run-${number}"] a`);
-  await openTab(page, "advisor");
+  await openTab(page, "plan");
   await page.waitForSelector('[data-testid="plan-card"][data-locked="false"]');
   await page.click('[data-testid="lock-plan"]');
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
@@ -102,7 +102,7 @@ async function study(page, title, pack, data, number) {
     "a simulation says that nobody changes behaviour");
   await rule.scrollIntoViewIfNeeded();
   await shot(page, "simulation");
-  await openTab(page, "advisor");
+  await openTab(page, "plan");
   expect((await page.locator('[data-testid="waiting"]').innerText()).includes("Cost-effectiveness"),
     "the cost analysis waits for a reviewer to accept the effect");
   // A policy on places: two designs on districts, and the national series.
@@ -157,7 +157,7 @@ async function study(page, title, pack, data, number) {
   await signOut(page);
   await signIn(page, "analyst");
   await page.click('[data-testid="run-3"] a');
-  await openTab(page, "advisor");
+  await openTab(page, "plan");
   await page.click('[data-testid="continue-plan"]');
   await page.waitForFunction(() => !document.querySelector('[data-testid="waiting"]'), null, { timeout: 120000 });
   await openTab(page, "findings");

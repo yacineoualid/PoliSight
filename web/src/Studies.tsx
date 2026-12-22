@@ -20,7 +20,7 @@ function NewStudy({ onDone }: { onDone: () => void }) {
   return (
     <Async value={packs}>{(list) => (
       <form className="card form" onSubmit={(e) => submit(e, list[0]?.id ?? "")} data-testid="new-study">
-        <h2>{t("newStudy")}</h2>
+        <h2>{t("fromPack")}</h2>
         <label>{t("title")}
           <input name="title" value={title} required maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         </label>
@@ -103,6 +103,45 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
   );
 }
 
+/** Open a study to declare step by step. */
+function GuidedStudy() {
+  const { t } = useI18n();
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+  const open = async (event: FormEvent) => {
+    event.preventDefault();
+    try { window.location.hash = `#/drafts/${(await api.openDraft(title)).id}`; } catch (caught) { setError((caught as Error).message); }
+  };
+  return (
+    <form className="card form" onSubmit={open} data-testid="guided-study">
+      <h2>{t("guided")}</h2><p className="muted">{t("guidedHelp")}</p>
+      <label>{t("title")}<input name="title" value={title} required maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="actions"><button type="submit" className="primary">{t("continue")}</button></div>
+    </form>
+  );
+}
+
+/** Studies that are being declared, until they are created. */
+function Drafts() {
+  const { t, date } = useI18n();
+  const [drafts, reload] = useLoad(api.studyDrafts, []);
+  const all = drafts.state === "ready" ? drafts.data : [];
+  const open = all.filter((draft) => draft.study === null), created = all.filter((draft) => draft.study !== null);
+  if (all.length === 0) return null;
+  return (
+    <section className="card" data-testid="drafts"><h2>{t("beingPrepared")}</h2>
+      {open.length > 0 && <div className="table-wrap"><table><tbody>{open.map((draft) => (
+        <tr key={draft.id}><td><a href={`#/drafts/${draft.id}`}>{draft.title}</a></td>
+          <td className="muted">{draft.created_by} · {date(draft.updated_at.includes("+") ? draft.updated_at : `${draft.updated_at}Z`)}</td>
+          <td><button type="button" onClick={() => { void api.dropDraft(draft.id).then(reload); }}>{t("delete")}</button></td></tr>))}</tbody></table></div>}
+      {created.length > 0 && <details data-testid="created"><summary>{t("alreadyCreated", { n: created.length })}</summary>
+        <p className="muted">{t("createdHelp")}</p>
+        <ul className="plain">{created.map((draft) => <li key={draft.id}><a href={`#/drafts/${draft.id}`}>{draft.title}</a></li>)}</ul></details>}
+    </section>
+  );
+}
+
 export function Studies({ me }: { me: Me }) {
   const { t } = useI18n();
   const [studies, reload] = useLoad(api.studies, []);
@@ -114,7 +153,8 @@ export function Studies({ me }: { me: Me }) {
         {me.role === "analyst" && !creating &&
           <button type="button" className="primary" onClick={() => setCreating(true)} data-testid="new-study-button">{t("newStudy")}</button>}
       </div>
-      {creating && <NewStudy onDone={() => { setCreating(false); reload(); }} />}
+      {creating && <div className="horizons"><GuidedStudy /><NewStudy onDone={() => { setCreating(false); reload(); }} /></div>}
+      {me.role === "analyst" && <Drafts />}
       <Async value={studies}>{(list) => list.length === 0
         ? <p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p>
         : <>{list.map((study) => <StudyCard key={study.id} study={study} me={me} reload={reload} />)}</>}

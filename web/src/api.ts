@@ -20,7 +20,7 @@ export interface Signoff { reviewer: string; at: string }
 export interface Overview extends RunInfo {
   study: { id: number; title: string; pack: Localised; unit: Localised };
   min_cell: number; tables: string[]; withheld_cells: number; reports: string[]; reviewed_reports: string[];
-  questions: number; finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
+  questions: number; linkage: boolean; contributions: boolean; finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
   registry: { run_id?: string; seed?: number; mode?: string; code_version?: string; created_at?: string };
 }
 export type Cell = string | number | boolean | null;
@@ -77,9 +77,64 @@ export interface Cost {
   assumptions: Text2[]; not_valued: Text2[]; diagnostics: Diagnostic[];
 }
 export type Checklist = Record<string, { answer: string; comment: string }>;
+export interface PlanEntry {
+  question: string; method: string; dataset: string; primary_outcome: string | null;
+  secondary_outcomes?: string[]; subgroups?: string[]; parameters?: Record<string, unknown>;
+  alpha?: number; multiplicity?: string;
+}
+export interface PlanMethod {
+  id: string; family: string; title: Localised; answers: string[]; datasets: string[]; verdict: "F" | "C" | "N" | null;
+  reason: Localised; parameters: { properties?: Record<string, unknown> };
+}
+export interface PlanOptions {
+  methods: PlanMethod[]; earlier: { run: number; hash: string; at: string }[];
+  questions: { id: string; type: string; text: Localised; primary: string | null; secondary: string[] }[];
+  indicators: { id: string; label: Localised; dataset: string }[];
+  datasets: Record<string, { shape: string; roles: Record<string, string[]>; groups: string[] }>;
+}
+export interface PlanBody { entries: PlanEntry[]; amends: number | null; reason: string }
+/** A study being declared: the policy, the files and their columns, the questions. */
+export interface DraftColumn { header: string; name: string; use: boolean; type: string; identifier: string; role: string; when: string; yes: string; no: string }
+export interface DraftTable {
+  id: string; file: string; shape: string; columns: DraftColumn[]; sheet?: string | null; skip_rows?: number; description?: string;
+  frequency?: string | null; entity?: Localised; entity_kind?: string; publication?: string; separator?: string; decimal?: string;
+  encoding?: string; steps?: Record<string, unknown>[];
+  link?: { left: string; right: string; method: string; ignore_words: string[] } | null;
+}
+export interface DraftContent {
+  policy?: Record<string, unknown>; tables?: DraftTable[]; documents?: string[]; names?: string;
+  evaluation?: object; economics?: object;
+}
+export interface FileInfo { name: string; size: number; kind: string; at: string }
+export interface ColumnInfo { header: string; name: string; type: string; empty_pct: number; distinct: number; period: boolean; identifier: string; reasons: string[]; yes?: string; no?: string }
+export interface Proposal { field: string; value: string; span: string }
+export interface Vocabulary {
+  kinds: string[]; mechanisms: string[]; criteria: string[]; levels: string[]; question_types: string[]; roles: Record<string, string[]>;
+  steps: Record<string, { fields: Record<string, { type?: string }>; required: string[] }>; uploads: boolean; llm: boolean;
+}
+type Where = { sheet: string | null; skip_rows: number; headers?: string[]; shape?: string };
+type Values = Record<string, { shown: boolean; values?: { value: string; rows: number }[]; quartiles?: number[]; others?: number }>;
+export interface Checked { units: number; datasets: Record<string, Record<string, string | number>>; undeclared: string[]; questions: number;
+                           journal: { step: string; source: string; operation: string; message: string; counts: Record<string, number> }[] }
+/** Documents of a run, the questions put to them, and the passages that answer. */
+export interface Answered {
+  id: string; question: string; question_id: string; found: boolean; text: string; reason: string; kept: boolean;
+  claims: { text: string; sources: { passage: string; quote: string }[] }[]; nearest: { passage: string }[];
+}
+export interface LibraryState {
+  documents: { id: string; title: string; kind: string; passages: number; unread_pages: number; withheld_passages: number }[];
+  answers: Answered[]; passages: Record<string, { section: string; page: number | null; last_page: number | null; text: string }>; llm: boolean;
+}
+export interface Code { id: string; label: { en: string; fr?: string }; definition: string; include: string; exclude: string; examples?: string[] }
+export interface VoicesState {
+  contributions: number; groups: string[]; languages: string[]; codebook: { approved_by: string; codes: Code[] } | null; proposal: Code[] | null;
+  coding: { model: string | null; complete: boolean | null; coded: number | null; not_coded: number | null } | null;
+  sample: { drawn: number; done: number; needed: number; coded_by: string } | null;
+  agreement: { code: string; contributions: number; kappa: number | null; by_language: Record<string, { contributions: number; kappa: number }> }[];
+  min_kappa: number; llm: boolean;
+}
 export interface Plan {
-  entries: { question: string; method: string; dataset: string; primary_outcome: string | null;
-             secondary_outcomes?: string[]; subgroups?: string[] }[];
+  entries: PlanEntry[]; stopped: string;
   lock: { hash: string; at: string; by: string } | null; waiting: string[];
   deviations: { id: string; what: string; why: string; by: string }[];
   questions: Record<string, Partial<Text2>>; outcomes: Record<string, Partial<Text2>>; methods: Record<string, Text2>;
@@ -136,7 +191,7 @@ export interface Followed {
 }
 export interface AuditEvent { id: number; at: string; actor: string; role: string; action: string;
                               study: number | null; run: number | null; detail: Record<string, unknown> }
-export interface LLMSettings { base_url?: string; model?: string; context_tokens?: number }
+export interface LLMSettings { base_url?: string; model?: string; embedding_model?: string; context_tokens?: number }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -160,6 +215,18 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return (await response.json()) as T;
 }
 
+/** Send a file as it is, in the body of the request. */
+async function send<T>(path: string, file: File): Promise<T> {
+  const response = await fetch(`${path}?name=${encodeURIComponent(file.name)}`, {
+    method: "POST", credentials: "same-origin", body: file,
+    headers: { "X-Requested-With": "polisight", "Content-Type": "application/octet-stream" },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(response.status, typeof data.detail === "string" ? data.detail : response.statusText);
+  return data as T;
+}
+const fileOf = (draft: number, name: string) => `/api/drafts/${draft}/files/${encodeURIComponent(name)}`;
+
 export const api = {
   me: () => call<Me>("GET", "/api/me"),
   login: (username: string, password: string) => call<Account>("POST", "/api/auth/login", { username, password }),
@@ -179,7 +246,44 @@ export const api = {
     call<Review>("POST", `/api/runs/${run}/findings/${finding}/review`, { decision, comment, name, checklist }),
   plan: (run: number) => call<Plan>("GET", `/api/runs/${run}/plan`),
   continuePlan: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/plan/continue`),
-  lockPlan: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/plan`),
+  lockPlan: (run: number, body: PlanBody) => call<{ job: number }>("POST", `/api/runs/${run}/plan`, body),
+  planOptions: (run: number) => call<PlanOptions>("GET", `/api/runs/${run}/plan/options`),
+  checkPlan: (run: number, body: PlanBody) => call<{ ok: boolean; problem?: string }>("POST", `/api/runs/${run}/plan/check`, body),
+  vocabulary: () => call<Vocabulary>("GET", "/api/vocabulary"),
+  studyDrafts: () => call<{ id: number; title: string; created_by: string; study: number | null; updated_at: string }[]>("GET", "/api/drafts"),
+  openDraft: (title: string) => call<{ id: number }>("POST", "/api/drafts", { title }),
+  draft: (id: number) => call<{ id: number; title: string; study: number | null; content: DraftContent; files: FileInfo[] }>("GET", `/api/drafts/${id}`),
+  saveDraft: (id: number, content: DraftContent) => call<{ ok: boolean }>("PUT", `/api/drafts/${id}`, { content }),
+  dropDraft: (id: number) => call<{ ok: boolean }>("DELETE", `/api/drafts/${id}`),
+  uploadFile: (draft: number, file: File) => send<{ name: string }>(`/api/drafts/${draft}/files`, file),
+  deleteFile: (draft: number, name: string) => call<{ ok: boolean }>("DELETE", fileOf(draft, name)),
+  sheets: (draft: number, name: string) => call<{ sheets: string[] }>("GET", `${fileOf(draft, name)}/sheets`),
+  columns: (draft: number, name: string, where: Where) =>
+    call<{ rows: number; columns: ColumnInfo[]; separator?: string; decimal?: string; encoding?: string }>("POST", `${fileOf(draft, name)}/columns`, where),
+  columnValues: (draft: number, name: string, where: Where) => call<Values>("POST", `${fileOf(draft, name)}/values`, where),
+  suggestColumns: (draft: number, name: string, where: Where) =>
+    call<{ suggestions: { header: string; role: string; when: string }[]; reason: string }>("POST", `${fileOf(draft, name)}/suggest`, where),
+  readPolicy: (draft: number, text: string, language: Lang) =>
+    call<{ proposals: Proposal[]; reason: string }>("POST", `/api/drafts/${draft}/intake`, { text, language }),
+  checkDraft: (id: number) => call<Checked>("POST", `/api/drafts/${id}/check`),
+  createFromDraft: (id: number) => call<{ study: number; pack: string }>("POST", `/api/drafts/${id}/create`),
+  library: (run: number) => call<LibraryState>("GET", `/api/runs/${run}/library`),
+  addDocument: (run: number, file: File) => send<{ id: string }>(`/api/runs/${run}/library/files`, file),
+  askLibrary: (run: number, body: { question: string; question_id: string; language: Lang }) => call<{ job: number }>("POST", `/api/runs/${run}/library/ask`, body),
+  keepAnswer: (run: number, answer: string) => call<{ job: number }>("POST", `/api/runs/${run}/library/keep`, { answer }),
+  voices: (run: number) => call<VoicesState>("GET", `/api/runs/${run}/voices`),
+  proposeCodebook: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/voices/propose`),
+  approveCodebook: (run: number, codes: Code[]) => call<{ hash: string }>("POST", `/api/runs/${run}/voices/codebook`, { codes }),
+  codeContributions: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/voices/code`),
+  drawSample: (run: number) => call<{ drawn: number }>("POST", `/api/runs/${run}/voices/sample`, {}),
+  nextContribution: (run: number) => call<{ drawn: number; done: number; id: string | null; text: string; codes: Code[] }>("GET", `/api/runs/${run}/voices/sample`),
+  codeByHand: (run: number, id: string, codes: string[]) => call<{ done: number }>("POST", `/api/runs/${run}/voices/sample/${id}`, { codes }),
+  writeThemes: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/voices/themes`),
+  readContributions: (run: number, code: string) =>
+    call<{ total: number; contributions: { id: string; group: string; text: string }[] }>("GET", `/api/runs/${run}/voices/read/${code}`),
+  linkage: (run: number) => call<{ queue: { link: string; name: string; nearest: string[]; decided: string | null }[]; later: number | null }>("GET", `/api/runs/${run}/linkage`),
+  decideName: (run: number, link: string, name: string, unit: string) => call<{ decided: number }>("POST", `/api/runs/${run}/linkage`, { link, name, unit }),
+  uploads: () => call<{ enabled: boolean; files: (FileInfo & { draft: number; title: string })[] }>("GET", "/api/admin/uploads"),
   signoff: (run: number) => call<Signoff>("POST", `/api/runs/${run}/signoff`),
   drafts: (run: number) => call<Draft[]>("GET", `/api/runs/${run}/drafts`),
   generate: (run: number, tasks: string[], language: Lang) =>
@@ -202,7 +306,8 @@ export const api = {
   audit: (limit: number, offset: number) =>
     call<{ total: number; events: AuditEvent[] }>("GET", `/api/admin/audit?limit=${limit}&offset=${offset}`),
   llm: () => call<LLMSettings>("GET", "/api/admin/llm"),
-  setLlm: (base_url: string, model: string) => call<LLMSettings>("PUT", "/api/admin/llm", { base_url, model }),
+  setLlm: (base_url: string, model: string, embedding_model: string) =>
+    call<LLMSettings>("PUT", "/api/admin/llm", { base_url, model, embedding_model }),
   clearLlm: () => call<{ ok: boolean }>("DELETE", "/api/admin/llm"),
   checkLlm: () => call<{ usable: boolean; lines: string[] }>("POST", "/api/admin/llm/check"),
 };

@@ -30,17 +30,15 @@ from sqlalchemy import func, select
 
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
+from polisight.api.drafts import add_drafts
+from polisight.api.plans import add_plans
 from polisight.api.study_views import Tools, add_study_views
+from polisight.api.texts import add_texts
 from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
 from polisight.disclosure.export import DisclosureError
 from polisight.evaluation.plan import (
-    PlanError,
-    attach_lock,
-    check_plan,
     deviations,
-    draft_plan,
-    lock_plan,
     pack_entries,
     run_lock,
 )
@@ -88,6 +86,7 @@ class Settings:
     database_url: str | None = None
     secure_cookies: bool = False                 # set when served over HTTPS
     start_worker: bool = True
+    uploads: bool = True                         # files can be sent from the browser (section 14.1)
     static_dir: Path = Path(__file__).parent / "static"
 
 
@@ -139,6 +138,7 @@ class UserPatch(BaseModel):
 class LLMBody(BaseModel):
     base_url: str = Field(max_length=300)
     model: str = Field(max_length=200)
+    embedding_model: str = Field(default="", max_length=200)
     context_tokens: int = Field(default=8192, ge=2048, le=1_000_000)
 
 
@@ -250,7 +250,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     def packs() -> dict[str, Path]:
         found = {}
-        for root in settings.packs_dirs:
+        for root in [*settings.packs_dirs, settings.home / "packs"]:
             for path in sorted(root.glob("*/pack.yaml")):
                 found[path.parent.name] = path.parent
         return found
@@ -405,7 +405,8 @@ def create_app(settings: Settings) -> FastAPI:
             counts[finding["status"]] = counts.get(finding["status"], 0) + 1
         return {**run_public(run), "study": {"id": study.id, "title": study.title, "pack": pack.title,
                                              "unit": pack.unit.get("label", {})},
-                "questions": len(pack.evaluation.questions),
+                "questions": len(pack.evaluation.questions), "linkage": bool(pack.linkage),
+                "contributions": any(d.shape == "qualitative_corpus" for d in pack.datasets.values()),
                 "min_cell": files["min_cell"], "tables": sorted(files["tables"]),
                 "withheld_cells": files["withheld_cells"], "reports": reports,
                 "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
@@ -451,48 +452,36 @@ def create_app(settings: Settings) -> FastAPI:
         waiting = {r["id"] for r in records if r["status"] == "waiting"}
         return [m for m in dict.fromkeys(e.method for e in lock.plan.entries) if m in waiting]
 
+    def stopped(run: Run) -> str:
+        with db.session() as session:
+            last = session.scalars(select(Job).where(Job.run_pk == run.id, Job.kind == "impact")
+                                   .order_by(Job.id.desc()).limit(1)).first()
+        return last.error if last is not None and last.status == "failed" else ""
+
     @app.get("/api/runs/{run_pk}/plan")
     def analysis_plan(run_pk: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
-        """The locked plan of the run, or the analyses that the pack proposes."""
+        """The locked plan of the run, or the analyses that the pack proposes; and why its analyses
+        stopped, when they did."""
         run = get_run(run_pk, user, "plan")
         pack, lock = pack_of(run), run_lock(Path(run.directory))
         entries = [e.model_dump() for e in lock.plan.entries] if lock else pack_entries(pack)
         return {"entries": entries, "lock": lock.lock.model_dump() if lock else None,
-                "waiting": waiting_methods(Path(run.directory)),
+                "waiting": waiting_methods(Path(run.directory)), "stopped": stopped(run) if lock else "",
                 "deviations": deviations(Path(run.directory)),
                 "questions": {q.id: q.text for q in pack.evaluation.questions},
                 "outcomes": {i.id: i.label for i in pack.evaluation.indicators},
                 "methods": {s.id: s.title for s in load_registry().specs()}}
 
-    @app.post("/api/runs/{run_pk}/plan")
-    def lock_and_run(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
-        """Lock the proposed plan and run it. A run holds one plan, and it is never edited."""
-        run = get_run(run_pk, user, "plan")
-        pack, directory = pack_of(run), Path(run.directory)
-        if run_lock(directory) is not None:
-            raise HTTPException(409, "this run already holds a locked plan")
-        entries = pack_entries(pack)
-        if not entries:
-            raise HTTPException(400, "the study pack proposes no analysis")
-        try:
-            plan = draft_plan(pack, entries)
-            check_plan(plan, pack, load_registry())
-            attach_lock(directory, lock_plan(plan, user.username))
-        except PlanError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        job = enqueue(db, "impact", run.id, user.username, by=user.username)
-        db.audit(user.username, user.role, "plan_locked", study_id=run.study_id, run_pk=run.id,
-                 entries=len(entries))
-        return {"job": job}
-
     @app.post("/api/runs/{run_pk}/plan/continue")
     def run_what_waited(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
-        """Run the analyses of the locked plan that needed an accepted effect."""
+        """Run the analyses of the locked plan that needed an accepted effect, or all of them again when
+        they stopped before their end."""
         run = get_run(run_pk, user, "plan")
         waiting = waiting_methods(Path(run.directory))
-        if not waiting:
+        if not waiting and not stopped(run):
             raise HTTPException(400, "no analysis of the plan is waiting")
-        job = enqueue(db, "impact", run.id, user.username, by=user.username, methods=waiting)
+        some = {"methods": waiting} if waiting else {}
+        job = enqueue(db, "impact", run.id, user.username, by=user.username, **some)
         db.audit(user.username, user.role, "plan_continued", study_id=run.study_id, run_pk=run.id,
                  methods=len(waiting))
         return {"job": job}
@@ -697,6 +686,8 @@ def create_app(settings: Settings) -> FastAPI:
         try:   # refused before it is stored: a server outside the network, a hosted model tag
             check_target(body.base_url)
             check_model_tag(body.model)
+            if body.embedding_model:
+                check_model_tag(body.embedding_model)
         except EgressError as exc:
             db.audit(user.username, user.role, "llm_endpoint_refused", model=body.model)
             raise HTTPException(400, str(exc)) from exc
@@ -723,8 +714,13 @@ def create_app(settings: Settings) -> FastAPI:
         db.audit(user.username, user.role, "llm_endpoint_checked", usable=ok)
         return {"usable": ok, "lines": lines}
 
-    add_study_views(app, Tools(db=db, require=require, get_run=get_run, pack_of=pack_of,
-                               signed_off=signed_off, study_roles=STUDY_ROLES))
+    tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
+                  study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
+                  model=lambda: llm_config(db))
+    add_study_views(app, tools)
+    add_drafts(app, tools)
+    add_texts(app, tools)
+    add_plans(app, tools)
 
     # ---- the single-page application ----------------------------------------------
 

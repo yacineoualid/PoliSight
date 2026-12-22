@@ -126,8 +126,8 @@ holds only what the reviewer accepted.
 
   | Role | Access |
   |---|---|
-  | administrator | accounts, audit log, model server; no study content |
-  | analyst | studies, runs, aggregate results, preparation journal, comparison, reports |
+  | administrator | accounts, audit log, model server, uploaded files (names and sizes); no study content |
+  | analyst | studies, plans, runs, aggregate results, preparation journal, documents, contributions, reports |
   | reviewer | names, accepts, amends or rejects each finding, signs off, accepts or rejects drafted texts |
   | decision-maker | validated findings, accepted texts and reports of signed-off runs |
 
@@ -135,6 +135,21 @@ holds only what the reviewer accepted.
 - Run comparison, to see what changed between two runs of a study.
 - An append-only audit log of every access.
 - Interface in English and French. It loads nothing from another host.
+
+### A study without writing a file
+
+An analyst can create a study in the browser: describe the policy, send the files, say what
+each column is, write the questions, check on the data. The result is an ordinary study pack.
+
+- Columns that name or number somebody are flagged first. Until then no value is shown;
+  afterwards, only values that five rows or more share.
+- When each column was recorded (before the policy, by it, after it) is asked, never assumed.
+- The analysis plan, other rules to simulate, documents, the coding of contributions and
+  the names that matched nothing are also worked on in the browser.
+- The local model may propose values from a pasted text and roles for columns. Nothing is
+  applied without a click.
+
+![Columns of a file: what identifies somebody, types, roles and when each was recorded](docs/images/builder.png)
 
 ### Optional local language model
 
@@ -425,6 +440,7 @@ Each promise is a test that runs on every change.
 | A plug-in is found, advised and run without a change to the engine | `pytest tests/test_plugins.py` |
 | No coding without an approved codebook, agreement measured, no quotation in any export | `pytest -m qualitative` |
 | Answers quote words that stand in the documents, or say that nothing was found | `pytest tests/test_library.py` |
+| A study created in the browser, uploads, the plan editor, the coding of a sample; no name in the audit log | `pytest tests/test_builder.py tests/test_workbench.py` |
 | Demonstration, schema version, Compose file, open-source files | `pytest -m packaging` |
 | No data file outside the directories for synthetic and public aggregate data | `python tools/check_data_files.py` |
 
@@ -435,7 +451,7 @@ Each promise is a test that runs on every change.
 | User guide, role by role | [USER_GUIDE.md](docs/USER_GUIDE.md) | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) |
 | Administrator guide | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) |
 | The method | [METHOD.md](docs/METHOD.md) | |
-| Specification | [SPEC.md](docs/SPEC.md) | |
+| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md) | |
 | Local language model | [LLM.md](docs/LLM.md) | |
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
@@ -444,10 +460,10 @@ Each promise is a test that runs on every change.
 
 ## Status
 
-The seven milestones of the specification (`docs/SPEC.md`, section 11) are
-built. No version is released yet, and the replication on the data of the
-thesis is still to be reported by the author. `docs/PROGRESS.md` says where
-the work stands.
+The milestones of both specifications (`docs/SPEC.md`, section 11, and
+`docs/SPEC_PHASE2.md`, section 16) are built. No version is released yet, and the
+replication on the data of the thesis is still to be reported by the author, as is a run of
+the evaluation harness on a real model. `docs/PROGRESS.md` says where the work stands.
 
 ## Contributing
 

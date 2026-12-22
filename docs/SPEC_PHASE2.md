@@ -1339,3 +1339,34 @@ Milestone 14 is delivered in two pull requests, as milestone 10 was: **14a** (re
 | M14-11 | A basis that is gone | Computed when the list is read: a recommendation says which of its results are no longer accepted | |
 | M14-12 | Plug-ins and the advisor: **added** | Rows P1 to P4: what the plug-in declares about data and assignment is checked. At best feasible on conditions, listed after the designs of the table, and refused at run time when the assignment is excluded | Section 4.2 asks for a plug-in to be advised, and no row could judge it |
 | M14-13 | Example plug-in | A randomisation test, in `examples/plugin_method/`. The test lays it out as an installation does, then runs the commands | Section 4.2 |
+
+---
+
+## 26. Decisions taken during milestone 14b
+
+Creation of a study in the browser, plan and rule editors, views of the library, of the contributions and of the names that matched nothing. No new dependency. Schema version 3 (table of drafts).
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M14-14 | What a draft is | Declarations in one JSON document, saved as they stand, complete or not. Creating the study turns them into a `pack.yaml` read by the same loader as any other pack. A pack is never rewritten: creating again gives another pack and another study | A run is tied to the content of its pack |
+| M14-15 | Upload: **departs from section 14.1** | Raw body of the request, written under the home of the instance with restrictive permissions, first bytes checked against the extension, hash and size in the audit log. 200 MB by file, 40 files by study. Administrators see names, sizes and dates and can delete; `--no-upload` refuses uploads | Q13. Section 14.1 said the data root, which the Compose stack mounts read-only. A form encoding would have needed one more dependency |
+| M14-16 | Columns before identifiers are declared | Types, distinct counts and share of empty cells. No value. Yes and no are recognised from a closed list of words | Section 14.1 |
+| M14-17 | Columns afterwards | Values shared by at least five rows, quartiles of numbers. A column that looks like contact details, or whose values are nearly all different, is not shown whatever was ticked, nor sent to the model | A box left unticked must not be enough to leak names |
+| M14-18 | When a column was recorded: **added** | Asked for each column of a register, never assumed; a role that leaves no doubt fills it in. A characteristic used to compare units that was recorded after the policy is refused | In a first version the default was "before": a result entered the description of the population |
+| M14-19 | Dry run | The whole preparation in a temporary directory that is deleted, with the counts of the journal. It also runs before the study is created | |
+| M14-20 | Preparation steps offered | Eight of the closed vocabulary: range, ratio, relative change, years between dates, positive, equal to, keep rows, copy. The steps that types imply are written by the builder | The others need lists or tables, and remain in packs |
+| M14-21 | Plan editor | Its forms come from the parameters that each method declares. The check is that of the lock, plus one: a group variable with more than ten values is refused before the lock | Once locked, a run holds only that plan |
+| M14-22 | Analyses that stop | The page says so and lets the analyst run them again, or amend the plan in another run | "Locked" with no result told nothing |
+| M14-23 | Rule editor | One level of "all" or "any". A deeper rule of a pack is kept and shown as declared | |
+| M14-24 | Unmatched names | An analyst attaches a name to a unit, or says that none corresponds. Decisions stay in the encrypted vault and enter the identity of the next run, which takes those of the latest run that has some. They are taken, and corrected, in the latest run only. A unit takes one name of a file | A run is never changed |
+| M14-25 | Coding on screen | One contribution at a time. Until the sample is finished, the server gives neither the agreement nor the contributions under a code | Both tell the person what the model answered. The command line had the same leak: corrected |
+| M14-26 | Reading contributions | Analysts, on screen, recorded in the audit log with the code and the count | Q12 |
+| M14-27 | Texts in two languages | Typed in the language of the interface. A French text stands for both until English is written | English is required by packs |
+
+Limits to know:
+
+- Not declared on screen, and left to packs: composite features, several segmentation spaces, price indices, event logs, topic modelling of a text column of the register, comparison pools in a separate file.
+- Rules that flag identifiers read headers and formats in English, French and Arabic. They miss an identifier with an unusual name and repeated values: the analyst has to look at every column.
+- What the local model proposes for columns was tested with the stub only. The harness does not score this task yet.
+- Two analysts who edit the same draft at the same time overwrite each other: the last save wins.
+

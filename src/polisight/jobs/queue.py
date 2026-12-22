@@ -18,10 +18,15 @@ from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
 from polisight.evaluation.plan import run_lock
+from polisight.library.answers import ask
+from polisight.library.store import Library
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.generate import draft_tasks
 from polisight.methods.runner import run_methods, start_findings
 from polisight.prep.pipeline import prepare
+from polisight.prep.privacy import KEY_FILE, Vault
+from polisight.prep.review import read_decisions
+from polisight.qualitative.coding import code_corpus, propose
 from polisight.reports import REVIEWED_DIR, write_reports
 from polisight.store.db import Database, Job, Run, Setting, Study, now
 
@@ -45,7 +50,8 @@ def llm_config(db: Database) -> LLMConfig | None:
     if not value.get("base_url") or not value.get("model"):
         return None
     return LLMConfig(base_url=value["base_url"], model=value["model"],
-                     context_tokens=int(value.get("context_tokens", 8192)))
+                     context_tokens=int(value.get("context_tokens", 8192)),
+                     embedding_model=str(value.get("embedding_model") or ""))
 
 
 def _set(db: Database, job_id: int, **fields: Any) -> None:
@@ -56,12 +62,54 @@ def _set(db: Database, job_id: int, **fields: Any) -> None:
             setattr(job, key, value)
 
 
+def _decisions(db: Database, run: Run) -> dict[str, dict[str, str]]:
+    """What analysts decided on unmatched names, in the latest run of the study that holds decisions."""
+    with db.session() as session:
+        earlier = list(session.scalars(select(Run).where(
+            Run.study_id == run.study_id, Run.id < run.id, Run.status == "done").order_by(Run.id.desc())))
+    for before in earlier:
+        if (Path(before.vault) / KEY_FILE).is_file():
+            found = read_decisions(Vault(Path(before.vault), Path(before.directory)))
+            if found:
+                return found
+    return {}
+
+
+def _texts(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
+    """Work on documents and contributions: questions, codebook, coding, and the findings they give."""
+    run_dir, action = Path(run.directory), params["action"]
+    _set(db, job_id, step=action)
+    if action == "findings":
+        records = run_methods(run_dir, load_pack(study.pack_path), [params["method"]], by=params["by"])
+        write_reports(run_dir, load_pack(study.pack_path))
+        shutil.rmtree(run_dir / REVIEWED_DIR, ignore_errors=True)   # the review is open again
+        return {"methods": {r["id"]: r.get("findings", 0) for r in records}}
+    config = llm_config(db)
+    if config is None:
+        raise RuntimeError("no model server is configured (administration, language model)")
+    client = Client(config)
+    if action == "ask":
+        answer = ask(Library(run_dir), client, params["question"], language=params["language"],
+                     question_id=params["question_id"])
+        return {"answer": answer["id"], "found": answer["found"]}
+    seed = int(json.loads((run_dir / "registry.json").read_text(encoding="utf-8"))["seed"])
+    if action == "propose":
+        return {"codes": propose(run_dir, client, seed=seed)[1]}
+
+    def progress(done: int, total: int) -> None:
+        if done % 10 == 0 or done == total:
+            _set(db, job_id, step=f"code {done}/{total}")
+
+    done = code_corpus(run_dir, client, seed=seed, progress=progress)
+    return {k: done[k] for k in ("contributions", "coded", "not_coded")}
+
+
 def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
     pack = load_pack(study.pack_path)
     run_dir, vault = Path(run.directory), Path(run.vault)
     _set(db, job_id, step="prepare")
     prepared = prepare(pack, Path(study.data_dir), run_dir, vault, mode="product",
-                       seed=params.get("seed"))
+                       seed=params.get("seed"), decisions=_decisions(db, run) if pack.linkage else None)
     analysed: dict[str, Any] = {}
     if pack.has_registry:
         _set(db, job_id, step="analyse")
@@ -128,7 +176,8 @@ def run_next(db: Database) -> bool:
         if kind == "run":
             run.status = "running"
     try:
-        result = {"run": _run_study, "impact": _impact}.get(kind, _draft)(db, job_id, run, study, params)
+        work = {"run": _run_study, "impact": _impact, "texts": _texts}.get(kind, _draft)
+        result = work(db, job_id, run, study, params)
         status, error = "done", ""
     except Exception as exc:
         # Pipeline errors carry counts and names of columns, never values of a row.

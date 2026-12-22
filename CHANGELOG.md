@@ -6,6 +6,20 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 14b: work in the browser
+
+- A study can be created without writing a file: policy, files, columns, questions, check on the
+  data. The result is a study pack under the home of the instance.
+- Uploads: stored as sent, 200 MB at most, readable by the service account only, listed and deleted
+  by administrators, refused with `serve --no-upload`.
+- Views *Analysis plan* (edit, check, lock, amend in another run), *Documents*, *Contributions* and
+  *Unmatched names*. Decisions on unmatched names apply to the next run.
+- Language task `column_roles`: the model proposes roles from headers, types and counts. An
+  embedding model can be set in the administration.
+- Packs: a source declares its separator, decimal mark and encoding.
+- Fixed: `polisight qual read` is refused while a person is coding the sample.
+- Database schema version 3. No new dependency.
+
 ### Milestone 14a: reports by question, recommendations, plug-ins
 
 - For a study with evaluation questions, reports follow the questions: answers in brief,

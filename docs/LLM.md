@@ -128,6 +128,21 @@ polisight llm eval-texts --base-url http://localhost:11434/v1 --model <tag> --em
 
 It prints scores only. Leave `--embedding-model` out if the server has none.
 
+## Creating a study in the browser
+
+Two optional tasks help an analyst who declares a study on screen. Neither fills in a field:
+each proposal waits for a click.
+
+- `intake_extraction`: from a pasted policy text, values for the form, each with the exact
+  words that support it. A value whose words are not in the text is dropped.
+- `column_roles`: from the headers, types, numbers of distinct values and values shared by at
+  least five rows, a role for each column, chosen in a closed list. A column that the analyst
+  declared to identify somebody, a free text, and a column that looks like either are not
+  sent. No row is ever sent.
+
+`llm eval-texts` scores the first. The second was tested with the stub only and is not scored
+yet.
+
 ## Trying the layer without a model
 
 ```bash

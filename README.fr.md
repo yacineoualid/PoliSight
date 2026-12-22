@@ -136,8 +136,8 @@ signature, un rapport relu ne contient que ce que le relecteur a accepté.
 
   | Rôle | Accès |
   |---|---|
-  | administrateur | comptes, journal d'audit, serveur de modèle ; aucun contenu d'étude |
-  | analyste | études, exécutions, résultats agrégés, journal de préparation, comparaison, rapports |
+  | administrateur | comptes, journal d'audit, serveur de modèle, fichiers envoyés (noms et tailles) ; aucun contenu d'étude |
+  | analyste | études, plans, exécutions, résultats agrégés, journal de préparation, documents, contributions, rapports |
   | relecteur | nomme, accepte, amende ou rejette chaque constat, signe la revue, accepte ou rejette les textes proposés |
   | décideur | constats validés, textes acceptés et rapports des exécutions signées |
 
@@ -148,6 +148,23 @@ signature, un rapport relu ne contient que ce que le relecteur a accepté.
 - Un journal d'audit, en ajout seul, de chaque accès.
 - Interface en français et en anglais. Elle ne charge rien depuis un autre
   hôte.
+
+### Une étude sans écrire de fichier
+
+Un analyste peut créer une étude dans le navigateur : décrire la politique, envoyer les
+fichiers, dire ce qu'est chaque colonne, écrire les questions, vérifier sur les données. Le
+résultat est un pack d'étude ordinaire.
+
+- Les colonnes qui nomment ou numérotent quelqu'un sont repérées d'abord. Avant cela, aucune
+  valeur n'est montrée ; ensuite, seulement celles que partagent cinq lignes ou plus.
+- Le moment où chaque colonne a été relevée (avant la politique, par elle, après elle) est
+  demandé, jamais supposé.
+- Le plan d'analyse, d'autres règles à simuler, les documents, le codage des contributions et
+  les noms non rapprochés se travaillent aussi dans le navigateur.
+- Le modèle local peut proposer des valeurs à partir d'un texte collé, et des rôles pour les
+  colonnes. Rien n'est appliqué sans un clic.
+
+![Colonnes d'un fichier : ce qui identifie quelqu'un, types, rôles et moment du relevé](docs/images/builder.png)
 
 ### Modèle de langue local (facultatif)
 
@@ -452,6 +469,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Une extension est trouvée, conseillée et exécutée sans changer le moteur | `pytest tests/test_plugins.py` |
 | Pas de codage sans grille approuvée, accord mesuré, aucune citation dans un export | `pytest -m qualitative` |
 | Les réponses citent des mots présents dans les documents, ou disent que rien n'a été trouvé | `pytest tests/test_library.py` |
+| Une étude créée dans le navigateur, l'envoi de fichiers, l'éditeur de plan, le codage d'un échantillon ; aucun nom dans le journal d'audit | `pytest tests/test_builder.py tests/test_workbench.py` |
 | Démonstration, version du schéma, fichier Compose, fichiers open source | `pytest -m packaging` |
 | Aucun fichier de données hors des répertoires réservés aux données synthétiques et aux agrégats publics | `python tools/check_data_files.py` |
 
@@ -462,7 +480,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Guide de l'utilisateur, rôle par rôle | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) | [USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Guide de l'administrateur | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) |
 | La méthode | | [METHOD.md](docs/METHOD.md) |
-| Spécification | | [SPEC.md](docs/SPEC.md) |
+| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md) |
 | Modèle de langue local | | [LLM.md](docs/LLM.md) |
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
@@ -471,10 +489,11 @@ Chaque promesse est un test exécuté à chaque changement.
 
 ## État du projet
 
-Les sept jalons de la spécification (`docs/SPEC.md`, section 11) sont
-construits. Aucune version n'est encore publiée, et la réplication sur les
-données de la thèse reste à rapporter par l'auteur. `docs/PROGRESS.md`
-indique où en est le travail.
+Les jalons des deux spécifications (`docs/SPEC.md`, section 11, et
+`docs/SPEC_PHASE2.md`, section 16) sont construits. Aucune version n'est encore publiée. La
+réplication sur les données de la thèse reste à rapporter par l'auteur, de même qu'un
+passage du banc d'évaluation sur un vrai modèle. `docs/PROGRESS.md` indique où en est le
+travail.
 
 ## Contribuer
 

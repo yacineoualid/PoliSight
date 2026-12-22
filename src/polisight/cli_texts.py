@@ -20,7 +20,14 @@ from polisight.library.answers import NOT_FOUND, ask
 from polisight.library.passages import pages_of
 from polisight.library.store import Library
 from polisight.llm.client import Client, LLMConfig
-from polisight.qualitative.agreement import DEFAULT_SAMPLE, agreement, read_sample, write_sample
+from polisight.qualitative.agreement import (
+    BLIND,
+    DEFAULT_SAMPLE,
+    agreement,
+    read_sample,
+    still_blind,
+    write_sample,
+)
 from polisight.qualitative.codebook import approve, approved
 from polisight.qualitative.coding import SECOND_PASS, code_corpus, propose
 from polisight.qualitative.corpus import QualitativeError, folder, load_contributions
@@ -155,6 +162,8 @@ def _qual_agreement(args: argparse.Namespace) -> int:
     if args.by:
         entry = read_sample(run, args.by)
         print(f"coded by a person: {len(entry['codes'])} of {entry['drawn']} contributions drawn")
+    if still_blind(run):
+        raise QualitativeError(BLIND)
     least = pack.privacy.min_cell
 
     def shown(value: int) -> str:
@@ -181,6 +190,8 @@ def _qual_read(args: argparse.Namespace) -> int:
     found = approved(run)
     if found is None or args.code not in {c.id for c in found[0].codes}:
         raise QualitativeError(f"no code `{args.code}` in the approved codebook")
+    if still_blind(run):
+        raise QualitativeError(BLIND)
     _, first, _ = load_coding(run)
     chosen = [c for c in load_contributions(run) if args.code in (first.get(c.id) or [])]
     path = folder(run) / f"read_{args.code}.txt"
