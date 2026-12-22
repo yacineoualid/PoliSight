@@ -164,7 +164,7 @@ Milestone 10a (first impact designs, review of effects)
 
 Milestone 10b (comparisons over time and around a threshold; end of the readiness module)
 
-- Milestone 10a is pull request 14, open, all checks green. This milestone is built on top of it.
+- Pull request 14 (milestone 10a) is merged.
 - `polisight.impact`: `impact.did` (one entry date, estimates by period, panel or one measure before and one after), `impact.staggered` (several entry dates, two-stage estimator checked by a cohort-by-period one), `impact.rd` (local linear with robust interval, full or partial take-up; a window when the score has few values). All under a locked plan, with decisive diagnostics.
 - The package `polisight.counterfactual` is gone: what is ready for an evaluation is in the design advisor (`advisor/readiness.py`), estimates are registered designs. The transitional line of `CLAUDE.md` is removed.
 - Reports and interface: estimates by period since entry, outcome around the cut-off. Studies without a register now work in reports, web application and `polisight demo --pack`.
