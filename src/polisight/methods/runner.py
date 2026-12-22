@@ -154,6 +154,7 @@ def run_methods(
                 produced.update({f.id: f for f in partial.findings})
                 limits.update({item["id"]: item for item in partial.limits})
             result = MethodResult(findings=list(produced.values()), limits=list(limits.values()))
+            datasets = list(dict.fromkeys(e.dataset for e in entries if e is not None)) or datasets
         if result.wrote_findings:
             # The method rewrote findings.json: put back the findings of the other methods.
             kept = [f for f in others if f.get("method")]

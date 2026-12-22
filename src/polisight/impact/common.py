@@ -28,8 +28,18 @@ Array = NDArray[np.float64]
 Text = dict[str, str]
 MIN_ARM = 30  # units in each group behind any estimate (docs/SPEC_PHASE2.md, section 5.2)
 MAX_LEVELS = 10
-SPECIAL_ASSUMPTIONS = ("only_through_treatment",)  # stated only with the estimates that need them
+# Stated only with the estimates that need them.
+SPECIAL_ASSUMPTIONS = ("only_through_treatment", "comparison_unaffected")
 BEFORE_ROLES = ("covariate", "equity_dimension", "running_variable", "entry_period", "stratum")
+
+
+# What stands behind an estimate: the names of the two counts. The minimum cell protects units;
+# places of an aggregate and periods of a series are counted as they are (docs/SPEC_PHASE2.md, 3.6).
+COUNTS = {
+    "units": ("treated_units", "comparison_units"),
+    "places": ("treated_places", "comparison_places"),
+    "periods": ("periods_after", "periods_before"),
+}
 
 
 def bounded(value: float) -> float | None:
@@ -70,6 +80,7 @@ class Result:
     remark: Text | None = None  # added to the statement
     note: Text | None = None  # how the interval was obtained, when it needs saying
     references: list[tuple[Text, float]] = field(default_factory=list)  # shown for comparison only
+    counted: Literal["units", "places", "periods"] = "units"
 
 
 @dataclass
@@ -334,12 +345,13 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
         e = r.effect
         stats = ctx.findings.stats()
         group = r.group_id
-        n = r.n_treated + r.n_comparison
+        units, (first, second) = r.counted == "units", COUNTS[r.counted]
+        n = r.n_treated + r.n_comparison if units else None
         estimate = stats.add("effect", e.value, unit=r.unit, group=group, denominator_n=n)
         low = stats.add("interval_low", bounded(e.low), unit=r.unit, group=group)
         high = stats.add("interval_high", bounded(e.high), unit=r.unit, group=group)
-        stats.add("treated_units", r.n_treated, group=group, denominator_n=r.n_treated)
-        stats.add("comparison_units", r.n_comparison, group=group, denominator_n=r.n_comparison)
+        stats.add(first, r.n_treated, group=group, denominator_n=r.n_treated if units else None)
+        stats.add(second, r.n_comparison, group=group, denominator_n=r.n_comparison if units else None)
         se = stats.add("standard_error", e.se, unit=r.unit, group=group) if e.se is not None else None
         p = stats.add("p_value", e.p_value, group=group, digits=4)
         adjusted = stats.add("adjusted_p_value", r.adjusted, group=group, digits=4) \
@@ -364,7 +376,10 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
         label = {"en": label.get("en", r.outcome.id), "fr": label.get("fr") or label.get("en", r.outcome.id)}
         filters = filters_from_diagnostics(
             r.diagnostics, feeds,
-            statistical_evidence=[f"at least {MIN_ARM} units in each group", f"inference: {e.inference}"],
+            statistical_evidence=[
+                f"at least {MIN_ARM} units in each group" if units else
+                f"{first.replace('_', ' ')}: {r.n_treated}, {second.replace('_', ' ')}: {r.n_comparison}",
+                f"inference: {e.inference}"],
             interpretability_evidence=["estimand, population and period are stated",
                                        "the effect is in the unit of the outcome"])
         impact = ImpactBlock(
@@ -392,6 +407,19 @@ def emit(ctx: MethodContext, entry: PlanEntry, results: list[Result], limits: li
 
 
 LIMITS: dict[str, dict[str, Any]] = {
+    "L-its-no-comparison": {
+        "family": "method",
+        "limit": "The series is compared with its own past only: no comparison series absorbs the shocks "
+        "that "
+                 "touch everyone.",
+        "limit_fr": "La série n'est comparée qu'à son propre passé : aucune série de comparaison n'absorbe "
+        "les "
+                    "chocs qui touchent tout le monde."},
+    "L-its-season": {
+        "family": "data",
+        "limit": "Fewer than two full seasonal cycles before the start: seasons are not modelled.",
+        "limit_fr": "Moins de deux cycles saisonniers complets avant le début : les saisons ne sont pas "
+                    "modélisées."},
     "L-effect-local": {
         "family": "scope",
         "limit": "The effect is that of units close to the cut-off; it says nothing of units far from it.",

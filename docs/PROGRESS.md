@@ -164,7 +164,7 @@ Milestone 10a (first impact designs, review of effects)
 
 Milestone 10b (comparisons over time and around a threshold; end of the readiness module)
 
-- Pull request 14 (milestone 10a) is merged.
+- Pull requests 14 (milestone 10a) and 15 (this milestone) are merged.
 - `polisight.impact`: `impact.did` (one entry date, estimates by period, panel or one measure before and one after), `impact.staggered` (several entry dates, two-stage estimator checked by a cohort-by-period one), `impact.rd` (local linear with robust interval, full or partial take-up; a window when the score has few values). All under a locked plan, with decisive diagnostics.
 - The package `polisight.counterfactual` is gone: what is ready for an evaluation is in the design advisor (`advisor/readiness.py`), estimates are registered designs. The transitional line of `CLAUDE.md` is removed.
 - Reports and interface: estimates by period since entry, outcome around the cut-off. Studies without a register now work in reports, web application and `polisight demo --pack`.
@@ -174,6 +174,18 @@ Milestone 10b (comparisons over time and around a threshold; end of the readines
 - Tests: 382 (`tests/test_designs.py`, `tests/test_readiness.py` and `tests/test_oracle_impact.py` are new). Coverage of 95 % intervals over 2,000 datasets per scenario: 0.927 to 0.956 across 15 estimators.
 
 Decided by the author: the estimators stay in the engine and pyfixest is a CI reference only (M10b-1, question Q6).
+
+Milestone 11 (designs on places and series)
+
+- `impact.synthetic_control`: weights on the periods before the start, placebo inference over the untreated places, leave-one-out, test at an earlier date. `impact.its`: level, trend and seasons with autocorrelated errors, comparison series, transition period, declared events as limits. `impact.did` and `impact.staggered` work on panels of places; under five treated places or clusters, the treated ones are drawn again.
+- Advisor: smallest detectable effect of both designs, from data before the start only; row S2d (several start dates); a question is judged on the datasets that hold its outcomes.
+- Reports and interface: observed against comparison or projection, weights of the comparison places.
+- Pack `clean_air_regulation` runs end to end with three designs; its README gives the commands.
+- The weights agree with `pysyncon` (`tests/test_oracle_impact.py`). No new run-time dependency.
+- Departures from the approved specification, all in section 22 of `docs/SPEC_PHASE2.md`: pysyncon is a CI reference only (M11-1), the interval and the placebo statistic of a synthetic control (M11-3, M11-4), the errors of a series (M11-8). Corrections of earlier milestones: M11-14, M11-16, M11-18.
+- Tests: 399 (`tests/test_aggregates.py` is new). Coverage of 95 % intervals over 2,000 datasets per scenario: 0.927 to 0.973 across 20 estimators.
+
+Decided by the author: pysyncon is a CI reference only (M11-1), like pyfixest.
 
 ## Waiting for the author
 
@@ -228,7 +240,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8, 9, 10a and 10b are built; the next step is milestone 11: synthetic control, interrupted series and difference in differences on places. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 11 are built; the next step is milestone 12: simulation of rule changes and value for money. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

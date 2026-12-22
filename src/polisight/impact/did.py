@@ -26,22 +26,35 @@ from polisight.impact.longitudinal import (
     Codes,
     Followed,
     Long,
-    announced_column,
     codes_of,
     event_study,
     load_panel,
     panel_subgroups,
+    reference_period,
     scaled,
     trends_before,
     without_trend,
 )
 from polisight.impact.matching import adjusted
-from polisight.impact.panel import group_time, two_way, wild_bootstrap
-from polisight.impact.weighting import OverlapError
+from polisight.impact.panel import group_time, pre_trend_redrawn, two_way, wild_bootstrap
+from polisight.impact.randomisation import randomisation_test
+from polisight.impact.weighting import Effect, OverlapError
 from polisight.methods.context import MethodContext, MethodError
 from polisight.methods.spec import Assumption, DiagnosticSpec, MethodResult, MethodSpec, Requirement
 
 MIN_CLUSTERS, MIN_TREATED_CLUSTERS, FEWEST_CLUSTERS = 30, 10, 6
+# Under this many clusters in a group, the bootstrap hardly ever rejects: with 2 or 3 treated places
+# among 40 it announced a true effect in 0 to 47 % of simulated studies, a redraw in 67 to 82 %.
+FEW_IN_A_GROUP = 5
+
+
+REDRAWN: common.Text = {
+    "en": "Very few clusters are in one of the groups: the interval comes from drawing again which clusters "
+    "are "
+    "treated, and takes their outcomes to vary to the same extent.",
+    "fr": "L'un des groupes compte très peu de grappes : l'intervalle vient d'un nouveau tirage des grappes "
+    "traitées, et suppose que leurs résultats varient dans la même mesure.",
+}
 
 
 class DidParameters(BaseModel):
@@ -67,6 +80,12 @@ class DifferenceInDifferences:
                 optional_roles=frozenset({"treatment", "cluster", "covariate", "equity_dimension"}),
             ),
             Requirement(shape="unit_panel", roles=frozenset({"unit_id", "period", "outcome", "treatment"})),
+            Requirement(
+                shape="place_panel",
+                roles=frozenset({"place_id", "period", "outcome", "treatment_start"}),
+                optional_roles=frozenset({"treatment", "covariate", "population"}),
+            ),
+            Requirement(shape="place_panel", roles=frozenset({"place_id", "period", "outcome", "treatment"})),
             Requirement(
                 shape="unit_cross_section",
                 roles=frozenset({"outcome", "treatment"}),
@@ -152,7 +171,7 @@ class DifferenceInDifferences:
         assert isinstance(params, DidParameters)
         entry = common.planned_entry(ctx)
         common.check_covariates(ctx, entry.dataset, params.covariates)
-        panel = ctx.pack.datasets[entry.dataset].shape == "unit_panel"
+        panel = ctx.pack.datasets[entry.dataset].shape in ("unit_panel", "place_panel")
         followed, facts = (self._panel if panel else self._twice)(ctx, entry, params)
         common.require_feasible(ctx, self.spec.id, facts)
         outcomes: list[tuple[Any, Any]] = [
@@ -225,6 +244,7 @@ class DifferenceInDifferences:
         followed = Followed(
             frame,
             outcomes,
+            {},
             np.where(treated == 1, 1.0, np.inf),
             codes_of(frame[cluster].astype(str)) if cluster else None,
             ["before", " to ".join(v for v in first.values() if v)],
@@ -261,15 +281,14 @@ class DifferenceInDifferences:
             common.withheld(ctx, "no treated unit")
             return []
         start = int(followed.entry[entered].min())
-        announced = announced_column(ctx, entry.dataset, followed) if len(followed.labels) > 2 else None
-        reference = start - announced if announced is not None and not params.no_anticipation else 0
-        reference = max(reference, 0) + 1
+        waits = len(followed.labels) > 2 and not params.no_anticipation
+        reference = reference_period(ctx, entry.dataset, followed, start) if waits else 1
         if reference > 1:  # between announcement and start: neither before nor after
             table[:, start - reference + 1 : start] = np.nan
         before, after = table[:, : start - reference + 1], table[:, start:]
         used = (~np.isnan(before)).any(axis=1) & (~np.isnan(after)).any(axis=1)
         n_t, n_c = int((used & entered).sum()), int((used & ~entered).sum())
-        if min(n_t, n_c) < common.MIN_ARM:
+        if min(n_t, n_c) < (2 if followed.places else common.MIN_ARM):
             common.withheld(ctx, "fewer than the minimum number of units in a group")
             return []
         table, start_of = table[used], followed.entry[used]
@@ -279,22 +298,34 @@ class DifferenceInDifferences:
             else np.arange(int(used.sum()), dtype=np.int64)
         )
         total, treated_clusters = len(np.unique(clusters)), len(np.unique(clusters[start_of == start]))
-        if total < FEWEST_CLUSTERS or treated_clusters < 2 or total - treated_clusters < 2:
-            common.withheld(ctx, f"fewer than {FEWEST_CLUSTERS} clusters, or fewer than two in a group")
+        smaller = min(treated_clusters, total - treated_clusters)
+        if smaller < 2:
+            common.withheld(ctx, "fewer than two clusters in a group")
             return []
         rows = Long.of(table, start_of, clusters)
         fit = two_way(
             rows.y, (rows.period >= rows.entry).astype(float)[:, None], rows.unit, rows.period, rows.cluster
         )
         few = total < MIN_CLUSTERS or treated_clusters < MIN_TREATED_CLUSTERS
-        effect = (
-            wild_bootstrap(fit, seed=ctx.seed, alpha=entry.alpha, draws=params.draws)
-            if few
-            else fit.effect(np.ones(1), entry.alpha)
-        )
+        note: common.Text | None = None
+        if total < FEWEST_CLUSTERS or smaller < FEW_IN_A_GROUP:
+            effect, note = self._redrawn(ctx, entry, params, table, start_of, clusters), REDRAWN
+        elif few:
+            effect = wild_bootstrap(fit, seed=ctx.seed, alpha=entry.alpha, draws=params.draws)
+        else:
+            effect = fit.effect(np.ones(1), entry.alpha)
 
-        by_period = group_time(table, start_of, clusters, reference=reference, min_units=ctx.min_cell)
-        checks, remark = trends_before(ctx, by_period, reference)
+        least = 1 if followed.places else ctx.min_cell
+        by_period = group_time(table, start_of, clusters, reference=reference, min_units=least)
+        redraw = note is not None or (few and followed.places)
+        checks, remark = trends_before(
+            ctx,
+            by_period,
+            reference,
+            self._trend_redrawn(ctx, table[:, : start - reference + 1], start_of, clusters)
+            if redraw
+            else None,
+        )
         columns = int((~np.isnan(table[:, :start])).any(axis=0).sum())
         checks.append(common.check(ctx, "periods_before", columns, lambda v, m: v >= m))
         robustness: dict[str, Any] = {}
@@ -364,6 +395,11 @@ class DifferenceInDifferences:
                 n_c,
                 checks,
                 {
+                    "en": "the treated places, each counting the same",
+                    "fr": "les lieux traités, chacun comptant autant",
+                }
+                if followed.places
+                else {
                     "en": "the units that entered and are recorded before and after",
                     "fr": "les unités entrées et enregistrées avant et après",
                 },
@@ -376,9 +412,57 @@ class DifferenceInDifferences:
                 group_id,
                 robustness=robustness,
                 remark=remark,
+                note=note,
                 references=references,
+                counted="places" if followed.places else "units",
             )
         ]
+
+    @staticmethod
+    def _trend_redrawn(ctx: MethodContext, before: Array, start_of: Array, clusters: Codes) -> float | None:
+        seen = np.flatnonzero(~np.isnan(before).all(axis=0))
+        whole = ~np.isnan(before[:, seen]).any(axis=1)
+        treated = np.isfinite(start_of[whole]).astype(float)
+        if len(seen) < 2 or not 0 < treated.sum() < len(treated):
+            return None
+        codes = codes_of(clusters[whole])
+        return pre_trend_redrawn(before[whole][:, seen], treated, codes, len(seen) - 1, seed=ctx.seed)
+
+    @staticmethod
+    def _redrawn(
+        ctx: MethodContext,
+        entry: PlanEntry,
+        params: DidParameters,
+        table: Array,
+        start_of: Array,
+        clusters: Codes,
+    ) -> Effect:
+        """Change of each unit, with the treated clusters drawn again among all of them."""
+        observed = np.flatnonzero(~np.isnan(table).all(axis=0))
+        whole = ~np.isnan(table[:, observed]).any(axis=1)
+        start = start_of[np.isfinite(start_of)].min()
+        if not whole.all():
+            ctx.journal.log(
+                "impact",
+                ctx.spec.id,
+                "incomplete_series",
+                "rows without every period left out of the randomisation test",
+                {"rows_dropped": int((~whole).sum()), "rows_kept": int(whole.sum())},
+            )
+        after, before = observed[observed >= start], observed[observed < start]
+        change = table[whole][:, after].mean(axis=1) - table[whole][:, before].mean(axis=1)
+        treated = np.isfinite(start_of[whole]).astype(float)
+        size = len(change)
+        return randomisation_test(
+            change,
+            treated,
+            np.ones((size, 1)),
+            clusters[whole].astype(float),
+            np.zeros(size),
+            seed=ctx.seed,
+            draws=min(params.draws, 4999),
+            alpha=entry.alpha,
+        )
 
     @staticmethod
     def _period(labels: list[str], start: int) -> dict[str, str]:

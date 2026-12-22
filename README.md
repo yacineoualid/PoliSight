@@ -161,6 +161,11 @@ When the policy and the data allow an evaluation design, PoliSight estimates eff
   stays valid when effects differ between cohorts, checked by a second one.
 - **Regression discontinuity**: units just above and just below the threshold of a
   rule, with tests of sorting around it and of the bandwidth.
+- **Synthetic control**: places where a policy applies against a weighted average of
+  other places that followed them before, with the same procedure repeated on every
+  other place to judge what chance would give.
+- **Interrupted time series**: a series before and after a date, with or without a
+  comparison series; every declared event in the window is listed with the result.
 
 The analysis plan is locked with a hash and a time before outcomes are analysed.
 Every effect states what is estimated, for whom, its interval and its assumptions. A

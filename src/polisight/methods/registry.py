@@ -116,11 +116,14 @@ def builtin_methods() -> list[Method]:
     from polisight.impact.did import DifferenceInDifferences
     from polisight.impact.discontinuity import Discontinuity
     from polisight.impact.experiment import Experiment
+    from polisight.impact.interrupted import InterruptedSeries
     from polisight.impact.matching import Matching
     from polisight.impact.staggered import Staggered
+    from polisight.impact.synthetic_control import SyntheticControl
     from polisight.methods.exploratory import ExploratoryStructure
 
     return [ExploratoryStructure(), Experiment(), Matching(), DifferenceInDifferences(), Staggered(),
+            SyntheticControl(), InterruptedSeries(),
             Discontinuity()]
 
 

@@ -121,6 +121,15 @@ chart:
   passed test of earlier trends does not prove that trends would have stayed parallel.
 - *Outcome around the cut-off*: the jump at the line is the effect, for units
   near the cut-off only.
+- *Treated places and their weighted comparison*: before the vertical line the two
+  curves should stay close; the gap after it is the effect. The list below the chart
+  names the comparison places and their weights.
+- *Series and its projection from the earlier trend*: the gap after the line is the
+  effect only if nothing else changed at that date. Read the limits: they list every
+  event declared in the period.
+
+An interval that runs to infinity means that too few places exist to rule anything out,
+not that the effect is large.
 
 A line "For comparison only" gives other estimates of the same quantity. They are not
 findings. When two designs answer one question, read them together: if they differ, at

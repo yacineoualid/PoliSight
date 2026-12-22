@@ -6,6 +6,22 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 11: designs on places and series
+
+- `impact.synthetic_control` and `impact.its`: synthetic control, with placebo inference
+  over the untreated places, and interrupted time series, with or without a comparison
+  series. `impact.did` and `impact.staggered` accept panels of places.
+- When fewer than five places or clusters are treated, the treated ones are drawn again
+  to obtain the interval.
+- Charts of observed against comparison or projection, in the reports and the interface.
+- The advisor gives the smallest detectable effect of both designs, from data before the
+  start only.
+- The pack `clean_air_regulation` proposes three designs, from plan to report.
+- **Corrected:** the advisor judged a question on datasets that do not hold its outcome;
+  the test of earlier trends rejected sound studies too often when very few clusters are
+  treated; the interface showed a check that does not apply as not satisfied.
+- No new run-time dependency; `pysyncon` joins the packages of the reference job.
+
 ### Milestone 10b: comparisons over time and around a threshold
 
 - `impact.did`, `impact.staggered` and `impact.rd`: difference in differences with

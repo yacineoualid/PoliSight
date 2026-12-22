@@ -25,9 +25,10 @@ import statsmodels.api as sm
 
 from polisight.impact.local_linear import bandwidth, density_test, fuzzy, jump
 from polisight.impact.panel import codes_of, group_time, two_stage, two_way, wild_bootstrap
+from polisight.impact.synthetic import best_match, simplex_weights
 
 REPO = Path(__file__).resolve().parents[1]
-NAMES = ("pyfixest", "rdrobust", "rddensity", "wildboottest")
+NAMES = ("pyfixest", "pysyncon", "rdrobust", "rddensity", "wildboottest")
 pytestmark = pytest.mark.oracle_impact
 
 
@@ -162,6 +163,34 @@ def test_density_test_and_rddensity_reach_the_same_verdicts() -> None:
             warnings.simplefilter("ignore")
             theirs = float(package.rddensity(s).test["p_jk"])
         assert (theirs < 0.01) == (density_test(s)[1] < 0.01) == bunched
+
+
+def test_synthetic_controls_equal_pysyncon() -> None:
+    package = _package("pysyncon")
+    for seed in range(4):
+        rng = np.random.default_rng(seed)
+        shock, follows = np.cumsum(rng.normal(size=12)), rng.normal(1, 0.3, 21)
+        z = pd.DataFrame(rng.normal(size=21) + np.outer(shock, follows) + rng.normal(size=(12, 21)) * 0.3)
+        donors, target = z.iloc[:, 1:], z.iloc[:, 0]
+
+        def error(w: Any, donors: Any = donors, target: Any = target) -> float:
+            return float(((target.to_numpy() - donors.to_numpy() @ np.asarray(w)) ** 2).mean())
+
+        # Every earlier outcome with the same importance: one problem, with one best error. The package
+        # divides each row by its spread first; the weights passed here undo that.
+        theirs = package.Synth()
+        theirs.fit(X0=donors, X1=target, Z0=donors, Z1=target,
+                   custom_V=z.var(axis=1).to_numpy())
+        ours = simplex_weights(donors.to_numpy(), target.to_numpy())
+        assert error(ours) == pytest.approx(error(theirs.W), rel=1e-3), seed
+        assert ours == pytest.approx(np.asarray(theirs.W), abs=0.01), seed
+        # Characteristics whose importance is searched for: at least as good a fit of the outcome.
+        x = pd.DataFrame(np.vstack([follows + rng.normal(0, 0.1, 21), z.iloc[[0, 6, 11]].to_numpy()]))
+        theirs = package.Synth()
+        theirs.fit(X0=x.iloc[:, 1:], X1=x.iloc[:, 0], Z0=donors, Z1=target, optim_initial="equal")
+        pool = np.arange(1, 21)
+        found = best_match(x.to_numpy(), z.to_numpy(), 0, pool).weights(z.to_numpy(), 0, pool)
+        assert error(found) <= error(theirs.W) * 1.05, seed
 
 
 def test_reference_packages_are_not_in_what_is_installed_or_shipped() -> None:

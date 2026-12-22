@@ -58,6 +58,12 @@ class Staggered:
                 optional_roles=frozenset({"treatment", "cluster", "covariate", "equity_dimension"}),
             ),
             Requirement(shape="unit_panel", roles=frozenset({"unit_id", "period", "outcome", "treatment"})),
+            Requirement(
+                shape="place_panel",
+                roles=frozenset({"place_id", "period", "outcome", "treatment_start"}),
+                optional_roles=frozenset({"treatment", "covariate", "population"}),
+            ),
+            Requirement(shape="place_panel", roles=frozenset({"place_id", "period", "outcome", "treatment"})),
         ),
         finding_kinds=frozenset({"impact_estimate", "impact_subgroup"}),
         needs_locked_plan=True,
@@ -159,7 +165,8 @@ class Staggered:
             table[(since < 0) & (since >= -params.anticipation)] = np.nan
         if params.horizon is not None:
             table[since > params.horizon] = np.nan
-        table = self._comparable(table, since, ctx.min_cell)
+        least, arm = (2, 2) if followed.places else (ctx.min_cell, common.MIN_ARM)
+        table = self._comparable(table, since, least)
         used = (~np.isnan(table)).any(axis=1)
         table, starts, since = table[used], starts[used], since[used]
         seen = ~np.isnan(table)
@@ -170,7 +177,7 @@ class Staggered:
             if never.any()
             else int((seen & (since < 0)).any(axis=1).sum())
         )
-        if min(n_t, n_c) < common.MIN_ARM:
+        if min(n_t, n_c) < arm:
             common.withheld(ctx, "fewer than the minimum number of units in a group")
             return []
         clusters = (
@@ -186,13 +193,13 @@ class Staggered:
         periods = codes_of(rows.period)
         main = two_stage(rows.y, treated, rows.unit, periods, rows.cluster, rows.entry)
         effect = main.effect(np.ones(1), entry.alpha)
-        never_only = int(never.sum()) >= common.MIN_ARM and len(np.unique(clusters[never])) >= 2
+        never_only = int(never.sum()) >= arm and len(np.unique(clusters[never])) >= 2
         by_period = group_time(
             table,
             starts,
             clusters,
             reference=reference,
-            min_units=ctx.min_cell,
+            min_units=1 if followed.places else least,
             horizon=params.horizon,
             never_only=never_only,
         )
@@ -242,6 +249,11 @@ class Staggered:
                 n_c,
                 checks,
                 {
+                    "en": "the places treated during the period observed, each counting the same",
+                    "fr": "les lieux traités pendant la période observée, chacun comptant autant",
+                }
+                if followed.places
+                else {
                     "en": "the units that entered during the period observed",
                     "fr": "les unités entrées pendant la période observée",
                 },
@@ -255,6 +267,7 @@ class Staggered:
                 robustness={"event_study": event_study(by_period, reference, entry.alpha)},
                 remark=remark,
                 note=comparison,
+                counted="places" if followed.places else "units",
                 references=references,
             )
         ]

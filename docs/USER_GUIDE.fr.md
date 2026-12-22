@@ -135,6 +135,15 @@ accompagné d'un graphique :
   tendances seraient restées parallèles ;
 - *Résultat autour du seuil* : le saut à la ligne est l'effet, pour les seules
   unités proches du seuil.
+- *Lieux traités et leur comparaison pondérée* : avant la ligne verticale, les deux
+  courbes devraient rester proches ; l'écart après elle est l'effet. La liste sous le
+  graphique nomme les lieux de comparaison et leurs poids.
+- *Série et sa projection selon la tendance antérieure* : l'écart après la ligne n'est
+  l'effet que si rien d'autre n'a changé à cette date. Lisez les limites : elles
+  énumèrent chaque événement déclaré dans la période.
+
+Un intervalle qui va jusqu'à l'infini signifie que trop peu de lieux existent pour
+exclure quoi que ce soit, non que l'effet est grand.
 
 Une ligne « Pour comparaison seulement » donne d'autres estimations de la même quantité. Ce
 ne sont pas des constats. Quand deux plans répondent à une même question, lisez-les

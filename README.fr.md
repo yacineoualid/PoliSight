@@ -177,6 +177,11 @@ estime des effets :
   reste valable quand les effets diffèrent entre cohortes, contrôlé par un second.
 - **Régression sur discontinuité** : les unités juste au-dessus et juste au-dessous du
   seuil d'une règle, avec des tests de tri autour du seuil et de la largeur de fenêtre.
+- **Contrôle synthétique** : les lieux où s'applique une politique face à une moyenne
+  pondérée d'autres lieux qui les suivaient auparavant, la même procédure étant répétée
+  sur chaque autre lieu pour juger de ce que donnerait le hasard.
+- **Série chronologique interrompue** : une série avant et après une date, avec ou sans
+  série de comparaison ; chaque événement déclaré dans la fenêtre accompagne le résultat.
 
 Le plan d'analyse est verrouillé avec une empreinte et une heure avant l'analyse des
 résultats. Chaque effet dit ce qui est estimé, pour qui, son intervalle et ses

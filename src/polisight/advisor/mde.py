@@ -12,12 +12,16 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from polisight.advisor.facts import Facts, dataset_path
+from polisight.advisor.facts import CYCLE, Facts, dataset_path
 from polisight.advisor.thresholds import Thresholds
+from polisight.core.datasets import DatasetSpec
 from polisight.core.pack import Pack
+from polisight.impact.segmented import Design, expected_error, season_terms
+from polisight.impact.synthetic import synthetic_gaps
 from polisight.prep.datasets import period_of, to_periods
 
 # Variance of the fit that gives the interval of a discontinuity (local quadratic at the cut-off,
@@ -80,20 +84,68 @@ def _result(
     }
 
 
+def _placebo_places(table: pd.DataFrame, spec: DatasetSpec, start: int, facts: Facts, limits: Thresholds
+                    ) -> dict[str, Any] | None:
+    """Gaps that a synthetic control finds before the start, when nothing had happened yet. The
+    weights are chosen on the first part of the earlier window, the gap read on the rest."""
+    place, outcome = str(spec.one("place_id")), spec.many("outcome")[0]
+    earlier = table[table["_o"] < start]
+    wide = earlier.pivot(index=place, columns="_o", values=outcome).dropna(axis=1, how="all").dropna()
+    periods = wide.shape[1]
+    rest = int(min(max(facts.post_periods, 1), periods // 2))
+    if len(wide) < limits.min_donors + 1 or periods - rest < 4:
+        return None
+    everyone, columns = np.arange(len(wide)), np.arange(periods)
+    gaps = synthetic_gaps(wide.to_numpy(dtype=float), np.zeros(0, dtype=np.int64), everyone,
+                          columns[:-rest], columns[-rest:])
+    level = gaps.table[:, columns[-rest:]].mean(axis=1)
+    m = max(facts.treated_places, 1)
+    if m > 1:
+        rng = np.random.default_rng(0)
+        level = level[np.argsort(rng.random((4999, len(level))), axis=1)[:, :min(m, len(level))]].mean(axis=1)
+    # What the test has to exceed, and the margin that reaches it at the stated power.
+    found = float(np.quantile(np.abs(level), 1 - limits.alpha)) + float(norm.ppf(limits.power) * level.std())
+    sd = float(np.std(np.diff(wide.to_numpy(dtype=float), axis=1)))
+    return _result(found / sd if sd > 0 else float("nan"), sd, "",
+                   "gaps of a synthetic control at an earlier date, before the start",
+                   {"treated_places": facts.treated_places, "comparison_places": facts.donor_places,
+                    "periods_to_choose_weights": periods - rest, "periods_read": rest})
+
+
+def _projected_series(table: pd.DataFrame, spec: DatasetSpec, start: int, limits: Thresholds
+                      ) -> dict[str, Any] | None:
+    """Error that the whole design would have, with the variation seen before the start."""
+    assert spec.period is not None
+    outcome, frequency = spec.many("outcome")[0], spec.period.frequency
+    if spec.shape == "place_panel":
+        begins = spec.one("treatment_start") or spec.one("treatment")
+        treated = table.groupby(str(spec.one("place_id")))[str(begins)].transform("count") > 0
+        table = table[treated].groupby("_o", as_index=False)[outcome].mean()
+    table = table.sort_values("_o")
+    # Of the periods after the start, only the dates are used, never the outcome.
+    y = pd.to_numeric(table[outcome], errors="coerce").where(table["_o"] < start)
+    kept = (y.notna() | (table["_o"] >= start)).to_numpy()
+    when, values = table["_o"].to_numpy(dtype=np.int64)[kept], y.to_numpy(dtype=float)[kept]
+    before, cycle = when < start, CYCLE.get(frequency)
+    seasonal = cycle is not None and int(before.sum()) >= limits.min_cycles_before * cycle
+    extra = season_terms(when, frequency) if seasonal else np.zeros((len(when), 0))
+    if int(before.sum()) - extra.shape[1] - 2 < 3 or before.all():
+        return None
+    design = Design.build(when, start, extra)
+    columns = np.delete(design.x, [2, 3], axis=1)[before]
+    se = expected_error(values[before], columns, when[before], design)
+    sd = float(np.std(values[before] - columns @ np.linalg.lstsq(columns, values[before], rcond=None)[0]))
+    return _result(multiplier(limits.alpha, limits.power) * se / sd if sd > 0 else float("nan"), sd, "",
+                   "variation around the trend before the start",
+                   {"periods_before": int(before.sum()), "periods_after": int((~before).sum()),
+                    "seasons_modelled": bool(seasonal)})
+
+
 def minimum_detectable_effect(
     design: str, facts: Facts, pack: Pack, run_dir: Path, thresholds: Thresholds | None = None
 ) -> dict[str, Any] | None:
     """Minimum detectable effect of a feasible design on the dataset of `facts`, or None with no formula."""
     limits = thresholds or Thresholds()
-    if design in ("impact.synthetic_control", "impact.its"):
-        return {
-            "in_standard_deviations": None,
-            "in_outcome_units": None,
-            "outcome_unit": "",
-            "variance_from": "placebo effects before the start",
-            "inputs": {},
-            "note": "computed with the design itself, from placebo effects before the start",
-        }
     spec = pack.datasets.get(facts.dataset)
     if spec is None:
         return None
@@ -102,6 +154,16 @@ def minimum_detectable_effect(
     if not path.exists() or not outcomes:
         return None
     table = pd.read_csv(path)
+    if design in ("impact.synthetic_control", "impact.its"):
+        begins = pack.policy.timing.start
+        if spec.period is None or begins is None:
+            return None
+        frequency = spec.period.frequency
+        table["_o"] = to_periods(table[str(spec.one("period"))], frequency).map(lambda p: p.ordinal)
+        cut = int(period_of(begins, frequency).ordinal)
+        if design == "impact.its":
+            return _projected_series(table, spec, cut, limits)
+        return _placebo_places(table, spec, cut, facts, limits)
     common = {"alpha": limits.alpha, "power": limits.power}
     cluster = spec.one("cluster")
     if spec.shape in ("unit_panel", "place_panel"):

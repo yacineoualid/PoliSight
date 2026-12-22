@@ -83,6 +83,28 @@ def _judgement(design: Design, facts: dict[str, Facts], base: Facts, limits: Thr
     return min(judged, key=lambda j: SEVERITY[j.verdict])
 
 
+def _on_datasets(
+    entry: dict[str, Any],
+    design: Design,
+    facts: dict[str, Facts],
+    base: Facts,
+    limits: Thresholds,
+    holding: set[str],
+) -> dict[str, Any]:
+    """The verdict of a design for a question whose outcomes are in the datasets `holding`."""
+    if not design.shapes or not holding or entry["dataset"] in holding:
+        return entry
+    found = _judgement(design, {k: v for k, v in facts.items() if k in holding}, base, limits)
+    return {
+        **entry,
+        "verdict": found.verdict,
+        "row": found.row,
+        "reason": found.reason,
+        "remedy": found.remedy,
+        "conditions": [{"row": row, "text": text} for row, text in found.conditions],
+    }
+
+
 def advise(
     pack: Pack,
     run_dir: Path,
@@ -127,8 +149,12 @@ def advise(
     questions = []
     for question in sorted(pack.evaluation.questions, key=lambda q: (order[q.criterion], q.id)):
         answering = [d for d in DESIGNS if question.type in d.answers]
-        feasible = sorted((designs[d.id] for d in answering if designs[d.id]["verdict"] != "N"), key=rank)
-        blocked = [designs[d.id] for d in answering if designs[d.id]["verdict"] == "N"]
+        # A design answers a question only on the data that hold the outcomes of that question.
+        named = [i for i in [question.primary_outcome, *question.secondary_outcomes] if i]
+        holding = {pack.evaluation.indicator(i).dataset for i in named}
+        judged = [_on_datasets(designs[d.id], d, facts, base, limits, holding) for d in answering]
+        feasible = sorted((e for e in judged if e["verdict"] != "N"), key=rank)
+        blocked = [e for e in judged if e["verdict"] == "N"]
         questions.append(
             {
                 "question": question.id,

@@ -26,12 +26,15 @@ from polisight.impact.experiment import _fit
 from polisight.impact.local_linear import bandwidth, fuzzy, jump
 from polisight.impact.panel import group_time, two_stage, two_way, wild_bootstrap
 from polisight.impact.randomisation import randomisation_test
+from polisight.impact.segmented import Design, fit_series, season_terms
+from polisight.impact.synthetic import placebo_test, synthetic_gaps
 from polisight.impact.weighting import Effect, effects_on_participants
 
 EFFECT = 0.5
 SCENARIOS = ("experiment", "clustered experiment", "few clusters", "selection", "clustered selection",
              "one entry date", "one entry date, few clusters", "staggered entry", "discontinuity",
-             "discontinuity, partial take-up", "discontinuity, few values")
+             "discontinuity, partial take-up", "discontinuity, few values", "one treated place",
+             "several treated places", "few treated places", "short series", "monthly series")
 
 
 def experiment(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
@@ -162,8 +165,69 @@ def few_values(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
         received=d)}
 
 
+def places(rng: np.random.Generator, effect: float, treated: int) -> tuple[Any, ...]:
+    """36 places over 13 periods, treated from the tenth; a common shock that places follow unequally."""
+    shock = np.cumsum(rng.normal(0, 0.5, 13))
+    y = (rng.normal(0, 1.5, 36)[:, None] + rng.normal(1, 0.3, 36)[:, None] * shock
+         + related(rng, (36, 13), 0.3) * 0.3)
+    y[:treated, 9:] += effect
+    return y, np.arange(treated), np.arange(treated, 36)
+
+
+def related(rng: np.random.Generator, size: tuple[int, int], strength: float) -> Any:
+    """Rows of a first-order autoregression of unit variance."""
+    e = rng.normal(size=size)
+    for t in range(1, size[1]):
+        e[:, t] = strength * e[:, t - 1] + np.sqrt(1 - strength**2) * e[:, t]
+    return e
+
+
+def _synthetic(rng: np.random.Generator, effect: float, treated: int) -> dict[str, Effect]:
+    y, own, others = places(rng, effect, treated)
+    gaps = synthetic_gaps(y, own, others, np.arange(9), np.arange(9, 13))
+    word = "place" if treated == 1 else "places"
+    return {f"synthetic control ({treated} {word})": placebo_test(
+        gaps, seed=int(rng.integers(1 << 30)), draws=199).effect}
+
+
+def one_place(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    return _synthetic(rng, effect, 1)
+
+
+def several_places(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    return _synthetic(rng, effect, 5)
+
+
+def few_places(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    y, own, _ = places(rng, effect, 3)
+    t = np.zeros(36)
+    t[own] = 1
+    change = y[:, 9:].mean(axis=1) - y[:, :9].mean(axis=1)
+    return {"3 treated places, places redrawn": randomisation_test(
+        change, t, np.ones((36, 1)), np.arange(36.0), np.zeros(36), seed=int(rng.integers(1 << 30)),
+        draws=499)}
+
+
+def _series(rng: np.random.Generator, effect: float, n: int, start: int, frequency: str) -> Effect:
+    when = np.arange(n)
+    y = 0.02 * when + 0.3 * related(rng, (1, n), 0.5)[0] + effect * (when >= start)
+    if frequency == "month":
+        y += np.cos(2 * np.pi * when / 12)
+    design = Design.build(when, start, season_terms(when, frequency))
+    return fit_series(y, design.x, when).effect(design.average_effect(), 0.05)
+
+
+def short_series(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    return {"interrupted series (20 years)": _series(rng, effect, 20, 14, "year")}
+
+
+def monthly_series(rng: np.random.Generator, effect: float) -> dict[str, Effect]:
+    return {"interrupted series (96 months)": _series(rng, effect, 96, 60, "month")}
+
+
 RUN = dict(zip(SCENARIOS, (experiment, clustered_experiment, few_clusters, selection, clustered_selection,
-                           one_date, one_date_few, staggered, discontinuity, partial, few_values),
+                           one_date, one_date_few, staggered, discontinuity, partial, few_values, one_place,
+                           several_places, few_places, short_series, monthly_series),
                strict=True))
 
 

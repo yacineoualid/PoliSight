@@ -61,8 +61,8 @@ from polisight.validation.filters import filters_from_diagnostics
 
 REPO = Path(__file__).resolve().parents[1]
 AIR = REPO / "packs" / "clean_air_regulation"
-BUILT_IN = ["impact.did", "impact.experiment", "impact.matching", "impact.rd", "impact.staggered",
-            "structure.exploratory"]
+BUILT_IN = ["impact.did", "impact.experiment", "impact.its", "impact.matching", "impact.rd",
+            "impact.staggered", "impact.synthetic_control", "structure.exploratory"]
 
 
 def version_1_of_the_second_pack(root: Path) -> Path:
@@ -461,12 +461,13 @@ def test_evaluation_matrix_says_what_cannot_be_answered_and_why(air: dict[str, A
     # A method exists for this type of question, and the data do not allow it.
     assert by_question["EQ3"]["status"] == UNANSWERABLE and "unit registry" in by_question["EQ3"]["reason"]
     # No method exists yet: a limit of the tool, said as such.
-    assert by_question["EQ1"]["status"] == NO_METHOD and by_question["EQ2"]["status"] == NO_METHOD
+    assert by_question["EQ1"]["status"] == NO_METHOD
+    assert by_question["EQ2"]["status"] == by_question["EQ4"]["status"] == "not planned"
     with_method = {row["question"]: row for row in build_matrix(pack, _registry())}
     assert with_method["EQ2"]["status"] == "not planned"
-    assert with_method["EQ2"]["methods_possible"] == "impact.test_contrast"
+    assert "impact.test_contrast" in with_method["EQ2"]["methods_possible"].split("; ")
     assert [(r["indicator"], r["role"]) for r in rows if r["question"] == "EQ2"] == [
-        ("IND1", "primary"), ("IND2", "secondary")]
+        ("IND1", "primary")]
 
 
 def test_commands_print_counts_and_names_only(air: dict[str, Any], tmp_path: Path,
@@ -479,7 +480,7 @@ def test_commands_print_counts_and_names_only(air: dict[str, Any], tmp_path: Pat
     assert "intake fields left undeclared: none" in out
     assert "structure.exploratory 1.0.0: not applicable (needs the unit registry" in out
     assert "questions that cannot be answered with the data declared: EQ3" in out
-    assert "questions that no method available in this version answers: EQ1, EQ2" in out
+    assert "questions that no method available in this version answers: EQ1\n" in out
     for place in air["study"].truth["district"]:          # no value of a row is printed
         assert place not in out
     record = json.loads((run / "results" / "methods.json").read_text())

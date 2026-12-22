@@ -1130,6 +1130,7 @@ matplotlib==3.11.2 \
     #   -c requirements.lock
     #   polisight (pyproject.toml)
     #   plotnine
+    #   pysyncon
     #   rdrobust
     #   seaborn
 matplotlib-inline==0.2.2 \
@@ -1357,6 +1358,7 @@ numpy==2.4.6 ; python_full_version < '3.12' \
     #   plotnine
     #   pyfixest
     #   pynndescent
+    #   pysyncon
     #   rddensity
     #   rdrobust
     #   scikit-learn
@@ -1448,6 +1450,7 @@ numpy==2.5.5 ; python_full_version >= '3.12' \
     #   plotnine
     #   pyfixest
     #   pynndescent
+    #   pysyncon
     #   rddensity
     #   rdrobust
     #   scikit-learn
@@ -1540,6 +1543,7 @@ pandas==3.1.2 \
     #   mizani
     #   plotnine
     #   pyfixest
+    #   pysyncon
     #   rddensity
     #   rdrobust
     #   seaborn
@@ -1992,6 +1996,10 @@ pyparsing==3.3.4 \
     # via
     #   -c requirements.lock
     #   matplotlib
+pysyncon==1.7.1 \
+    --hash=sha256:1c78a0ed3b5a580e6539a5254f5bfb4bf6b393941458c8cceaa89ae1913f20a9 \
+    --hash=sha256:6f4dfd0a86a626ffcbe56fe795228fe0336adde54ff6cd58bc8d1d942043e83c
+    # via -r requirements-oracle.in
 pytest==9.2.0 \
     --hash=sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588 \
     --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b
@@ -2284,6 +2292,7 @@ scipy==1.17.1 ; python_full_version < '3.12' \
     #   plotnine
     #   pyfixest
     #   pynndescent
+    #   pysyncon
     #   rddensity
     #   rdrobust
     #   scikit-learn
@@ -2360,6 +2369,7 @@ scipy==1.18.1 ; python_full_version >= '3.12' \
     #   plotnine
     #   pyfixest
     #   pynndescent
+    #   pysyncon
     #   rddensity
     #   rdrobust
     #   scikit-learn

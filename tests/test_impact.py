@@ -167,7 +167,7 @@ def test_intervals_hold_what_they_promise() -> None:
         table = module.study(200)
     finally:
         sys.path.remove(str(REPO / "tools"))
-    assert len(table) == 15
+    assert len(table) == 20
     assert table["covered"].between(0.91, 0.99).all(), table
     assert table["rejected"].between(0.01, 0.09).all(), table
     # The mean error is judged against its own simulation error, which differs between designs.

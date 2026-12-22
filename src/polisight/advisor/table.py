@@ -496,6 +496,15 @@ SYNTHETIC = (
         ),
     ),
     Row(
+        "S2d",
+        lambda f, t: f.entry_dates > 1,
+        "N",
+        _t(
+            "Places start at several dates: the staggered-entry design applies.",
+            "Les lieux commencent à plusieurs dates : le plan à entrées échelonnées s'applique.",
+        ),
+    ),
+    Row(
         "S3",
         lambda f, t: f.donor_places < t.min_donors,
         "N",

@@ -101,6 +101,7 @@ CASES: dict[str, tuple[str, Facts, str, bool]] = {
     "R7": ("impact.rd", replace(DISCONTINUITY, shared_cutoff=True), "C", False),
     "S1": ("impact.synthetic_control", replace(SYNTHETIC, shape="time_series"), "N", True),
     "S2": ("impact.synthetic_control", replace(SYNTHETIC, treated_places=0), "N", True),
+    "S2d": ("impact.synthetic_control", replace(SYNTHETIC, entry_dates=2), "N", True),
     "S3": ("impact.synthetic_control", replace(SYNTHETIC, donor_places=3), "N", True),
     "S4": ("impact.synthetic_control", replace(SYNTHETIC, pre_periods=5), "N", True),
     "S5": ("impact.synthetic_control", replace(SYNTHETIC, donor_places=10), "C", True),
@@ -133,7 +134,7 @@ CASES: dict[str, tuple[str, Facts, str, bool]] = {
 
 def test_every_row_of_the_table_has_its_test() -> None:
     assert set(CASES) == set(rows())
-    assert len(rows()) == 65
+    assert len(rows()) == 66
     for _, row in rows().values():                         # every row is worded in both languages
         assert row.reason["en"] and row.reason["fr"]
         assert not row.remedy or (row.remedy["en"] and row.remedy["fr"])
@@ -249,8 +250,10 @@ def test_regulation_on_places(studies: dict[str, dict[str, Any]]) -> None:
     assert advice["facts"]["national_air"]["series_points_before"] == 72
     questions = {q["question"]: q for q in advice["questions"]}
     assert questions["EQ2"]["preferred"] == "impact.did"
-    assert [d["design"] for d in questions["EQ2"]["feasible"]] == [
-        "impact.did", "impact.synthetic_control", "impact.its"]
+    # A design answers a question only on the data that hold its outcome: districts, then the country.
+    assert [d["design"] for d in questions["EQ2"]["feasible"]] == ["impact.did", "impact.synthetic_control"]
+    assert next(d for d in questions["EQ2"]["not_feasible"] if d["design"] == "impact.its")["row"] == "I2p"
+    assert [d["design"] for d in questions["EQ4"]["feasible"]] == ["impact.its"]
     assert advice["unanswerable"] == ["EQ3"]
     assert questions["EQ3"]["not_feasible"][0]["row"] == "X1n"
     assert questions["EQ3"]["not_feasible"][0]["remedy"]["en"].startswith("A list of the units reached")
@@ -455,9 +458,9 @@ def test_evaluation_matrix_carries_the_verdicts(studies: dict[str, dict[str, Any
     write_advice(study["pack"], study["run"])
     matrix = json.loads((study["run"] / "evaluation" / "matrix.json").read_text(encoding="utf-8"))
     rows = {row["question"]: row for row in matrix["rows"]}
-    # Designs are feasible and their estimators are not built yet: said as such, not as a data problem.
-    assert rows["EQ2"]["status"] == PENDING
-    assert rows["EQ2"]["designs_feasible"] == "impact.did (C); impact.synthetic_control (C); impact.its (C)"
+    assert rows["EQ2"]["status"] == rows["EQ4"]["status"] == "not planned"
+    assert rows["EQ2"]["designs_feasible"] == "impact.did (C); impact.synthetic_control (C)"
+    # A design is feasible and its method is not built yet: said as such, not as a data problem.
     assert rows["EQ1"]["status"] == PENDING and rows["EQ1"]["designs_feasible"] == "library.documents (F)"
     assert rows["EQ3"]["status"] == UNANSWERABLE and "row X1n" in rows["EQ3"]["reason"]
     assert matrix["unanswerable"] == ["EQ3"] and matrix["without_method"] == []

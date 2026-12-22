@@ -30,10 +30,12 @@ class Followed:
 
     units: pd.DataFrame  # one row per unit: characteristics at its first period
     outcomes: dict[str, Array]  # variable -> units x periods, missing as nan
+    characteristics: dict[str, Array]  # numeric covariates of places, same layout
     entry: Array
     cluster: Codes | None
     labels: list[str]
     first: int  # ordinal of the first column
+    places: bool = False  # the rows are places of an aggregate, not units
 
     def restrict(self, mask: Mask) -> Followed:
         return replace(
@@ -41,6 +43,7 @@ class Followed:
             units=self.units[mask],
             entry=self.entry[mask],
             outcomes={k: v[mask] for k, v in self.outcomes.items()},
+            characteristics={k: v[mask] for k, v in self.characteristics.items()},
             cluster=None if self.cluster is None else codes_of(self.cluster[mask]),
         )
 
@@ -68,12 +71,13 @@ class Long:
 
 
 def load_panel(ctx: MethodContext, entry: PlanEntry) -> Followed:
-    """A prepared unit panel as matrices."""
+    """A prepared panel of units or of places as matrices."""
     spec = ctx.pack.datasets[entry.dataset]
     assert spec.period is not None
     roles = [role for role in spec.roles if role in ctx.spec.roles_of(spec.shape)]
     table = ctx.dataset(entry.dataset, roles)
-    unit, when = str(spec.one("unit_id")), str(spec.one("period"))
+    places = spec.shape == "place_panel"
+    unit, when = str(spec.one("place_id" if places else "unit_id")), str(spec.one("period"))
     order = to_periods(table[when], spec.period.frequency)
     ordinal = order.map(lambda p: p.ordinal).to_numpy(dtype=int)
     first, last = int(ordinal.min()), int(ordinal.max())
@@ -96,16 +100,30 @@ def load_panel(ctx: MethodContext, entry: PlanEntry) -> Followed:
     else:
         raise MethodError("the panel has neither a `treatment_start` nor a `treatment` role")
     entered[entered > last - first] = np.inf  # enters after the last period: untreated here
-    outcomes = {}
-    for name in spec.many("outcome"):
+
+    def by_period(name: str) -> Array:
         values = np.full((len(names), last - first + 1), np.nan)
         values[row, ordinal - first] = pd.to_numeric(table[name], errors="coerce")
-        outcomes[name] = values
+        return values
+
+    outcomes = {name: by_period(name) for name in spec.many("outcome")}
+    numeric = [
+        name
+        for name in [*spec.many("covariate"), spec.one("population")]
+        if places and name and name in table and pd.api.types.is_numeric_dtype(table[name])
+    ]
     frequency = order.iloc[0].freq
     labels = [str(pd.Period(ordinal=k, freq=frequency)) for k in range(first, last + 1)]
     cluster = spec.one("cluster")
     return Followed(
-        units, outcomes, entered, codes_of(units[cluster].astype(str)) if cluster else None, labels, first
+        units,
+        outcomes,
+        {str(name): by_period(str(name)) for name in numeric},
+        entered,
+        codes_of(units[cluster].astype(str)) if cluster else None,
+        labels,
+        first,
+        places,
     )
 
 
@@ -117,6 +135,13 @@ def announced_column(ctx: MethodContext, dataset: str, followed: Followed) -> in
     if timing.announced >= timing.start:
         return None
     return int(period_of(timing.announced, spec.period.frequency).ordinal) - followed.first
+
+
+def reference_period(ctx: MethodContext, dataset: str, followed: Followed, start: int) -> int:
+    """How many periods before the start the last usable one lies: 1, or more when the policy was
+    announced earlier. The periods in between are neither before nor after."""
+    announced = announced_column(ctx, dataset, followed)
+    return max(start - announced, 0) + 1 if announced is not None else 1
 
 
 def panel_subgroups(
@@ -166,9 +191,10 @@ def event_study(found: GroupTime, reference: int, alpha: float) -> list[dict[str
 
 
 def trends_before(
-    ctx: MethodContext, found: GroupTime, reference: int
+    ctx: MethodContext, found: GroupTime, reference: int, p_value: float | None = None
 ) -> tuple[list[Diagnostic], common.Text]:
-    """The two pre-trend diagnostics and the sentence that says what they do not prove."""
+    """The two pre-trend diagnostics and the sentence that says what they do not prove. `p_value`
+    replaces the test on clustered errors when few clusters are treated."""
     before = [i for i, k in enumerate(found.relative) if k < -reference]
     if not before:
         return (
@@ -183,7 +209,7 @@ def trends_before(
     part = replace(
         found.by_period, value=found.by_period.value[before], scores=found.by_period.scores[:, before]
     )
-    p = pre_trend_test(distance, part)
+    p = pre_trend_test(distance, part) if p_value is None else p_value
     above: Callable[[float, float], bool] = lambda v, m: v >= m  # noqa: E731
     checks = [common.check(ctx, "pre_trend", p, above), common.check(ctx, "pre_trend_notice", p, above)]
     if checks[0].verdict == "pass":

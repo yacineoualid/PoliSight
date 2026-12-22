@@ -110,9 +110,9 @@ evaluation:
     external_factors:
       - {text: {en: Weather and heating demand vary from year to year}}
   indicators:
-    - {id: IND1, label: {en: PM10 annual mean by district}, dataset: air_by_district, variable: pm10_mean,
+    - {id: IND1, label: {en: PM10 annual mean by district, fr: moyenne annuelle de PM10 par district}, dataset: air_by_district, variable: pm10_mean,
        unit: "µg/m³", direction: decrease}
-    - {id: IND2, label: {en: PM10 national monthly mean}, dataset: national_air,
+    - {id: IND2, label: {en: PM10 national monthly mean, fr: moyenne mensuelle nationale de PM10}, dataset: national_air,
        variable: pm10_national, unit: "µg/m³", direction: decrease}
   questions:
     - id: EQ1
@@ -122,14 +122,40 @@ evaluation:
     - id: EQ2
       criterion: effectiveness
       type: effect_on_outcome
-      text: {en: "Did the regulation lower particulate concentration in the regulated districts?"}
+      text:
+        en: "Did the regulation lower particulate concentration in the regulated districts?"
+        fr: "La réglementation a-t-elle abaissé la concentration de particules dans les districts réglementés ?"
       nodes: [R1]
       primary_outcome: IND1
-      secondary_outcomes: [IND2]
     - id: EQ3
       criterion: relevance
       type: reach_and_structure
       text: {en: "Which vehicle owners does the restriction reach?"}
+    - id: EQ4
+      criterion: effectiveness
+      type: effect_on_outcome
+      text:
+        en: "Did particulate concentration fall in the country as a whole after the regulation?"
+        fr: "La concentration de particules a-t-elle baissé dans l'ensemble du pays après la réglementation ?"
+      nodes: [R1]
+      primary_outcome: IND2
+
+# Analyses proposed for the plan. Nothing runs before the plan is locked.
+designs:
+  - question: EQ2
+    method: impact.did
+    dataset: air_by_district
+    primary_outcome: IND1
+  # The same question by a second design: each district against a weighted average of others.
+  - question: EQ2
+    method: impact.synthetic_control
+    dataset: air_by_district
+    primary_outcome: IND1
+  # The national series has no comparison: anything else that changed in 2021 is counted with it.
+  - question: EQ4
+    method: impact.its
+    dataset: national_air
+    primary_outcome: IND2
 
 privacy:
   profile: generic_minimum_cell
