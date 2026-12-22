@@ -11,6 +11,8 @@ const SHAPES = ["register", "linked", "unit_panel", "place_panel", "time_series"
 const PERIODIC = ["unit_panel", "place_panel", "time_series"];
 // When a column was recorded, for the roles that leave no doubt.
 const MOMENT: Record<string, string> = { covariate: "before", equity_dimension: "before", stratum: "before", running_variable: "before", treatment: "policy", treatment_received: "policy", outcome: "after" };
+// Whom a policy covers, for the assignments that are not decided unit by unit.
+const LEVEL: Record<string, string> = { place_based: "place", universal: "everyone" };
 const PERIODS = ["year", "quarter", "month", "week", "day"];
 type Policy = Record<string, unknown> & {
   title?: Localised; summary?: Localised; kind?: string; timing?: { announced?: string; start?: string; end?: string };
@@ -65,7 +67,7 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
   const put = (patch: Partial<Policy>) => set({ ...content, policy: { ...policy, ...patch } });
   const timing = policy.timing ?? {}, assignment = policy.assignment ?? {};
   const mechanism = assignment.mechanism ?? "undeclared";
-  const assign = (next: string) => put({ assignment: { mechanism: next,
+  const assign = (next: string) => put({ ...(policy.applies_to ? { applies_to: { ...policy.applies_to, level: LEVEL[next] ?? "unit" } } : {}), assignment: { mechanism: next,
     ...(next === "randomised" ? { randomisation: { level: "unit", compliance: "full" } } : {}),
     ...(next === "threshold" ? { threshold: { running_variable: "", cutoff: 0, side: "below" } } : {}),
     ...(next === "phased_rollout" ? { rollout: { level: "place", order_decided_by: "unknown" } } : {}) } });
@@ -104,17 +106,21 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
       <div className="row">{(["announced", "start", "end"] as const).map((name) => (
         <Field key={name} label={t(name === "announced" ? "announced" : name === "start" ? "startDate" : "endDate")}>
           <input type="date" name={name} value={timing[name] ?? ""} onChange={(e) => { const next = { ...timing, [name]: e.target.value }; if (!e.target.value) delete next[name]; put({ timing: next }); }} /></Field>))}</div>
+      <Field label={t("policyCovers")}><input name="covers" value={said(policy.applies_to?.eligibility?.text, lang)} maxLength={600}
+        onChange={(e) => put({ applies_to: { level: LEVEL[mechanism] ?? "unit", eligibility: { ...policy.applies_to?.eligibility, text: write(policy.applies_to?.eligibility?.text, lang, e.target.value) } } })} /></Field>
       <Field label={t("assignment")} help={t("assignmentHelp")}><select name="mechanism" value={mechanism} onChange={(e) => assign(e.target.value)}>
         {vocabulary.mechanisms.map((name) => <option key={name} value={name}>{name === "undeclared" ? t("undeclared") : tk("assigned_", name)}</option>)}</select></Field>
       {mechanism === "randomised" && <div className="row">
         <Field label={t("drawnBy")}><select value={lottery.level} onChange={(e) => detail("randomisation", { level: e.target.value })}><option value="unit">{t("unitByUnit")}</option><option value="cluster">{t("byGroup")}</option></select></Field>
         <Field label={t("compliance")}><select value={lottery.compliance} onChange={(e) => detail("randomisation", { compliance: e.target.value })}><option value="full">{t("complianceFull")}</option><option value="partial">{t("compliancePartial")}</option></select></Field></div>}
       {mechanism === "threshold" && <div className="row">
-        <Field label={t("runningVariable")}><input value={threshold.running_variable ?? ""} onChange={(e) => detail("threshold", { running_variable: e.target.value })} /></Field>
+        <Field label={t("runningVariable")}><input list="variables" value={threshold.running_variable ?? ""} onChange={(e) => detail("threshold", { running_variable: e.target.value })} /></Field>
         <Field label={t("cutoff")}><input inputMode="decimal" defaultValue={threshold.cutoff ?? ""} onBlur={(e) => detail("threshold", { cutoff: Number(e.target.value) })} /></Field>
         <Field label={t("entitledSide")}><select value={threshold.side} onChange={(e) => detail("threshold", { side: e.target.value })}><option value="below">{t("below")}</option><option value="above">{t("above")}</option></select></Field></div>}
-      {mechanism === "phased_rollout" && <Field label={t("orderDecided")}><select value={rollout.order_decided_by} onChange={(e) => detail("rollout", { order_decided_by: e.target.value })}>
-        {["lottery", "criteria", "convenience", "unknown"].map((name) => <option key={name} value={name}>{tk("order_", name)}</option>)}</select></Field>}
+      {mechanism === "phased_rollout" && <div className="row"><Field label={t("phasedBy")}><select value={rollout.level} onChange={(e) => detail("rollout", { level: e.target.value })}>
+        <option value="place">{t("placeByPlace")}</option><option value="unit">{t("unitByUnit")}</option></select></Field><Field label={t("orderDecided")}><select value={rollout.order_decided_by} onChange={(e) => detail("rollout", { order_decided_by: e.target.value })}>
+        {["lottery", "criteria", "convenience", "unknown"].map((name) => <option key={name} value={name}>{tk("order_", name)}</option>)}</select></Field></div>}
+      <datalist id="variables">{(content.tables ?? []).flatMap((table) => table.columns).filter((c) => c.use).map((c) => <option key={c.name} value={c.name} />)}</datalist>
       <Lines title={t("objectives")} items={policy.objectives ?? []} add={t("addObjective")} onChange={(objectives) => put({ objectives })}
         make={() => ({ id: nextId("O", policy.objectives ?? []), text: { en: "" } })}>
         {(item, change) => <input aria-label={t("objectives")} value={said(item.text, lang)} onChange={(e) => change({ text: write(item.text, lang, e.target.value) })} />}</Lines>
@@ -320,7 +326,7 @@ function QuestionsStep(props: Common) {
         {(item, change) => <>{(["source", "target"] as const).map((end) => <select key={end} aria-label={t(end === "source" ? "fromNode" : "leadsTo")} value={item[end]} onChange={(e) => change({ [end]: e.target.value })}>{theory.nodes.map((n) => <option key={n.id}>{n.id}</option>)}</select>)}
           <input aria-label={t("assumption")} placeholder={t("assumption")} value={said(item.assumption, lang)} onChange={(e) => change({ assumption: e.target.value ? write(item.assumption, lang, e.target.value) : {} })} /></>}</Lines>}
       <fieldset><legend>{t("eligibilityRule")}</legend><p className="muted">{t("eligibilityHelp")}</p>
-        <RuleEditor rule={policy.applies_to?.eligibility?.rule} variables={recorded} onChange={(rule) => set({ ...content, policy: { ...policy, applies_to: rule ? { level: "unit", eligibility: { rule } } : undefined } })} /></fieldset>
+        <RuleEditor rule={policy.applies_to?.eligibility?.rule} variables={recorded} onChange={(rule) => set({ ...content, policy: { ...policy, applies_to: { level: policy.applies_to?.level ?? "unit", eligibility: { ...policy.applies_to?.eligibility, rule } } } })} /></fieldset>
       <CostsFields {...props} />
     </section>
   );
@@ -383,7 +389,7 @@ function CheckStep({ draft, onCreated, saved }: { draft: number; onCreated: () =
       {found && <div data-testid="check-result">
         <p><Badge tone="validated">{t("dataReady")}</Badge> {found.units > 0 && t("unitsRead", { n: found.units })}</p>
         <ul>{Object.entries(found.datasets).map(([name, item]) => <li key={name}>{name}: {Object.entries(item).filter(([k]) => k !== "shape").map(([k, v]) => `${v} ${tk("count_", k)}`).join(", ")}</li>)}</ul>
-        {found.undeclared.length > 0 && <p className="muted">{t("undeclared")}: {found.undeclared.join(", ")}. {t("undeclaredHelp")}</p>}
+        {found.undeclared.length > 0 && <p className="muted">{t("undeclared")}: {found.undeclared.map((name) => tk("part_", name)).join(", ")}. {t("undeclaredHelp")}</p>}
         {found.questions === 0 && <p className="muted">{t("noQuestionYet")}</p>}
         <details><summary>{t("journal")}</summary><DataTable columns={["step", "source", "message", "counts"]} rows={found.journal.map((e) => ({ step: e.step, source: e.source, message: e.message, counts: Object.entries(e.counts).map(([k, v]) => `${k} ${v}`).join(", ") }))} /></details></div>}
     </section>

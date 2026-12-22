@@ -126,14 +126,18 @@ function GuidedStudy() {
 function Drafts() {
   const { t, date } = useI18n();
   const [drafts, reload] = useLoad(api.studyDrafts, []);
-  const open = drafts.state === "ready" ? drafts.data.filter((draft) => draft.study === null) : [];
-  if (open.length === 0) return null;
+  const all = drafts.state === "ready" ? drafts.data : [];
+  const open = all.filter((draft) => draft.study === null), created = all.filter((draft) => draft.study !== null);
+  if (all.length === 0) return null;
   return (
     <section className="card" data-testid="drafts"><h2>{t("beingPrepared")}</h2>
-      <div className="table-wrap"><table><tbody>{open.map((draft) => (
+      {open.length > 0 && <div className="table-wrap"><table><tbody>{open.map((draft) => (
         <tr key={draft.id}><td><a href={`#/drafts/${draft.id}`}>{draft.title}</a></td>
           <td className="muted">{draft.created_by} · {date(draft.updated_at.includes("+") ? draft.updated_at : `${draft.updated_at}Z`)}</td>
-          <td><button type="button" onClick={() => { void api.dropDraft(draft.id).then(reload); }}>{t("delete")}</button></td></tr>))}</tbody></table></div>
+          <td><button type="button" onClick={() => { void api.dropDraft(draft.id).then(reload); }}>{t("delete")}</button></td></tr>))}</tbody></table></div>}
+      {created.length > 0 && <details data-testid="created"><summary>{t("alreadyCreated", { n: created.length })}</summary>
+        <p className="muted">{t("createdHelp")}</p>
+        <ul className="plain">{created.map((draft) => <li key={draft.id}><a href={`#/drafts/${draft.id}`}>{draft.title}</a></li>)}</ul></details>}
     </section>
   );
 }

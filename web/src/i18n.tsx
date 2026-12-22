@@ -298,7 +298,7 @@ tab_questions: "Questions", tab_policy: "Policy", recommendations: "Recommendati
   voicesNote: "{n} contributions. Their text is read by analysts only, and each reading is recorded. Contact details and listed names have been removed.",
   codebook: "Codebook",
   noCodebook: "A codebook says which subjects are looked for. Nothing is coded before a person approves one.",
-  codebookApproved: "Approved by {who}: {n} codes.", proposeCodebook: "Have the model propose one",
+  codebookApproved: "Approved by {who}. Codes: {n}.", proposeCodebook: "Have the model propose one",
   writeCodebook: "Write the codebook", changeCodebook: "Write another codebook",
   codebookHelp: "Write the definitions in your own words. A definition that repeats a contribution is refused.",
   codeId: "Short name (letters, digits, _)", codeLabel: "Label", codeDefinition: "Definition",
@@ -323,6 +323,13 @@ tab_questions: "Questions", tab_policy: "Policy", recommendations: "Recommendati
   uploadsSetting: "This is set when the server starts (--no-upload).", size: "Size", age: "Added",
   noUploads: "No file has been uploaded.", embeddingModel: "Model for searching documents (optional)",
   toSay: "to say", unsaid: "Columns still to date: {n}. A result taken for a characteristic would distort everything that follows.", allBefore: "All of these were recorded before the policy", planStopped: "The analyses stopped:", planAgain: "Run them again",
+  themesWritten: "The themes are written as findings, for a reviewer to decide on:", phasedBy: "Rolled out",
+  placeByPlace: "place by place", part_kind: "kind",
+  part_applies_to: "who or what it covers", "part_timing.start": "start",
+  "part_assignment.mechanism": "how it is assigned", part_objectives: "objectives",
+  part_intended_outcomes: "expected results", part_costs: "costs",
+  alreadyCreated: "Already created: {n}",
+  createdHelp: "A created study does not change. Open what was declared, correct it, and create it again: you get another study.",
 };
 
 type Key = keyof typeof en;
@@ -597,7 +604,7 @@ const fr: Record<Key, string> = {
   dataUsed: "Données", primaryOutcome: "Résultat principal", secondaryOutcomes: "Résultats secondaires",
   subgroups: "Groupes à examiner séparément", parameters: "Paramètres", alpha: "Risque accepté de fausse alerte",
   multiplicity: "Correction pour tests multiples", multiplicity_holm: "Holm", multiplicity_bh: "Benjamini-Hochberg",
-  multiplicity_none: "aucune", noneChosen: "aucun", addAnalysis: "Ajouter une analyse",
+  multiplicity_none: "aucune", noneChosen: "aucun(e)", addAnalysis: "Ajouter une analyse",
   removeAnalysis: "Retirer cette analyse", checkPlan: "Vérifier le plan", planHolds: "Le plan peut être verrouillé.",
   amendsPlan: "Modifie le plan d'une autre exécution", amendReason: "Raison de la modification",
   keptAsDeclared: "(gardé tel que déclaré)",
@@ -633,7 +640,7 @@ const fr: Record<Key, string> = {
   voicesNote: "{n} contributions. Leur texte n'est lu que par les analystes, et chaque lecture est enregistrée. Les coordonnées et les noms de la liste ont été retirés.",
   codebook: "Grille de codage",
   noCodebook: "Une grille dit quels sujets sont recherchés. Rien n'est codé avant qu'une personne ne l'approuve.",
-  codebookApproved: "Approuvée par {who} : {n} codes.", proposeCodebook: "Faire proposer une grille par le modèle",
+  codebookApproved: "Approuvée par {who}. Codes : {n}.", proposeCodebook: "Faire proposer une grille par le modèle",
   writeCodebook: "Écrire la grille", changeCodebook: "Écrire une autre grille",
   codebookHelp: "Rédigez les définitions avec vos propres mots. Une définition qui reprend une contribution est refusée.",
   codeId: "Nom court (lettres, chiffres, _)", codeLabel: "Libellé", codeDefinition: "Définition",
@@ -660,6 +667,13 @@ const fr: Record<Key, string> = {
   uploadsSetting: "Ce réglage se fait au démarrage du serveur (--no-upload).", size: "Taille", age: "Ajouté",
   noUploads: "Aucun fichier n'a été envoyé.", embeddingModel: "Modèle pour la recherche documentaire (facultatif)",
   toSay: "à préciser", unsaid: "Colonnes encore à dater : {n}. Un résultat pris pour une caractéristique fausserait toute la suite.", allBefore: "Toutes ont été relevées avant la politique", planStopped: "Les analyses se sont arrêtées :", planAgain: "Les relancer",
+  themesWritten: "Les thèmes sont écrits comme constats, sur lesquels un relecteur se prononce :", phasedBy: "Déploiement",
+  placeByPlace: "lieu par lieu", part_kind: "nature",
+  part_applies_to: "qui ou quoi est couvert", "part_timing.start": "début",
+  "part_assignment.mechanism": "mode d'attribution", part_objectives: "objectifs",
+  part_intended_outcomes: "effets attendus", part_costs: "coûts",
+  alreadyCreated: "Déjà créées : {n}",
+  createdHelp: "Une étude créée ne change pas. Ouvrez ce qui a été déclaré, corrigez-le et créez à nouveau : vous obtenez une autre étude.",
 };
 
 const STRINGS: Record<Lang, Record<Key, string>> = { en, fr };

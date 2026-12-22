@@ -22,7 +22,7 @@ MANY = 0.95  # share of distinct values above which a column may identify a row
 TYPES = ("number", "yes_no", "date", "label", "text", "empty")
 # Words of a header that announce something personal, in English, French and Arabic.
 PERSONAL = re.compile(
-    r"\b(?:names?|surnames?|noms?|prenoms?|raison sociale|denomination|phones?|mobiles?|tel(?:ephones?)?"
+    r"\b(?:names?|surnames?|noms?|prenoms?|raison sociale|denomin\w*|phones?|mobiles?|tel(?:ephones?)?"
     r"|e ?mails?|courriels?|address(?:es)?|adresses?|passports?|passeports?|nin|nif|iban|rib|ssn|cin)\b"
     r"|الاسم|اللقب|الهاتف|العنوان", re.IGNORECASE)
 # Words that announce a number given to a row: an identifier when nearly every value is different.

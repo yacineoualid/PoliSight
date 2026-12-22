@@ -32,10 +32,12 @@ droite), en thème clair ou sombre. Une session dure huit heures.
 
 ## Analyste
 
-1. **Créer une étude.** Études, Nouvelle étude. Choisissez le pack d'étude qui
-   décrit vos sources et le répertoire, sur le serveur, qui contient les
-   fichiers. Les fichiers ne sont jamais téléversés depuis le navigateur :
-   demandez à votre administrateur où les déposer.
+1. **Créer une étude.** Études, Nouvelle étude. Deux façons :
+   - *Décrire une politique et ajouter des fichiers* : étape par étape, sans écrire
+     de fichier. Voir « Créer une étude dans le navigateur » plus bas ;
+   - *À partir d'un pack d'étude* : choisissez le pack qui décrit vos sources et le
+     répertoire, sur le serveur, qui contient les fichiers. Demandez à votre
+     administrateur où les déposer.
 2. **Lancer une exécution.** L'exécution prépare les données (nettoyage,
    appariement, pseudonymisation), les analyse et écrit les rapports. Elle
    prend de quelques secondes à quelques minutes. Une exécution n'est jamais
@@ -62,9 +64,46 @@ droite), en thème clair ou sombre. Une session dure huit heures.
    Attendez d'abord la signature de l'expert : le modèle ne reçoit alors que
    des constats validés.
 
-Le travail au niveau des unités (par exemple la file de revue des
-appariements) se fait sur le serveur, en ligne de commande, jamais dans le
-navigateur.
+Aucun écran ne montre la ligne d'une unité. Deux pages réservées aux analystes montrent
+toutefois des noms ou des textes, et chaque ouverture est enregistrée : *Noms non rapprochés* et
+*Contributions*.
+
+## Créer une étude dans le navigateur (analyste)
+
+Cinq étapes. Chacune est enregistrée quand vous passez à la suivante, et vous pouvez y revenir
+plus tard : l'étude figure sous *Études en préparation*.
+
+1. **Politique.** Son nom, ses dates, et comment il a été décidé qui la reçoit. C'est ce dernier
+   champ qui rend une méthode d'évaluation possible ou non. Si votre organisation exploite un
+   modèle local, vous pouvez coller un décret ou une circulaire : des valeurs sont proposées avec
+   les mots qui les appuient, et rien n'est rempli avant que vous ne l'acceptiez.
+2. **Fichiers.** Envoyez les données (CSV, Excel) et les textes de la politique (PDF, Word, HTML,
+   texte), puis dites ce qu'est une ligne de chaque fichier : une unité du registre, un complément
+   sur ces unités, une unité ou un lieu à une période, une réponse d'enquête, une contribution
+   écrite. Si les en-têtes ne sont pas sur la première ligne, dites combien de lignes les précèdent.
+3. **Colonnes.** *Lire les colonnes* donne leurs types et leurs effectifs, sans aucune valeur.
+   - Cochez toute colonne qui nomme ou numérote une personne ou une organisation. Certaines sont
+     cochées pour vous ; vérifiez-les toutes. Ces colonnes sont remplacées par un code.
+   - Dites quand chaque colonne a été relevée : avant la politique, par elle ou après elle. Un
+     résultat pris pour une caractéristique fausserait toute la suite : ce n'est donc jamais supposé.
+   - *Montrer les valeurs fréquentes* aide ensuite pour les autres : seulement les valeurs que
+     partagent cinq lignes ou plus, et des quartiles.
+   - Le modèle local peut proposer des rôles. Vous les acceptez un par un.
+   - Un complément est rattaché au registre par une clé commune, ou par des noms écrits de
+     plusieurs façons.
+4. **Questions.** Indicateurs, questions d'évaluation, théorie du changement. Si vous les avez : la
+   règle qui dit qui est éligible, nécessaire pour en simuler une autre, et les coûts, nécessaires
+   aux analyses de coût. Donnez chaque chiffre avec sa source.
+5. **Vérifier et créer.** Les données sont préparées une fois, dans un espace qui est effacé, et
+   vous voyez le décompte de ce qui a été fait. Créez ensuite l'étude et lancez une exécution.
+
+Une étude créée ne se modifie pas. Pour changer ce qui a été déclaré, rouvrez-la sous *Déjà
+créées*, corrigez et créez à nouveau : vous obtenez une autre étude, et les exécutions de la
+première gardent leur sens.
+
+**Noms non rapprochés.** Quand des fichiers sont rattachés par le nom, les noms qui n'ont trouvé
+aucune unité sont listés avec les plus proches. Choisissez l'unité que vous reconnaissez, ou dites
+qu'il n'y en a pas. Vos décisions s'appliquent à la prochaine exécution de l'étude.
 
 ## Expert relecteur
 
@@ -122,10 +161,16 @@ d'évaluation que PoliSight connaît et indique, pour cette étude, si chacun
 est possible, possible sous conditions ou impossible, avec la raison et les
 données qui changeraient la réponse. Les verdicts viennent d'une table de
 règles, non d'un modèle ; leurs seuils sont des conventions. Aucun effet n'y
-est estimé. En dessous, *Analyses prévues* énumère les analyses que propose le pack
-d'étude. **Verrouiller le plan et l'exécuter** enregistre le plan avec son empreinte et son
-heure avant l'analyse des résultats, puis estime les effets ; un plan verrouillé ne peut
-plus être modifié, et une exécution porte un seul plan.
+est estimé.
+
+L'onglet *Plan d'analyse* part des analyses que propose l'étude, s'il y en a. Ajoutez-en,
+changez-les ou retirez-en : la question, la méthode (avec le verdict du conseil à côté), les
+résultats, les groupes à examiner séparément, les paramètres. *Vérifier le plan* dit ce qui
+manque. **Verrouiller le plan et l'exécuter** enregistre le plan avec son empreinte et son heure
+avant l'analyse des résultats, puis estime les effets. Un plan verrouillé ne peut plus être
+modifié, et une exécution porte un seul plan. Pour changer d'avis, lancez une autre exécution,
+choisissez *Modifie le plan d'une autre exécution* et donnez la raison : les deux plans sont
+conservés.
 
 Lorsqu'un plan compare des périodes ou des unités autour d'un seuil, l'effet est
 accompagné d'un graphique :
@@ -159,6 +204,10 @@ qui concevraient l'évaluation.
 
 ## Changements de règle et rapport coût-résultat (analyste, expert relecteur)
 
+Pour écrire une autre règle, ajoutez une analyse avec la méthode « Simulation d'un changement de
+règle » dans l'onglet *Plan d'analyse* : chaque condition est une variable, une comparaison et une
+valeur.
+
 Lorsque le pack d'étude déclare d'autres règles, un constat dit combien d'unités
 entreraient et sortiraient, qui elles sont par groupe, et ce que cela coûterait. La
 simulation est statique : personne ne change ce qu'il fait. Quand peu d'unités
@@ -183,14 +232,13 @@ saisi : il n'appuie aucune recommandation.
 
 ## Documents et réponses ouvertes (analyste, expert relecteur)
 
-Dans cette version, l'analyste travaille sur les deux en ligne de commande ; les constats
-sont examinés dans l'application comme tous les autres.
+Les deux se font aussi sur le serveur, avec `polisight library` et `polisight qual`.
 
-**Questions aux documents** (`polisight library`). Les documents que déclare le pack d'étude
-sont lus à la préparation des données ; on peut en ajouter. Ce sont des textes de politique
+**Onglet *Documents*.** Les documents que déclare l'étude sont lus à la préparation des
+données ; on peut y en ajouter. Ce sont des textes de politique
 publique : un fichier qui contient des données personnelles n'y a pas sa place. Une réponse
 donne des énoncés, chacun avec les mots exacts du document et leur emplacement. L'analyste
-garde les réponses qui méritent un examen.
+garde les réponses qui méritent un examen : elles deviennent des constats.
 
 Le relecteur compare l'énoncé avec les mots placés dessous. L'application a vérifié que ces
 mots figurent dans le document et qu'aucun chiffre n'a été ajouté. Elle ne peut pas vérifier
@@ -198,18 +246,18 @@ qu'ils appuient l'énoncé. « Non trouvé dans les documents » veut dire que l
 modèle n'ont rien trouvé, non que rien n'est écrit : regardez les passages les plus proches,
 et reposez la question avec les mots des documents.
 
-**Réponses ouvertes** (`polisight qual`), dans cet ordre :
+**Onglet *Contributions***, pour les réponses ouvertes, dans cet ordre :
 
-1. `propose` (facultatif) : le modèle ébauche une grille de codage à partir d'un échantillon.
-   Réécrivez-la : un sujet par code, une définition dans vos propres mots.
-2. `approve` : une personne approuve la grille en son nom. Une définition qui reprend une
-   contribution est refusée, car les définitions sont imprimées.
-3. `code` : le modèle donne à chaque contribution des codes de la liste, ou aucun.
-4. `sample` : écrit dans un tableau 100 contributions tirées au sort. Une personne qui n'a
-   pas vu les codes du modèle le remplit. Il en faut au moins 50.
-5. `agreement` : compare les deux codages. Le kappa vaut 1 quand ils s'accordent toujours, et
-   0 quand ils ne s'accordent pas plus que par hasard. Sous 0,60, le thème est non crédible.
-6. `run --method qualitative.themes` : écrit les constats.
+1. *Grille de codage*. Le modèle peut en ébaucher une à partir d'un échantillon. Réécrivez-la : un
+   sujet par code, une définition dans vos propres mots. Vous l'approuvez en votre nom. Une
+   définition qui reprend une contribution est refusée, car les définitions sont imprimées.
+2. *Codage par le modèle local*. Il donne à chaque contribution des codes de la liste, ou aucun.
+3. *Codage d'un échantillon par une personne*. 100 contributions tirées au sort sont montrées l'une
+   après l'autre. Il en faut au moins 50. Tant que l'échantillon n'est pas terminé, l'application ne
+   montre rien de ce que le modèle a donné.
+4. *Accord*. Le kappa vaut 1 quand les deux codages s'accordent toujours, et 0 quand ils ne
+   s'accordent pas plus que par hasard. Sous 0,60, le thème est non crédible. Écrivez ensuite les
+   thèmes comme constats.
 
 Si l'accord est faible, c'est le plus souvent que la définition n'est pas claire. Corrigez la
 grille, approuvez-la, codez à nouveau et tirez un nouvel échantillon : l'ancien a servi à
@@ -220,9 +268,8 @@ répondent à une consultation ne sont pas un échantillon des personnes concern
 l'accord n'est pas évalué reste candidat : un relecteur ne peut pas l'accepter, et peut signer
 la revue sans lui.
 
-L'analyste peut lire les contributions d'un code (`polisight qual read`). Elles sont écrites
-dans un fichier sur le serveur, et cette lecture est notée. Les relecteurs et les décideurs ne
-les voient pas, et aucune ne peut être citée.
+Une fois l'échantillon codé, l'analyste peut lire les contributions d'un code. Cette lecture est
+enregistrée. Les relecteurs et les décideurs ne les voient pas, et aucune ne peut être citée.
 
 ## L'étude par question, et le suivi des recommandations (tous les rôles d'étude)
 

@@ -80,13 +80,40 @@ async function openRun(page, tab, selector) {
 
   await signIn(page, SECOND, "analyst");
   // The proposed plan is locked and run, then the first effect is shown with its chart.
-  await openRun(page, "plan", '[data-testid="plan-card"]');
+  await openRun(page, "advisor", '[data-testid="advisor-designs"]');
   await shot("advisor");
+  await openTab(page, "plan", '[data-testid="plan-editor"]');
   if (await page.locator('[data-testid="lock-plan"]').count()) await page.click('[data-testid="lock-plan"]');
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
   await openTab(page, "findings", '[data-testid="effect"]');
   await page.evaluate(() => window.scrollTo(0, document.querySelector("article.finding").offsetTop - 80));
   await shot("effect");
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // A study declared on screen, from an invented file.
+  const row = (i) => [`${1000 + i}`, `Person ${i % 90}`, ["North", "South", "Coast"][i % 3], 18 + ((i * 7) % 40), ["yes", "no"][i % 2],
+    ["yes", "no", "yes"][i % 3], (i * 13) % 11].join(",");
+  const rows = ["File number,Name,Region,Age,Training offered,Employed after one year,Months of unemployment before",
+    ...Array.from({ length: 240 }, (_, i) => row(i))];
+  await page.goto(`${SECOND}/#/`);
+  await page.click('[data-testid="new-study-button"]');
+  await page.fill('[data-testid="guided-study"] input[name="title"]', "Training for jobseekers");
+  await page.click('[data-testid="guided-study"] button[type="submit"]');
+  await page.click('[data-testid="go-files"]');
+  await page.setInputFiles('[data-testid="send-files"]', { name: "register.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n")) });
+  await page.locator('[data-testid="shape"]').selectOption("register");
+  await page.click('[data-testid="go-columns"]');
+  await page.click('[data-testid="read-columns"]');
+  await page.waitForSelector('[data-testid="column"]');
+  for (const [header, role] of [["Region", "equity_dimension"], ["Age", "covariate"], ["Training offered", "treatment"],
+    ["Employed after one year", "outcome"]]) {
+    await page.locator(`[data-header="${header}"] td:nth-child(6) select`).selectOption(role);
+  }
+  await page.click('[data-testid="show-values"]');
+  await page.waitForFunction(() => document.querySelector('[data-header="Region"] small').innerText.includes("("));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await shot("builder");
   await browser.close();
   console.log(`screenshots written to ${OUT}`);
 })().catch((error) => { console.error(error); process.exit(1); });

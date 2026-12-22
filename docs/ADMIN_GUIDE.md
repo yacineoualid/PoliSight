@@ -137,9 +137,24 @@ the `polisight_frontend` bridge and whose destination is not that address.
 
 ## 6. Data and studies
 
-Source files are read from the data directory, on the server. Nothing is
-uploaded through a browser. An analyst creates a study by naming a study pack
-and a sub-directory of `/data`; a path outside it is refused.
+Source files reach the server in two ways:
+
+- **From the data directory.** An analyst names a study pack and a sub-directory of
+  `/data`; a path outside it is refused.
+- **Through the browser.** An analyst sends files when creating a study step by step.
+  They are written as they were sent under `home` (`uploads/draft-N`), readable by the
+  service account only, and never served back. Their type and size (200 MB at most) are
+  checked, and the audit log keeps their hash.
+
+Uploaded files are raw data with identifiers. Under Administration, *Uploaded files*
+lists their names, sizes and dates, never their content, and lets you delete them once the
+runs that are needed are made. A study whose files were deleted keeps its runs but cannot
+start another. To refuse uploads, add `--no-upload` to the `serve` command (section 4 shows
+where). A reverse proxy has its own limit on the size of a request; with nginx, set
+`client_max_body_size 200m`.
+
+Studies created in the browser are study packs like the others, under `home`
+(`packs/<name>/pack.yaml`). They hold declarations and names of columns, no data.
 
 Each run writes to its own directory under `home` (`runs/study-N/run-M`) and
 has its own vault (`vaults/study-N/run-M`). The vault holds the encrypted
@@ -155,8 +170,8 @@ it is allowed, lowering it under five is refused.
 
 | Role | Can |
 |---|---|
-| administrator | manage accounts, read the audit log, configure the model server; sees no study content |
-| analyst | create studies and runs, read aggregate results and the preparation journal, compare runs, request drafts, download reports |
+| administrator | manage accounts, read the audit log, configure the model server, list and delete uploaded files; sees no study content |
+| analyst | create studies (uploads included), plans and runs, work on documents and contributions, decide on unmatched names, read aggregate results and the preparation journal, compare runs, request drafts, download reports |
 | reviewer | name, accept, amend or reject each finding, sign off a run, accept or reject drafted texts, download reports |
 | decision-maker | read validated findings, accepted texts and the reports of runs that a reviewer signed off |
 
@@ -184,8 +199,11 @@ its address and the local model tag under Administration, Language model.
 PoliSight refuses an address that is not private or local, and a tag that
 routes to a hosted service. `docs/LLM.md` describes the set-up, including the
 installation of model weights without internet access. The model receives
-validated aggregate findings only, and its texts stay drafts until a reviewer
-accepts them.
+validated aggregate findings, passages of policy documents, contributions without contact
+details, and summaries of columns (headers, types, counts, values shared by five rows or
+more, never of a column that identifies somebody). Its texts stay drafts until a reviewer
+accepts them. A second tag, for an embedding model, improves the search in documents; it is
+optional.
 
 The model server is not part of the Compose stack: it needs a GPU and its own
 operating rules, and its weights are the organisation's to obtain.
@@ -247,3 +265,4 @@ the Pango library from the system packages; HTML and Word reports do not.
 | `POLISIGHT_PASSWORD` | password for `admin create-user` and `demo` when no terminal is attached; prefer the prompt |
 | `--secure-cookies` | mark the session cookie `Secure`; required behind TLS |
 | `--data-root` | directories in which a study may name its data |
+| `--no-upload` | refuse files sent from the browser |

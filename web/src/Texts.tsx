@@ -177,6 +177,7 @@ export function VoicesTab({ run, me, onChange }: { run: number; me: Me; onChange
   const [state, reload] = useLoad(() => api.voices(run), [run]);
   const [editing, setEditing] = useState(false);
   const [coding, setCoding] = useState(false);
+  const [written, setWritten] = useState(false);
   const [job, error, start, setError] = useJob(() => { reload(); onChange(); });
   const analyst = me.role === "analyst";
   return (
@@ -186,13 +187,14 @@ export function VoicesTab({ run, me, onChange }: { run: number; me: Me; onChange
         <>
           <p className="note">{t("voicesNote", { n: data.contributions })}</p>
           <Progress job={job} error={error} />
-          <section className="card" data-testid="codebook">
+          {written && <p className="note" data-testid="themes-written">{t("themesWritten")} <a href={`#/runs/${run}/findings`}>{t("tab_findings")}</a></p>}
+          <section className="card" data-testid="codebook" data-proposed={data.proposal?.length ?? 0}>
             <h2>1. {t("codebook")}</h2>
             {data.codebook ? <><p className="muted">{t("codebookApproved", { who: data.codebook.approved_by, n: data.codebook.codes.length })}</p>
               <ul>{data.codebook.codes.map((c) => <li key={c.id}><strong>{pick(c.label)}</strong>. {c.definition}</li>)}</ul></> : <p className="muted">{t("noCodebook")}</p>}
             {analyst && !editing && <div className="actions">
               {data.llm && !data.codebook && <button type="button" disabled={job !== null} data-testid="propose" onClick={() => void start(() => api.proposeCodebook(run))}>{t("proposeCodebook")}</button>}
-              <button type="button" data-testid="edit-codebook" onClick={() => setEditing(true)}>{t(data.codebook ? "changeCodebook" : "writeCodebook")}</button></div>}
+              <button type="button" disabled={job !== null} data-testid="edit-codebook" onClick={() => setEditing(true)}>{t(data.codebook ? "changeCodebook" : "writeCodebook")}</button></div>}
             {editing && <CodebookEditor run={run} start={data.codebook?.codes ?? data.proposal ?? []} onDone={() => { setEditing(false); reload(); }} />}
           </section>
           {data.codebook && <section className="card" data-testid="coding">
@@ -217,9 +219,9 @@ export function VoicesTab({ run, me, onChange }: { run: number; me: Me; onChange
                 <tr key={row.code}><td>{label(row.code)}</td><td className="num">{row.contributions}</td><td className="num">{row.kappa === null ? "–" : num(row.kappa, 2)}</td>
                   <td><Badge tone={row.kappa === null ? "candidate" : row.kappa >= data.min_kappa ? "validated" : "rejected"}>
                     {t(row.kappa === null ? "notAssessed" : row.kappa >= data.min_kappa ? "enough" : "notEnough")}</Badge></td></tr>))}</tbody></table></div>
-            {analyst && <button type="button" className="primary" disabled={job !== null} data-testid="write-themes" onClick={() => void start(() => api.writeThemes(run))}>{t("writeThemes")}</button>}
+            {analyst && <button type="button" className="primary" disabled={job !== null} data-testid="write-themes" onClick={() => void start(() => api.writeThemes(run)).then(() => setWritten(true))}>{t("writeThemes")}</button>}
           </section>}
-          {analyst && data.coding?.complete && <ReadCode run={run} state={data} />}
+          {analyst && data.agreement.length > 0 && <ReadCode run={run} state={data} />}
         </>);
     }}</Async>
   );

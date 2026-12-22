@@ -272,3 +272,33 @@ def test_a_draft_refuses_what_a_pack_would_refuse() -> None:
         Draft.model_validate(twice)
     assert study_identifier("Évaluation 2024 : l'aide") == "evaluation_2024_l_aide"
     assert study_identifier("2024") == "s_2024" and study_identifier("تقييم") == "study"
+
+
+def test_costs_and_rules_are_declared_without_a_file(letters: Path, tmp_path: Path) -> None:
+    raw = trial(next(letters.glob("*.csv")).name)
+    raw["policy"] |= {
+        "applies_to": {"level": "unit", "eligibility": {"rule": {"var": "years_registered", "op": ">=",
+                                                                 "value": 2}}},
+        "costs": {"currency": "EUR", "price_year": 2024, "items": [
+            {"id": "c1", "label": {"en": "Letters"}, "by_year": {"2024": 900},
+             "source": {"text": "Invoice"}}]}}
+    raw["economics"] = {"discount_rate": {"value": 0.03, "source": {"text": "Ministry of finance"}},
+                        "outcomes": [{"outcome": "IND1", "unit": {"en": "declaration on time"}}]}
+    pack = write_pack(Draft.model_validate(raw), tmp_path / "pack")
+    assert pack.policy.costs is not None and pack.policy.costs.items[0].by_year == {2024: 900.0}
+    assert pack.economics.discount_rate is not None and pack.economics.discount_rate.value == 0.03
+    assert "costs" not in pack.policy.undeclared() and "applies_to" not in pack.policy.undeclared()
+
+
+@pytest.mark.parametrize(("name", "change", "why"), [
+    ("years_registered", {"when": ""}, "say when each column was recorded"),
+    ("years_registered", {"when": "after"}, "may be a consequence of it"),
+    ("letter_drawn", {"when": "before"}, "recorded by the policy itself")])
+def test_when_a_column_was_recorded_is_said_and_makes_sense(
+        letters: Path, tmp_path: Path, name: str, change: dict[str, str], why: str) -> None:
+    """A result taken for a characteristic would distort the description and every comparison."""
+    raw = trial(next(letters.glob("*.csv")).name)
+    raw["tables"][0]["columns"] = [{**c, **change} if c["name"] == name else c
+                                   for c in raw["tables"][0]["columns"]]
+    with pytest.raises(DraftError, match=why):
+        write_pack(Draft.model_validate(raw), tmp_path / "pack")

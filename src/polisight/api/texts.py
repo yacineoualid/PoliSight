@@ -19,7 +19,15 @@ from polisight.library.extract import DocumentError
 from polisight.library.store import Library
 from polisight.prep.privacy import KEY_FILE, Vault
 from polisight.prep.review import ReviewQueueError, decide, queue
-from polisight.qualitative.agreement import DEFAULT_SAMPLE, agreement, code_one, draw_sample, next_to_code
+from polisight.qualitative.agreement import (
+    BLIND,
+    DEFAULT_SAMPLE,
+    agreement,
+    code_one,
+    draw_sample,
+    next_to_code,
+    still_blind,
+)
 from polisight.qualitative.codebook import approve, approved
 from polisight.qualitative.corpus import (
     QualitativeError,
@@ -151,7 +159,8 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
         current = found is not None and record.get("codebook") == found[0].hash \
             and record.get("corpus") == corpus_hash(directory)
         rows: list[dict[str, Any]] = []
-        if found is not None and current and record.get("complete"):
+        blind = still_blind(directory)
+        if person is not None and current and record.get("complete") and not blind:
             for r in agreement(directory, least):
                 assessed = {k: v for k, v in r.by_language.items() if v[0] >= least}
                 rows.append({"code": r.code, "contributions": r.n, "kappa": r.kappa,
@@ -235,6 +244,8 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
     def read(run_pk: int, code: str, user: User = Depends(analyst)) -> dict[str, Any]:
         """Contributions under a code: analysts only, and written in the audit log."""
         run = tools.get_run(run_pk, user, "contributions")
+        if human_coding(Path(run.directory)) is None or still_blind(Path(run.directory)):
+            raise HTTPException(400, BLIND)
         try:
             _, first, _ = load_coding(Path(run.directory))
         except QualitativeError as exc:

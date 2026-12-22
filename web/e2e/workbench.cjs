@@ -162,7 +162,9 @@ async function firms(page) {
   await aid.getByLabel("Colonne de ce fichier qui l'identifie").selectOption("holder");
   await aid.getByLabel("Les deux sont").selectOption("normalised_name");
   await step(page, "questions");
-  await page.getByLabel("Taux d'actualisation").count();
+  await page.click("text=Ajouter une question");
+  await at(page, "questions").getByLabel("Question d'évaluation", { exact: true }).fill("Et si l'aide était réservée aux plus petites ?");
+  await at(page, "questions").getByLabel("Ce qui est demandé").selectOption("rule_change");
   await page.click("text=Ajouter une condition");
   const rule = page.locator(".rule");
   await rule.getByLabel("Variable").selectOption("size");
@@ -183,6 +185,29 @@ async function firms(page) {
   await openTab(page, 3, "linkage");
   await page.waitForSelector("text=Chaque nom a trouvé son unité");
   expect(true, "the decisions are applied to the next run");
+  await openTab(page, 3, "plan");
+  await at(page, "add-analysis").click();
+  const entry = at(page, "plan-entry");
+  await entry.locator('select[name="method"]').selectOption("simulation.rule_change");
+  await entry.locator("summary").click();
+  await at(page, "add-alternative").click();
+  await entry.getByLabel("Nom de cette règle").fill("Taille 2 au plus");
+  await entry.getByRole("button", { name: "Ajouter une condition" }).click();
+  const other = entry.locator(".rule");
+  await other.getByLabel("Variable").selectOption("size");
+  await other.getByLabel("Comparaison").selectOption("<=");
+  await other.getByLabel("Valeur").fill("2");
+  await entry.getByLabel("Taux de recours").selectOption("full");
+  await shot(page, "fr-rule-editor");
+  await at(page, "check-plan").click();
+  await page.waitForSelector('[data-testid="plan-said"]');
+  if (await page.locator('[data-testid="plan-said"].error').count()) throw new Error(await at(page, "plan-said").innerText());
+  await at(page, "lock-plan").click();
+  await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 60000 });
+  if (await at(page, "plan-stopped").count()) throw new Error(await at(page, "plan-stopped").innerText());
+  await openTab(page, 3, "findings");
+  await page.waitForSelector('[data-testid="simulation"]');
+  expect((await page.locator('.finding:has([data-testid="simulation"])').first().innerText()).includes("Taille 2 au plus"), "a rule written on screen is simulated");
 }
 
 /** What people wrote, coded by the model and by a person, and a document that is asked. */
@@ -203,8 +228,7 @@ async function texts(page) {
 
   await openTab(page, 4, "voices");
   await at(page, "propose").click();
-  await page.waitForSelector('[data-testid="edit-codebook"]:not([disabled])');
-  await page.waitForFunction(() => !document.querySelector(".progress"), undefined, { timeout: 60000 });
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="codebook"]').dataset.proposed) > 0, undefined, { timeout: 60000 });
   await at(page, "edit-codebook").click();
   const editor = at(page, "codebook-editor");
   while (await editor.getByRole("button", { name: "Remove" }).count() > 1) await editor.getByRole("button", { name: "Remove" }).last().click();
@@ -224,6 +248,8 @@ async function texts(page) {
   await hand.waitFor();
   const drawn = Number((await hand.locator(".eyebrow").innerText()).split("/")[1]);
   await shot(page, "hand-coding");
+  expect(await at(page, "agreement-table").count() === 0 && await at(page, "read-contributions").count() === 0,
+    "nothing tells the person what the model gave until the sample is coded");
   for (let done = 0; done < drawn; done += 1) {
     await page.waitForSelector(`[data-testid="hand-coding"][data-done="${done}"]`);
     if (/queue|line|wait/i.test(await hand.locator("blockquote").innerText())) await hand.locator('input[name="waiting_time"]').check();
@@ -232,7 +258,7 @@ async function texts(page) {
   await page.waitForSelector('[data-testid="write-themes"]');
   expect((await at(page, "agreement-table").innerText()).includes("Kappa"), "a person coded the sample on screen, and the agreement is shown");
   await at(page, "write-themes").click();
-  await page.waitForFunction(() => !document.querySelector(".progress"), undefined, { timeout: 60000 });
+  await page.waitForSelector('[data-testid="themes-written"]', { timeout: 60000 });
   await at(page, "read-contributions").locator("select").selectOption("waiting_time");
   await at(page, "read-contributions").locator("button").click();
   await page.waitForSelector('[data-testid="read-contributions"] blockquote');
@@ -264,6 +290,11 @@ async function texts(page) {
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]');
   await openTab(page, 3, "advisor");
   expect(true, "the same views in French");
+  await page.goto(`${BASE_URL}/#/`);
+  await page.click('[data-testid="created"] summary');
+  await page.click('[data-testid="created"] a');
+  await page.waitForSelector('[data-testid="step-policy"]');
+  expect(await page.inputValue('input[name="policy-title"]') === "Reminder letter before the deadline", "what was declared can be opened again");
 }
 
 async function main() {

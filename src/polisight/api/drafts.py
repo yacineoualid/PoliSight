@@ -160,7 +160,9 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
         if not tools.uploads:
             raise HTTPException(403, "uploads are switched off on this instance: ask its administrator")
         get(number)
-        with tempfile.TemporaryFile() as spool:
+        root = tools.home / "uploads"
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=root) as spool:      # not /tmp, which is memory in the container
             size = 0
             async for chunk in request.stream():
                 size += len(chunk)

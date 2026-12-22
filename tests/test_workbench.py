@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import stat
 from collections.abc import Iterator
 from pathlib import Path
@@ -16,10 +17,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from polisight.api.app import Settings, create_app
+from polisight.core.policy import PolicySpec
 from polisight.jobs.queue import run_next
+from polisight.llm.assist import INTAKE_FIELDS
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.setup import suggest_columns
 from polisight.llm.stub import StubServer
+from polisight.methods.registry import load_registry
 from polisight.qualitative.corpus import load_contributions
 from polisight.store.db import AuditEvent, Database, create_user
 from polisight.synth import generate
@@ -127,6 +131,25 @@ def test_a_study_is_created_from_an_upload_to_an_effect(bench: dict[str, Any], t
         "Mon_fichier.csv"]
     assert analyst.delete(path).status_code == 400                   # the study still reads the file
     assert bench["administrator"].delete(f"{path}/files/Mon_fichier.csv").is_success and not stored.exists()
+
+
+def test_every_word_that_can_be_chosen_has_a_label(bench: dict[str, Any]) -> None:
+    """In both languages: a list never shows the name of a variable of the engine."""
+    words = bench["analyst"].get("/api/vocabulary").json()
+    labels = (REPO / "web" / "src" / "i18n.tsx").read_text("utf-8")
+    english, french = labels.split("const fr:")
+    parameters = {name for spec in load_registry().specs() if spec.needs_locked_plan
+                  for name in spec.parameters.model_json_schema().get("properties", {})}
+    needed = {
+        "policy_": words["kinds"], "assigned_": words["mechanisms"], "crit_": words["criteria"],
+        "level_": words["levels"], "asks_": words["question_types"], "part_": PolicySpec().undeclared(),
+        "role_of_": {r for roles in words["roles"].values() for r in roles},
+        "shape_": words["roles"], "intake_": INTAKE_FIELDS, "param_": parameters - {"alternatives"}}
+    for prefix, names in needed.items():
+        for name in set(names) - {"undeclared"}:
+            key = f"{prefix}{name}"
+            for language in (english, french):
+                assert re.search(rf'(?:\b|"){re.escape(key)}"?: "', language), key
 
 
 def test_who_may_send_files_and_what_is_logged(bench: dict[str, Any], tmp_path: Path) -> None:
@@ -273,11 +296,14 @@ def test_contributions_are_coded_on_screen_and_read_by_analysts_only(bench: dict
     assert job["result"]["coded"] == 240 and job["step"].startswith("code ")
 
     assert analyst.post(f"{path}/sample", json={"n": 60}).json() == {"drawn": 60}
+    before = analyst.get(f"{path}/read/attendance")               # it would tell what the model gave
+    assert before.status_code == 400 and "whole sample first" in before.text
     assert analyst.post(f"{path}/sample", json={"n": 60}).status_code == 400
     for _ in range(60):
         item = analyst.get(f"{path}/sample").json()
         assert set(item) == {"drawn", "done", "id", "text", "codes"}         # nothing of the model's codes
         given = sorted(truth(item["text"]))
+        assert analyst.get(path).json()["agreement"] == []       # nor does the agreement, until the end
         assert analyst.post(f"{path}/sample/{item['id']}", json={"codes": given}).is_success
     assert analyst.get(f"{path}/sample").json()["id"] is None
     assert analyst.post(f"{path}/sample/C-99999", json={"codes": []}).status_code == 400

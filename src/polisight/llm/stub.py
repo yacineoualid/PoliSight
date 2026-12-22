@@ -154,7 +154,7 @@ def _column_roles(content: str, fault: str) -> str:
         role, when = next(((r, w) for words, r, w in (
             (("drawn", "treated"), "treatment", "policy"),
             (("delivered", "received"), "treatment_received", "policy"),
-            (("on time", "after", "result"), "outcome", "after"), (("office", "region"), "stratum", "before"),
+            (("on time", "after", "result"), "outcome", "after"), (("office",), "stratum", "before"),
         ) if any(word in header for word in words)), ("none", "before"))
         out.append({"header": column["header"], "role": "place_id" if fault == "unknown-code" else role,
                     "when": when})

@@ -144,10 +144,25 @@ la destination n'est pas cette adresse.
 
 ## 6. Données et études
 
-Les fichiers sources sont lus dans le répertoire des données, sur le serveur.
-Rien n'est téléversé depuis un navigateur. Un analyste crée une étude en
-désignant un pack d'étude et un sous-répertoire de `/data` ; un chemin situé
-en dehors est refusé.
+Les fichiers sources arrivent sur le serveur de deux façons :
+
+- **Depuis le répertoire des données.** Un analyste désigne un pack d'étude et un
+  sous-répertoire de `/data` ; un chemin situé en dehors est refusé.
+- **Par le navigateur.** Un analyste envoie des fichiers lorsqu'il crée une étude étape par
+  étape. Ils sont écrits tels quels sous `home` (`uploads/draft-N`), lisibles par le seul
+  compte de service, et ne sont jamais renvoyés. Leur type et leur taille (200 Mo au plus)
+  sont vérifiés, et le journal d'audit garde leur empreinte.
+
+Les fichiers envoyés sont des données brutes, avec des identifiants. Dans Administration,
+*Fichiers envoyés* liste leurs noms, tailles et dates, jamais leur contenu, et permet de les
+supprimer une fois faites les exécutions nécessaires. Une étude dont les fichiers ont été
+supprimés garde ses exécutions mais ne peut plus en lancer. Pour refuser les envois, ajoutez
+`--no-upload` à la commande `serve` (la section 4 montre où). Un proxy inverse a sa propre
+limite de taille des requêtes ; avec nginx, réglez `client_max_body_size 200m`.
+
+Les études créées dans le navigateur sont des packs d'étude comme les autres, sous `home`
+(`packs/<name>/pack.yaml`). Ils contiennent des déclarations et des noms de colonnes, aucune
+donnée.
 
 Chaque exécution écrit dans son propre répertoire sous `home`
 (`runs/study-N/run-M`) et possède son propre coffre (`vaults/study-N/run-M`).
@@ -165,8 +180,8 @@ sous cinq.
 
 | Rôle | Peut |
 |---|---|
-| administrateur | gérer les comptes, lire le journal d'audit, configurer le serveur de modèle ; ne voit aucun contenu d'étude |
-| analyste | créer des études et des exécutions, lire les résultats agrégés et le journal de préparation, comparer des exécutions, demander des brouillons, télécharger les rapports |
+| administrateur | gérer les comptes, lire le journal d'audit, configurer le serveur de modèle, lister et supprimer les fichiers envoyés ; ne voit aucun contenu d'étude |
+| analyste | créer des études (envoi de fichiers compris), des plans et des exécutions, travailler sur les documents et les contributions, décider des noms non rapprochés, lire les résultats agrégés et le journal de préparation, comparer des exécutions, demander des brouillons, télécharger les rapports |
 | expert relecteur | nommer, accepter, amender ou rejeter chaque constat, signer la revue d'une exécution, accepter ou rejeter les textes proposés, télécharger les rapports |
 | décideur | lire les constats validés, les textes acceptés et les rapports des exécutions dont un expert a signé la revue |
 
@@ -195,9 +210,13 @@ l'administrateur saisit son adresse et le nom local du modèle sous
 Administration, Modèle de langue. PoliSight refuse une adresse qui n'est ni
 privée ni locale, ainsi qu'un nom de modèle qui renvoie vers un service
 hébergé. `docs/LLM.md` (en anglais) décrit la mise en place, y compris
-l'installation des poids du modèle sans accès à internet. Le modèle ne reçoit
-que des constats agrégés validés, et ses textes restent des brouillons tant
-qu'un expert ne les a pas acceptés.
+l'installation des poids du modèle sans accès à internet. Le modèle reçoit des
+constats agrégés validés, des passages de documents de politique publique, des
+contributions sans coordonnées, et des résumés de colonnes (en-têtes, types,
+effectifs, valeurs que partagent cinq lignes ou plus, jamais d'une colonne qui
+identifie quelqu'un). Ses textes restent des brouillons tant qu'un expert ne les a
+pas acceptés. Un second nom, pour un modèle de plongements, améliore la recherche
+dans les documents ; il est facultatif.
 
 Le serveur de modèle ne fait pas partie de l'ensemble Compose : il lui faut
 un processeur graphique et ses propres règles d'exploitation, et ses poids
@@ -263,3 +282,4 @@ par les paquets du système ; les rapports HTML et Word n'en ont pas besoin.
 | `POLISIGHT_PASSWORD` | mot de passe pour `admin create-user` et `demo` lorsqu'aucun terminal n'est attaché ; préférez la saisie à l'écran |
 | `--secure-cookies` | marque le cookie de session `Secure` ; requis derrière TLS |
 | `--data-root` | répertoires dans lesquels une étude peut désigner ses données |
+| `--no-upload` | refuser les fichiers envoyés depuis le navigateur |
