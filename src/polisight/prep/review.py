@@ -51,12 +51,15 @@ def read_decisions(vault: Vault) -> dict[str, dict[str, str]]:
 
 
 def queue(vault: Vault) -> list[dict[str, Any]]:
-    """Names to decide on, each with the nearest names of the population. For an analyst, never exported."""
+    """Names to decide on, and names decided on, each with the nearest names of the population. For an
+    analyst, never exported."""
     keys = _table(vault, "link_keys", ["link", "left_key"])
     decided = read_decisions(vault)
+    waiting = [(str(row["link"]), str(row["right_key"]))
+               for row in _table(vault, "review_queue", ["link", "right_key"]).to_dict("records")]
+    waiting += [(link, name) for link, found in decided.items() for name in found]
     out = []
-    for row in _table(vault, "review_queue", ["link", "right_key"]).to_dict("records"):
-        link, name = str(row["link"]), str(row["right_key"])
+    for link, name in sorted(set(waiting)):
         among = keys.loc[keys["link"] == link, "left_key"].astype(str).tolist()
         out.append({"link": link, "name": name,
                     "nearest": difflib.get_close_matches(name, among, n=NEAREST, cutoff=0.5),

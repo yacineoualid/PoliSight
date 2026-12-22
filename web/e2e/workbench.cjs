@@ -183,8 +183,9 @@ async function firms(page) {
   await page.click('[data-testid="study-2"] [data-testid="start-run"]');
   await page.waitForSelector('[data-testid="run-3"] a', { timeout: 120000 });
   await openTab(page, 3, "linkage");
-  await page.waitForSelector("text=Chaque nom a trouvé son unité");
-  expect(true, "the decisions are applied to the next run");
+  await names.first().waitFor();
+  expect(await names.nth(0).locator("select").inputValue() === "ATELIERAK" && await names.nth(1).locator("select").inputValue() === "",
+    "the next run takes the decisions, and they can still be corrected");
   await openTab(page, 3, "plan");
   await at(page, "add-analysis").click();
   const entry = at(page, "plan-entry");

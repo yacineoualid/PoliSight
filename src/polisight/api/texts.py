@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from polisight.api.study_views import Tools
@@ -263,6 +264,12 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
             raise HTTPException(404, "this run has no vault")
         return Vault(Path(run.vault), Path(run.directory))
 
+    def later(run: Run) -> int | None:
+        with db.session() as session:
+            return session.scalar(select(Run.id).where(
+                Run.study_id == run.study_id, Run.id > run.id, Run.status == "done")
+                .order_by(Run.id.desc()).limit(1))
+
     @app.get("/api/runs/{run_pk}/linkage")
     def linkage(run_pk: int, user: User = Depends(analyst)) -> dict[str, Any]:
         """Names from the vault, for an analyst: each reading is written in the audit log."""
@@ -270,12 +277,15 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
         found = queue(vault_of(run))
         db.audit(user.username, user.role, "vault_access", study_id=run.study_id, run_pk=run.id,
                  purpose="names that matched nothing", names=len(found))
-        return {"queue": found}
+        return {"queue": found, "later": later(run)}
 
     @app.post("/api/runs/{run_pk}/linkage")
     def decide_name(run_pk: int, body: DecisionBody, user: User = Depends(analyst)) -> dict[str, int]:
-        """Applied to the next run of the study: this one is not changed."""
+        """Applied to the next run of the study: this one is not changed. The next run takes the decisions
+        of the latest one: anywhere else they would be recorded and never read."""
         run = tools.get_run(run_pk, user, "linkage")
+        if later(run) is not None:
+            raise HTTPException(409, f"decide in the latest run of the study (run {later(run)})")
         try:
             decisions = decide(vault_of(run), body.link, body.name, body.unit)
         except ReviewQueueError as exc:

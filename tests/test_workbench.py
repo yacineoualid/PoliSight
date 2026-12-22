@@ -371,10 +371,18 @@ def test_unmatched_names_are_decided_and_applied_to_the_next_run(bench: dict[str
     runs_of = bench["home"] / "runs" / f"study-{study}"
     tables = [pd.read_csv(runs_of / f"run-{n}" / "store" / "study_table.csv") for n in (first, second)]
     assert [int(t["aid"].notna().sum()) for t in tables] == [22, 23]
-    assert analyst.get(f"/api/runs/{second}/linkage").json()["queue"] == []
+    state = analyst.get(f"/api/runs/{second}/linkage").json()             # still there, to be corrected
+    assert [q["decided"] for q in state["queue"]] == ["ATELIERAK", ""] and state["later"] is None
+    assert analyst.get(f"/api/runs/{first}/linkage").json()["later"] == second
+    change = {"link": "aid", "name": "ATTELIERAK", "unit": ""}
+    assert analyst.post(f"/api/runs/{first}/linkage", json=change).status_code == 409
+    assert analyst.post(f"/api/runs/{second}/linkage", json=change).is_success
     runs = {r["id"]: r["run_id"] for s in analyst.get("/api/studies").json() for r in s["runs"]}
     assert runs[first] != runs[second]                                # the decision is part of the input
-    assert run() and runs[second] == {r["id"]: r["run_id"] for s in analyst.get("/api/studies").json()
+    third = run()
+    table = pd.read_csv(runs_of / f"run-{third}" / "store" / "study_table.csv")
+    assert int(table["aid"].notna().sum()) == 22                                # the correction was applied
+    assert runs[second] == {r["id"]: r["run_id"] for s in analyst.get("/api/studies").json()
                                       for r in s["runs"]}[second]
     with bench["db"].session() as session:
         details = [e.detail for e in session.scalars(select(AuditEvent)) if e.action in (

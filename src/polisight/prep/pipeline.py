@@ -147,7 +147,8 @@ def prepare(
     for link in pack.linkage:
         population, result = apply_link(population, tables[link.right], link, ctx, decisions.get(link.id))
         review_rows += [{"link": link.id, "right_key": key} for key in result.residual_right_keys]
-        if result.residual_right_keys:                   # the names among which a person may recognise one
+        # The names among which a person may recognise one, or correct what was decided in an earlier run.
+        if result.residual_right_keys or decisions.get(link.id):
             link_keys.append(pd.DataFrame({"link": link.id, "left_key": sorted(
                 set(population[link.left_key].dropna()) - set(tables[link.right][link.right_key]))}))
 

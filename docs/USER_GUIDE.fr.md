@@ -103,7 +103,8 @@ première gardent leur sens.
 
 **Noms non rapprochés.** Quand des fichiers sont rattachés par le nom, les noms qui n'ont trouvé
 aucune unité sont listés avec les plus proches. Choisissez l'unité que vous reconnaissez, ou dites
-qu'il n'y en a pas. Vos décisions s'appliquent à la prochaine exécution de l'étude.
+qu'il n'y en a pas. Vos décisions s'appliquent à la prochaine exécution de l'étude, où elles
+peuvent encore être corrigées.
 
 ## Expert relecteur
 

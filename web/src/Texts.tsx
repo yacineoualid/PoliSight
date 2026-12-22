@@ -245,10 +245,10 @@ export function LinkageTab({ run }: { run: number }) {
         {data.queue.length === 0 ? <p>{t("linkageEmpty")}</p> : <><div className="table-wrap"><table><thead><tr><th>{t("file")}</th><th>{t("nameNotFound")}</th><th>{t("unitRecognised")}</th></tr></thead>
           <tbody>{data.queue.map((item) => (
             <tr key={`${item.link}-${item.name}`}><td>{item.link}</td><td>{item.name}</td>
-              <td><select aria-label={item.name} value={item.decided ?? "?"} onChange={(e) => void decide(item.link, item.name, e.target.value)}>
+              <td><select aria-label={item.name} disabled={data.later !== null} value={item.decided ?? "?"} onChange={(e) => void decide(item.link, item.name, e.target.value)}>
                 <option value="?" disabled>{t("toDecide")}</option><option value="">{t("noUnit")}</option>
                 {[...new Set([...item.nearest, ...(item.decided ? [item.decided] : [])])].map((unit) => <option key={unit}>{unit}</option>)}</select></td></tr>))}</tbody></table></div>
-        <p className="muted">{t("linkageNext")}</p></>}
+        <p className="muted">{data.later === null ? t("linkageNext") : <>{t("linkageLater")} <a href={`#/runs/${data.later}/linkage`}>{t("run")} {data.later}</a></>}</p></>}
       </section>)}</Async>
   );
 }

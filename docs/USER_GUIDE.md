@@ -99,7 +99,7 @@ keep their meaning.
 
 **Unmatched names.** When files are attached by name, the names that found no unit are listed
 with the nearest ones. Choose the unit you recognise, or say that there is none. Your decisions
-apply to the next run of the study.
+apply to the next run of the study, where they can still be corrected.
 
 ## Reviewer
 

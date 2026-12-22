@@ -281,7 +281,7 @@ export const api = {
   writeThemes: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/voices/themes`),
   readContributions: (run: number, code: string) =>
     call<{ total: number; contributions: { id: string; group: string; text: string }[] }>("GET", `/api/runs/${run}/voices/read/${code}`),
-  linkage: (run: number) => call<{ queue: { link: string; name: string; nearest: string[]; decided: string | null }[] }>("GET", `/api/runs/${run}/linkage`),
+  linkage: (run: number) => call<{ queue: { link: string; name: string; nearest: string[]; decided: string | null }[]; later: number | null }>("GET", `/api/runs/${run}/linkage`),
   decideName: (run: number, link: string, name: string, unit: string) => call<{ decided: number }>("POST", `/api/runs/${run}/linkage`, { link, name, unit }),
   uploads: () => call<{ enabled: boolean; files: (FileInfo & { draft: number; title: string })[] }>("GET", "/api/admin/uploads"),
   signoff: (run: number) => call<Signoff>("POST", `/api/runs/${run}/signoff`),

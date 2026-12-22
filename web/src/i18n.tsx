@@ -317,7 +317,7 @@ tab_questions: "Questions", tab_policy: "Policy", recommendations: "Recommendati
   file: "File", nameNotFound: "Name in the file", unitRecognised: "Unit you recognise", toDecide: "to decide",
   noUnit: "none of them",
   linkageNext: "Your decisions apply to the next run of the study. This one does not change.",
-  linkageEmpty: "Every name found its unit, or was already decided on.", uploadedFiles: "Uploaded files",
+  linkageEmpty: "Every name found its unit.", uploadedFiles: "Uploaded files",
   uploadsAdmin: "Raw files sent by analysts, kept on this server. They hold identifiers. Once the runs that you need are made, they can be deleted.",
   uploadsAre: "Uploads are", uploadsOn: "allowed", uploadsClosed: "switched off",
   uploadsSetting: "This is set when the server starts (--no-upload).", size: "Size", age: "Added",
@@ -330,6 +330,7 @@ tab_questions: "Questions", tab_policy: "Policy", recommendations: "Recommendati
   part_intended_outcomes: "expected results", part_costs: "costs",
   alreadyCreated: "Already created: {n}",
   createdHelp: "A created study does not change. Open what was declared, correct it, and create it again: you get another study.",
+  linkageLater: "Decisions are taken in the latest run:",
 };
 
 type Key = keyof typeof en;
@@ -660,7 +661,7 @@ const fr: Record<Key, string> = {
   file: "Fichier", nameNotFound: "Nom dans le fichier", unitRecognised: "Unité que vous reconnaissez",
   toDecide: "à décider", noUnit: "aucune",
   linkageNext: "Vos décisions s'appliquent à la prochaine exécution de l'étude. Celle-ci ne change pas.",
-  linkageEmpty: "Chaque nom a trouvé son unité, ou a déjà fait l'objet d'une décision.",
+  linkageEmpty: "Chaque nom a trouvé son unité.",
   uploadedFiles: "Fichiers envoyés",
   uploadsAdmin: "Fichiers bruts envoyés par les analystes, conservés sur ce serveur. Ils contiennent des identifiants. Une fois faites les exécutions dont vous avez besoin, ils peuvent être supprimés.",
   uploadsAre: "L'envoi de fichiers est", uploadsOn: "autorisé", uploadsClosed: "désactivé",
@@ -674,6 +675,7 @@ const fr: Record<Key, string> = {
   part_intended_outcomes: "effets attendus", part_costs: "coûts",
   alreadyCreated: "Déjà créées : {n}",
   createdHelp: "Une étude créée ne change pas. Ouvrez ce qui a été déclaré, corrigez-le et créez à nouveau : vous obtenez une autre étude.",
+  linkageLater: "Les décisions se prennent dans la dernière exécution :",
 };
 
 const STRINGS: Record<Lang, Record<Key, string>> = { en, fr };
