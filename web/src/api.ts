@@ -35,8 +35,28 @@ export interface Finding {
   statement: { text: Localised }; statistics: Statistic[]; limits: string[]; functions: string[];
   filters: Record<"statistical" | "robustness" | "interpretability" | "expert", FilterState>;
   expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
+  family?: string; impact?: Impact; plan?: { status: string; role: string };
+  signatures?: { given: number; needed: number };
 }
-export interface FindingsDoc { findings: Finding[]; limits: Limit[]; signoff: Signoff | null; min_cell: number }
+export interface Impact {
+  estimate: string; detected: boolean; design: { id: string; label: Text2 };
+  estimand: { text: Text2; population: Text2; period: { from: string; to: string }; unit_of_effect: string };
+  uncertainty: { interval: [string, string]; inference: { method: string } };
+  assumptions: { id: string; label: Text2 }[];
+  diagnostics: { id: string; label: Text2; value: number | null; threshold: Record<string, number>;
+                 verdict: "pass" | "fail" | "not_applicable"; on_fail: string }[];
+  sensitivity: { text?: Text2 };
+}
+export type Checklist = Record<string, { answer: string; comment: string }>;
+export interface Plan {
+  entries: { question: string; method: string; dataset: string; primary_outcome: string | null;
+             secondary_outcomes?: string[]; subgroups?: string[] }[];
+  lock: { hash: string; at: string; by: string } | null;
+  deviations: { id: string; what: string; why: string; by: string }[];
+  questions: Record<string, Partial<Text2>>; outcomes: Record<string, Partial<Text2>>; methods: Record<string, Text2>;
+}
+export interface FindingsDoc { findings: Finding[]; limits: Limit[]; signoff: Signoff | null; min_cell: number;
+                              checklist?: Record<string, Text2> }
 export interface Claim { text: string; cites: string[]; figures: string[] }
 export interface Draft {
   id: string; kind: string; language: Lang; source: string; title?: string; claims?: Claim[];
@@ -99,8 +119,10 @@ export const api = {
   table: (run: number, name: string) => call<Table>("GET", `/api/runs/${run}/tables/${name}`),
   findings: (run: number) => call<FindingsDoc>("GET", `/api/runs/${run}/findings`),
   quality: (run: number) => call<{ journal: Row[] }>("GET", `/api/runs/${run}/quality`),
-  review: (run: number, finding: string, decision: string, comment: string, name: string) =>
-    call<Review>("POST", `/api/runs/${run}/findings/${finding}/review`, { decision, comment, name }),
+  review: (run: number, finding: string, decision: string, comment: string, name: string, checklist?: Checklist) =>
+    call<Review>("POST", `/api/runs/${run}/findings/${finding}/review`, { decision, comment, name, checklist }),
+  plan: (run: number) => call<Plan>("GET", `/api/runs/${run}/plan`),
+  lockPlan: (run: number) => call<{ job: number }>("POST", `/api/runs/${run}/plan`),
   signoff: (run: number) => call<Signoff>("POST", `/api/runs/${run}/signoff`),
   drafts: (run: number) => call<Draft[]>("GET", `/api/runs/${run}/drafts`),
   generate: (run: number, tasks: string[], language: Lang) =>
@@ -136,7 +158,7 @@ export async function waitForJob(id: number, onStep: (job: Job) => void): Promis
 export const findingCount = (value: RunInfo["summary"]["findings"]): number | null =>
   value === undefined ? null : typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);
 
-type Text2 = Record<Lang, string>;
+export type Text2 = Record<Lang, string>;
 export interface ImpactEstimate {
   id: string; estimate: number; ci_low: number; ci_high: number;
   n_participants: number; n_comparison: number; assumptions: string[];

@@ -12,10 +12,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from polisight.findings.model import Filters, resolve_status
+from polisight.findings.model import Diagnostic, Filters, resolve_status
+from polisight.validation.checklist import checklist_problems, clean
 
 DECISIONS = ("accepted", "amended", "rejected")
-NOT_REVIEWABLE = {"rejected", "artefact"}   # kept and shown with their reason, never validated
+NOT_REVIEWABLE = {"rejected", "artefact", "not_credible"}   # kept and shown, never validated
 
 
 class ReviewError(ValueError):
@@ -48,7 +49,8 @@ def released_doc(run_dir: Path) -> dict[str, Any]:
 
 
 def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, *, comment: str = "",
-                  name: str = "", now: datetime | None = None) -> dict[str, Any]:
+                  name: str = "", checklist: dict[str, Any] | None = None,
+                  now: datetime | None = None) -> dict[str, Any]:
     """Record a decision on one released finding. The history is kept; the last decision applies."""
     if decision not in DECISIONS:
         raise ReviewError(f"decision must be one of {DECISIONS}")
@@ -64,13 +66,38 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
         raise ReviewError("an amendment needs a comment or a new name")
     if len(name) > 80 or len(comment) > 2000:
         raise ReviewError("name or comment too long")
+    effect = finding.get("family") == "impact"
+    if effect and name.strip():
+        raise ReviewError("an effect is not renamed; an amendment narrows its reading in the comment")
+    if effect and decision != "rejected":
+        missing = checklist_problems(checklist or {})
+        if missing:
+            raise ReviewError(f"an effect is accepted with its checklist answered; missing: "
+                              f"{', '.join(missing)}")
     data = load_reviews(run_dir)
-    entry = {"finding": finding_id, "decision": decision, "reviewer": reviewer, "comment": comment.strip(),
-             "name": name.strip(), "at": (now or datetime.now(UTC)).isoformat(timespec="seconds")}
+    entry: dict[str, Any] = {"finding": finding_id, "decision": decision, "reviewer": reviewer,
+                             "comment": comment.strip(), "name": name.strip(),
+                             "at": (now or datetime.now(UTC)).isoformat(timespec="seconds")}
+    if effect and decision != "rejected":
+        entry["checklist"] = clean(checklist or {})
     data["decisions"].append(entry)
     data["signoff"] = None      # a new decision reopens the review
     _save(run_dir, data)
     return entry
+
+
+def reopen(run_dir: Path) -> None:
+    """New findings reopen a review that was signed off."""
+    data = load_reviews(run_dir)
+    if data["signoff"] is not None:
+        data["signoff"] = None
+        _save(run_dir, data)
+
+
+def _signatures(decisions: list[dict[str, Any]], finding_id: str) -> tuple[int, bool]:
+    """Reviewers whose last decision accepts the finding, and whether one of them rejects it."""
+    last = {e["reviewer"]: e["decision"] for e in decisions if e["finding"] == finding_id}
+    return sum(d in {"accepted", "amended"} for d in last.values()), "rejected" in last.values()
 
 
 def sign_off(run_dir: Path, reviewer: str, *, now: datetime | None = None) -> dict[str, Any]:
@@ -101,7 +128,18 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
             continue
         finding["filters"]["expert"] = {"status": entry["decision"], "decided_by": entry["reviewer"],
                                         "evidence": [entry["comment"]] if entry["comment"] else []}
-        finding["status"] = resolve_status(finding["kind"], Filters.model_validate(finding["filters"]))
+        impact = finding.get("impact")
+        if impact is not None:
+            needed = int(doc.get("impact_signatures", 1))
+            signed, refused = _signatures(data["decisions"], finding["id"])
+            finding["signatures"] = {"given": signed, "needed": needed}
+            if refused:
+                finding["filters"]["expert"]["status"] = "rejected"
+            elif signed < needed:
+                finding["filters"]["expert"]["status"] = "pending"
+        checks = [Diagnostic.model_validate(d) for d in impact["diagnostics"]] if impact else None
+        finding["status"] = resolve_status(finding["kind"], Filters.model_validate(finding["filters"]),
+                                           checks)
         if entry["name"]:
             finding["name"] = entry["name"]
     doc["signoff"] = data["signoff"]

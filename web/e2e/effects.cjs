@@ -1,0 +1,121 @@
+// End-to-end test of effects: a plan is locked and run, an effect is reviewed with its
+// checklist, a result that is not credible is shown and cannot be accepted.
+// Started by tests/test_e2e.py: BASE_URL, DATA_DIR (trial), DATA_DIR_2 (training), PASSWORD, SHOTS.
+const { chromium } = require("playwright");
+
+const { BASE_URL, DATA_DIR, DATA_DIR_2, PASSWORD, SHOTS } = process.env;
+const results = { requests: 0, foreign_requests: [], page_errors: [], steps: [] };
+
+function expect(condition, message) {
+  if (!condition) throw new Error(`expectation failed: ${message}`);
+  results.steps.push(message);
+}
+
+async function signIn(page, name) {
+  await page.goto(`${BASE_URL}/#/`);
+  await page.fill('input[name="username"]', name);
+  await page.fill('input[name="password"]', PASSWORD);
+  await page.click('button[type="submit"]');
+  await page.waitForSelector('[data-testid="who"]');
+}
+
+async function signOut(page) {
+  await page.click('[data-testid="sign-out"]');
+  await page.waitForSelector('input[name="username"]');
+}
+
+async function shot(page, name) {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+async function openTab(page, name) {
+  await page.click(`[data-testid="tab-${name}"]`);
+  await page.waitForSelector(`[data-testid="tab-${name}"][aria-current="page"]`);
+}
+
+async function study(page, title, pack, data, number) {
+  await page.goto(`${BASE_URL}/#/`);
+  await page.click('[data-testid="new-study-button"]');
+  await page.fill('[data-testid="new-study"] input[name="title"]', title);
+  await page.selectOption('[data-testid="new-study"] select', pack);
+  await page.fill('[data-testid="new-study"] input[name="data_dir"]', data);
+  await page.click('[data-testid="new-study"] button[type="submit"]');
+  await page.click(`[data-testid="study-${number}"] [data-testid="start-run"]`);
+  await page.waitForSelector(`[data-testid="run-${number}"] a`, { timeout: 300000 });
+  await page.click(`[data-testid="run-${number}"] a`);
+  await openTab(page, "advisor");
+  await page.waitForSelector('[data-testid="plan-card"][data-locked="false"]');
+  await page.click('[data-testid="lock-plan"]');
+  await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
+  expect(await page.locator('[data-testid="lock-plan"]').count() === 0, `${pack}: a locked plan is not offered again`);
+  await openTab(page, "findings");
+  await page.waitForSelector('[data-testid="effect"]');
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ locale: "en-GB", viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  page.on("request", (request) => {
+    results.requests += 1;
+    if (!request.url().startsWith(BASE_URL) && !request.url().startsWith("data:")) results.foreign_requests.push(request.url());
+  });
+  page.on("pageerror", (error) => results.page_errors.push(String(error)));
+
+  await signIn(page, "analyst");
+  await study(page, "Reminder letter", "reminder_letter_trial", DATA_DIR, 1);
+  expect(await page.locator('[data-testid="effect"] svg').count() >= 3, "each effect is drawn with its interval");
+  await study(page, "Training", "training_jobseekers", DATA_DIR_2, 2);
+  const broken = page.locator('.finding[data-status="not_credible"]');
+  expect(await broken.count() >= 1, "a result that is not credible is shown");
+  expect(await broken.first().locator('[data-testid="not-credible"]').count() === 1, "and says so");
+  await broken.first().scrollIntoViewIfNeeded();
+  await shot(page, "not-credible");
+  await signOut(page);
+
+  await signIn(page, "reviewer");
+  await page.click('[data-testid="run-2"] a');
+  await openTab(page, "findings");
+  await page.waitForSelector('.finding[data-status="not_credible"]');
+  expect(await page.locator('.finding[data-status="not_credible"] [data-testid="accept"]').count() === 0,
+    "a reviewer cannot accept a result that is not credible");
+  await page.goto(`${BASE_URL}/#/`);
+  await page.click('[data-testid="run-1"] a');
+  await openTab(page, "findings");
+  const card = page.locator('.finding:has([data-testid="effect"])').first();
+  const id = await card.getAttribute("data-testid");
+  expect(await card.locator('[data-testid="accept"]').isDisabled(), "an effect cannot be accepted before its checklist");
+  for (const select of await card.locator('[data-testid="checklist"] select').all()) await select.selectOption("yes");
+  await shot(page, "effect-review");
+  await card.locator('[data-testid="accept"]').click();
+  await page.waitForSelector(`[data-testid="${id}"][data-status="validated"]`);
+  expect(true, "an effect is accepted once its checklist is answered");
+  while (await page.locator('.finding[data-status="candidate"]').count() > 0) {
+    const next = page.locator('.finding[data-status="candidate"]').first();
+    const name = await next.getAttribute("data-testid");
+    await next.locator('[data-testid="reject"]').click();
+    await page.waitForSelector(`[data-testid="${name}"][data-status="rejected"]`);
+  }
+  await page.click('[data-testid="sign-off"]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="sign-off"]'));
+  await signOut(page);
+
+  await signIn(page, "decider");
+  await page.click('[data-testid="run-1"] a');
+  await openTab(page, "findings");
+  await page.click('[data-testid="lang-fr"]');
+  await page.waitForSelector('[data-testid="effect"]');
+  const shown = await page.innerText(".finding");
+  expect(await page.locator(".finding").count() === 1 && shown.includes("expérience randomisée")
+    && shown.includes("intervalle à 95 %"), "the decision-maker sees the accepted effect with its design and interval");
+  await shot(page, "fr-effect-decider");
+
+  expect(results.foreign_requests.length === 0, "no request left the application's own origin");
+  expect(results.page_errors.length === 0, "no script error in the page");
+  await browser.close();
+  console.log(JSON.stringify({ ok: true, steps: results.steps.length, foreign_requests: 0, page_errors: 0 }));
+})().catch((error) => {
+  console.error(String(error && error.stack ? error.stack : error));
+  console.error(JSON.stringify({ ok: false, steps: results.steps, page_errors: results.page_errors }));
+  process.exit(1);
+});

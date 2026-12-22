@@ -116,6 +116,11 @@ def draft_plan(
         raise PlanError(f"invalid plan: {exc}") from exc
 
 
+def pack_entries(pack: Pack) -> list[dict[str, Any]]:
+    """Analyses that the pack proposes (`designs`), in the form of plan entries."""
+    return [dict(entry) for entry in pack.designs]
+
+
 def load_plan(path: Path, pack: Pack) -> Plan:
     """Read a plan written by the analyst (YAML: `entries`, and `parent` with `reason` to amend)."""
     try:

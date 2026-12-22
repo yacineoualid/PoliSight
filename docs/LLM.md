@@ -2,7 +2,7 @@
 
 The layer is optional. Preparation, analysis, the disclosure gate and the reports work
 without it, and nothing in them calls a model. When it is used, the model runs on a
-server inside the organisation's network, receives released aggregate findings only, and
+server inside the organisation's network, receives released aggregate findings only (an effect only once a reviewer has accepted it), and
 everything it writes is a draft until a reviewer accepts it.
 
 ## What the model server must be

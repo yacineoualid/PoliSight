@@ -15,7 +15,7 @@ import pandas as pd
 from polisight.core.pack import Pack
 from polisight.disclosure.export import ExportBundle
 from polisight.disclosure.gate import OTHER, WITHHELD
-from polisight.reports import charts
+from polisight.reports import charts, effects
 from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
 from polisight.reports.strings import REASONS_FR, text
 
@@ -140,7 +140,8 @@ class _Builder:
             Heading(self.t("h_identity")),
             Table([self.t("item"), self.t("value")], rows),
             Heading(self.t("h_reading")),
-            Bullets([self.t("read_descriptive"), self.t("read_segments"), self.t("read_atypical"),
+            Bullets([effects.t("reading", self.lang) if effects.impact_findings(self.bundle)
+                     else self.t("read_descriptive"), self.t("read_segments"), self.t("read_atypical"),
                      self.t("read_cells", min_cell=self.bundle.min_cell), self.t("read_text")]))
 
     def findings(self) -> None:
@@ -400,6 +401,7 @@ def build_report(bundle: ExportBundle, pack: Pack, lang: str) -> Report:
     builder.dynamics()
     builder.free_text()
     builder.coverage()
+    effects.add_effects(builder.report, bundle, lang)
     builder.limits()
     builder.annex()
     return builder.report

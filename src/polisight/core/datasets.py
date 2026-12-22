@@ -31,6 +31,7 @@ SINGLE_ROLES = (
     "timestamp",
     "event_type",
     "treatment",
+    "treatment_received",
     "treatment_start",
     "running_variable",
     "cluster",

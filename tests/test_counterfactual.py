@@ -4,6 +4,7 @@ estimates only when a comparison pool and an outcome after entry exist."""
 from __future__ import annotations
 
 import ast
+import copy
 import hashlib
 import html
 import json
@@ -218,16 +219,16 @@ def test_matched_estimator_on_a_known_table() -> None:
 
 def test_pack_rules_of_the_section() -> None:
     raw = yaml.safe_load((SECOND / "pack.yaml").read_text(encoding="utf-8"))
-    bad = json.loads(json.dumps(raw))
+    bad = copy.deepcopy(raw)
     bad["counterfactual"]["comparison"]["source"]["columns"]["name"] = {
         "source": "Full name", "identifier": "direct"}
     with pytest.raises(ValueError, match="direct identifiers"):
         Pack.model_validate(bad)
-    bad = json.loads(json.dumps(raw))
+    bad = copy.deepcopy(raw)
     bad["counterfactual"]["matching"]["exact"] = ["field"]
     with pytest.raises(ValueError, match="not declared covariates"):
         Pack.model_validate(bad)
-    bad = json.loads(json.dumps(raw))
+    bad = copy.deepcopy(raw)
     bad["counterfactual"]["outcomes"][0]["post"] = "unknown_column"
     with pytest.raises(ValueError, match="does not keep"):
         Pack.model_validate(bad)

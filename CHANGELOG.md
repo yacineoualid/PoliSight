@@ -6,6 +6,24 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 10a: first impact designs and the review of effects
+
+- Effects are reported, as impact findings only: randomised experiment, matching
+  and weighting (`polisight run --method impact.experiment | impact.matching`),
+  under a locked plan. The rules of `CLAUDE.md` and section 2 of `docs/SPEC.md`
+  change accordingly.
+- Results that fail a decisive diagnostic are shown as not credible and cannot be
+  accepted, cited in a recommendation or sent to the language model.
+- Reviewer's checklist for effects; a study can require several signatures.
+- Section on effects in the reports, with deviations from the plan.
+- Generated text may state an effect only in a claim that cites a validated impact
+  finding and names its design and its interval.
+- Web: the analyst locks and runs the plan proposed by the pack; effects are drawn
+  with their interval and diagnostics.
+- `polisight plan draft`. Sixth study pack, `reminder_letter_trial` (fictional).
+  The pack `training_jobseekers` moves to schema version 2.
+- New dependency: statsmodels (BSD-3-Clause).
+
 ### Milestone 9: design advisor
 
 - `polisight advise`: every evaluation design judged feasible, feasible on

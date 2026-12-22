@@ -57,8 +57,9 @@ scheme (`docs/METHOD.md`). Its objectives:
 
 ## What it does not do
 
-- It does not estimate the causal effect of a policy. The analysis describes
-  structure, and its outputs say so.
+- It never presents a description as an effect. An effect is reported only when a
+  declared evaluation design produced it, with its assumptions, diagnostics and
+  interval, and only a reviewer can validate it.
 - It does not score, rank or label individual units. No unit is called a
   fraud or a failure. An atypical case is a case to look at.
 - Its segments are not administrative categories and are not meant to become
@@ -145,6 +146,21 @@ every claim against a finding, and causal or labelling wording is refused.
 The text stays a draft until a reviewer accepts it. A server outside the
 network is refused. See `docs/LLM.md`.
 
+### Effects, under a locked plan
+
+When the policy and the data allow an evaluation design, PoliSight estimates effects:
+
+- **Randomised experiment**: effect of being assigned and of treatment received,
+  with strata, clusters, and a randomisation test when few clusters were drawn.
+- **Matching and weighting**: regression, weighting, a doubly robust estimate and
+  exact matching side by side, with a sensitivity analysis for what no file records.
+
+The analysis plan is locked with a hash and a time before outcomes are analysed.
+Every effect states what is estimated, for whom, its interval and its assumptions. A
+result that fails a decisive diagnostic is shown as **not credible** and cannot be
+accepted by anyone. Difference in differences, staggered entry and regression
+discontinuity come next (`docs/SPEC_PHASE2.md`).
+
 ### Impact-evaluation readiness
 
 A separate module says what a later impact evaluation would need and what the
@@ -165,7 +181,7 @@ is missing and produces no estimate.
 
 Everything specific to a policy is in a study pack (`packs/`): sources,
 column headers, cleaning rules, mapping tables, linkage, variables. A pack is
-declarative and carries no code. Five are shipped:
+declarative and carries no code. Six are shipped:
 
 | Pack | Units | Sources | Text |
 |---|---|---|---|
@@ -174,13 +190,15 @@ declarative and carries no code. Five are shipped:
 | `clean_air_regulation` (fictional, phase 2) | places, no list of beneficiaries | published-style statistics by district and year, a monthly series, a decree | English |
 | `study_grant_threshold` (fictional, phase 2) | applicants on both sides of an income threshold | one CSV file of applications | none |
 | `school_meals_rollout` (fictional, phase 2) | schools observed every year, districts entering in three waves | CSV files: school-year records, consultation answers | English |
+| `reminder_letter_trial` (fictional, phase 2) | taxpayers drawn by lot to receive a letter | one CSV file, the trial register | none |
 
 The second pack exists to show, and to test, that a new case needs no change
-to the engine. The last three belong to phase 2, which is turning PoliSight
+to the engine. The others belong to phase 2, which is turning PoliSight
 into a general toolbox for policy evaluation (`docs/SPEC_PHASE2.md`): a policy
-with no list of beneficiaries, a rule with a threshold, a phased roll-out. For
-them the design advisor says which evaluation designs the data allow and which
-questions cannot be answered; the estimators themselves are not built yet.
+with no list of beneficiaries, a rule with a threshold, a phased roll-out, a
+randomised trial. For each, the design advisor says which evaluation designs the
+data allow and which questions cannot be answered. `packs/reminder_letter_trial/README.md`
+goes from synthetic data to a reported effect, command by command.
 
 ```bash
 polisight advise --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
@@ -337,7 +355,10 @@ Each promise is a test that runs on every change.
 | Roles, zones, review and audit log | `pytest tests/test_web.py` |
 | The interface works end to end, in English and French | `pytest -m e2e` |
 | A second case needs no change to the engine | `pytest -m generality` |
-| The impact module changes nothing else and labels every output | `pytest -m counterfactual` |
+| The readiness module changes nothing else and labels every output | `pytest -m counterfactual` |
+| Impact estimators recover planted effects, and their intervals hold what they promise | `pytest -m recovery`, `pytest -m coverage` |
+| A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
+| No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Demonstration, schema version, Compose file, open-source files | `pytest -m packaging` |
 | No data file outside the directories for synthetic and public aggregate data | `python tools/check_data_files.py` |
 

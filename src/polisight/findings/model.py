@@ -66,6 +66,7 @@ CITABLE = {"validated"}
 
 class Diagnostic(_Model):
     id: str
+    label: dict[str, str] = {}
     value: float | None = None
     threshold: dict[str, float] = {}
     verdict: Literal["pass", "fail", "not_applicable"]
@@ -75,6 +76,7 @@ class Diagnostic(_Model):
 
 class AssumptionRef(_Model):
     id: str
+    label: dict[str, str] = {}
     testable: Literal["no", "partly"]
     probed_by: list[str] = []
 
@@ -110,6 +112,8 @@ class ImpactBlock(_Model):
     sensitivity: dict[str, Any] = {}
     reference_estimates: list[dict[str, Any]] = []
     minimum_detectable_effect: str | None = None
+    # The interval excludes zero, and so does the p-value once corrected for multiple tests.
+    detected: bool = False
 
     @model_validator(mode="after")
     def _complete(self) -> ImpactBlock:

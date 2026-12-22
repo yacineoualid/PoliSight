@@ -12,12 +12,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+from polisight.advisor.table import DESIGNS
 from polisight.core.evaluation import CRITERIA
 from polisight.core.pack import Pack
 from polisight.evaluation.plan import DIRECTORY, run_lock
 
 UNANSWERABLE = "cannot be answered with the data declared"
-NO_METHOD = "no registered method answers this type of question"
+NO_METHOD = "no method available in this version answers this question"
 PENDING = "a design is feasible; its method is not available in this version"
 COLUMNS = (
     "criterion",
@@ -79,10 +80,11 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
             reasons = [f"{b['design']} row {b['row']}: {b['reason']['en']}" for b in advised["not_feasible"]]
         elif not possible and feasible:
             status = PENDING
-        elif not answering:
-            status = NO_METHOD
         elif not possible:
-            status = UNANSWERABLE
+            # Without the advisor's verdicts, the data are not blamed while a design that could
+            # answer the question has no method in this version.
+            unbuilt = any(question.type in d.answers and d.id not in methods for d in DESIGNS)
+            status = NO_METHOD if unbuilt or not answering else UNANSWERABLE
         elif cited or whole:
             status = "findings produced"
         elif planned:

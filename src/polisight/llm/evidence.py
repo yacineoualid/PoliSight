@@ -16,10 +16,12 @@ from typing import Any
 
 from polisight.core.pack import Pack
 from polisight.disclosure.export import release_findings
+from polisight.llm.effects import of_finding
 from polisight.llm.numbers import extract
 from polisight.llm.schema import TASKS
 
 SCHEMA_VERSION = 1
+SCHEMA_VERSION_EFFECTS = 2   # packs that hold at least one impact finding
 CHARS_PER_TOKEN = 3.5       # character estimate; conservative for French and English
 ANSWER_TOKENS = 2048
 PROMPT_OVERHEAD_TOKENS = 1400
@@ -31,6 +33,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
     "dynamics": ("cohort_dynamic", "survival_signal"),
     "text": ("topic", "topic_trend", "language_mix"),
     "accountability": ("selection_contrast", "data_quality"),
+    "effects": ("impact_estimate", "impact_subgroup"),
 }
 TASK_KINDS: dict[str, tuple[str, ...] | None] = {
     "segment_naming": FAMILIES["structure"],
@@ -57,7 +60,8 @@ def _slim(finding: dict[str, Any], language: str) -> dict[str, Any]:
         else:
             statistics.append({k: s.get(k) for k in
                                ("id", "name", "group", "value", "unit", "numerator_n", "denominator_n")})
-    return {
+    effect = of_finding(finding)
+    slim = {
         "id": finding["id"], "kind": finding["kind"], "status": finding["status"],
         "functions": finding["functions"],
         "statement": text.get(language) or text.get("en", ""),
@@ -67,6 +71,9 @@ def _slim(finding: dict[str, Any], language: str) -> dict[str, Any]:
         "limits": finding.get("limits", []),
         "expert_questions": finding.get("expert_questions", []),
     }
+    if effect is not None:
+        slim["effect"] = {**effect, "validated": finding["status"] == "validated"}
+    return slim
 
 
 def _index(findings: list[dict[str, Any]], limits: list[dict[str, Any]],
@@ -156,6 +163,14 @@ def render(pack: dict[str, Any]) -> str:
                 counts = f" (of {s['denominator_n']})"
             unit = f" {s['unit']}" if s["unit"] else ""
             lines.append(f"  {s['id']} {label} = {s['value']:g}{unit}{counts}")
+        if f.get("effect"):
+            e, lang = f["effect"], pack["language"]
+            lines.append(f"EFFECT design: \"{e['design'].get(lang) or e['design']['en']}\"; interval: "
+                         f"{', '.join(e['interval_refs'])}; period: "
+                         f"{' to '.join(v for v in e['period'].values() if v)}; population: "
+                         f"{e['population'].get(lang) or e['population']['en']}; "
+                         f"{'effect detected' if e['detected'] else 'no effect was detected'}")
+            lines += [f"assumes: {a.get(lang) or a['en']}" for a in e["assumptions"]]
         if f["limits"]:
             lines.append(f"limits: {', '.join(f['limits'])}")
         lines.append("")
@@ -175,8 +190,9 @@ def _pack(doc: dict[str, Any], pack: Pack, task: str, language: str, findings: l
     if pack.cohort is not None and pack.cohort.term_years:
         context["term_years"] = float(pack.cohort.term_years)
     limits = _limits(doc, language)
+    effects = any("effect" in f for f in findings)
     body: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": SCHEMA_VERSION_EFFECTS if effects else SCHEMA_VERSION,
         "study_id": doc.get("study_id", pack.id), "run_id": doc.get("run_id", ""),
         "task": task, "part": part, "language": language,
         "policy_context": pack.policy_context,
@@ -188,7 +204,8 @@ def _pack(doc: dict[str, Any], pack: Pack, task: str, language: str, findings: l
         "numeric_index": _index(findings, limits, context),
         "years": _years(findings, limits, pack.policy_context),
         "segments": segments_of(findings),
-        "rules": {"min_cell": min_cell, "causal_wording": "forbidden", "citation": "required"},
+        "rules": {"min_cell": min_cell, "causal_wording": "impact_findings_only" if effects else "forbidden",
+                  "citation": "required"},
         "disclosure": {"checked": True, "min_cell": min_cell},
     }
     if question:
@@ -214,7 +231,9 @@ def build_evidence(doc: dict[str, Any], pack: Pack, task: str, language: str = "
     kinds = TASK_KINDS.get(task)
     statuses = _statuses(include_candidates)
     chosen = [_slim(f, language) for f in released
-              if f["status"] in statuses and (kinds is None or f["kind"] in kinds)]
+              if f["status"] in statuses and (kinds is None or f["kind"] in kinds)
+              # An effect reaches a model only once a reviewer has accepted it, whatever the caller asks.
+              and (f.get("family") != "impact" or f["status"] == "validated")]
     if task == "limits":
         # The register is drafted limit by limit; findings are not needed and are not sent.
         return [_pack(doc, pack, task, language, [], "all", question)] if doc.get("limits") else []

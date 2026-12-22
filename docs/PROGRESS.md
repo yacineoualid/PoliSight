@@ -148,6 +148,20 @@ Milestone 9 (design advisor)
 
 Not delivered in milestone 9 (section 19): the smallest detectable effect of a synthetic control and of an interrupted series; the intake form in the browser.
 
+Milestone 10a (first impact designs, review of effects)
+
+- Pull requests 11 and 12 are merged; milestone 9 is pull request 13.
+- `polisight.impact`: randomised experiment (strata, clusters, treatment received, randomisation test) and matching and weighting (regression, weighting, doubly robust, exact cells, sensitivity analysis). Both run only under a locked plan and only when the advisor finds the design feasible.
+- Effects are impact findings with estimand, interval, diagnostics, assumptions and smallest detectable effect. A failed decisive diagnostic gives `not_credible`, which nobody can accept.
+- Review: a checklist of seven questions, optional second signature, new results reopen a signed review. Reports have a section on effects and one on deviations from the plan.
+- Language layer: causal wording only in a claim that cites a validated effect and gives its design, interval, direction, period and population. Effects not yet validated are not sent.
+- Web: the analyst locks and runs the pack's proposed plan; findings show the interval, diagnostics and assumptions.
+- `CLAUDE.md` and section 2 of `docs/SPEC.md` changed as approved in `docs/SPEC_PHASE2.md` section 12, with one transitional line on the readiness module.
+- Pack `reminder_letter_trial` (fictional trial); `training_jobseekers` moved to schema version 2, same data and analysis.
+- New dependency: statsmodels 0.15.0 (BSD-3-Clause), with patsy, formulaic, interface-meta, wrapt; both lock files regenerated.
+- Tests: 359 (24 new here): `recovery`, `coverage`, `diagnostics`, `impact`, a second browser test. Coverage table and decisions: `docs/SPEC_PHASE2.md` section 20.
+- Known limit, on synthetic data: matching on the second pack stays too high (1.49 for a planted 1.33) even when it adjusts for the outcome before entry, and no diagnostic shows it (M10-5).
+
 ## Waiting for the author
 
 Two commands on the real data and one on the model server. None prints anything at unit level.
@@ -201,7 +215,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the three outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 and 9 are built; the next step is milestone 10, impact designs on unit-level data (to be split in two pull requests, 10a and 10b), which adds the first dependencies of phase 2 and applies the rule changes of section 12. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8, 9 and 10a are built; the next step is milestone 10b: difference in differences with an event study, staggered entry, regression discontinuity, few-cluster bootstrap, and the end of the separate readiness module. Several items that phase 1 listed as not delivered are taken up there: browser upload and pack editing (milestone 14), several periods before entry, staggered entry, weighting and sensitivity analysis, a review workflow for effects (milestone 10).
 
 ## Open questions
 

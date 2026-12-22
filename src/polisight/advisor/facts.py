@@ -82,7 +82,9 @@ def intake_facts(pack: Pack) -> Facts:
     assignment, timing = policy.assignment, policy.timing
     return Facts(
         mechanism=assignment.mechanism,
-        compliance=assignment.threshold.compliance if assignment.threshold else "full",
+        compliance=assignment.threshold.compliance
+        if assignment.threshold
+        else (assignment.randomisation.compliance if assignment.randomisation else "full"),
         randomisation_level=assignment.randomisation.level if assignment.randomisation else "unit",
         rollout_order=assignment.rollout.order_decided_by if assignment.rollout else "unknown",
         criteria_recorded=bool(assignment.selection and assignment.selection.criteria_recorded),
@@ -119,7 +121,9 @@ def _cross_section(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFra
             comparison_units=bool((~treated).any()),
             n_treated=int(treated.sum()),
             n_comparison=int((~treated).sum()),
-            treatment_received_recorded=True,
+            # In an experiment `treatment` is the assignment; what was received is another variable.
+            treatment_received_recorded=pack.policy.assignment.mechanism != "randomised"
+            or spec.one("treatment_received") is not None,
         )
         cluster = spec.one("cluster")
         if cluster:

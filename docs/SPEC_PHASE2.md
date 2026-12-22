@@ -1082,3 +1082,47 @@ The design advisor. No dependency added.
 Checks added: `pytest -m advisor` (81 tests in `tests/test_advisor.py`: 65 rows, the combination rules, thresholds, the minimum detectable effect, the five packs, unit-panel pseudonymisation, the two language tasks, the matrix), one API test, and the browser test opens the new tab.
 
 Not delivered in milestone 9: the minimum detectable effect of a synthetic control and of an interrupted series (11); `feasibility` contributed by a plug-in method (the table is built in; the hook comes with the first registered impact method, 10); the intake form in the browser (14).
+
+---
+
+## 20. Decisions taken during milestone 10a
+
+First half of milestone 10 (question Q17): randomised experiment, matching and weighting, the review of effects, the rule changes of section 12. One new dependency: `statsmodels`.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M10-1 | Estimators of the effect on participants | Regression, weighting and doubly robust estimates are solved as one system of estimating equations in `impact/weighting.py`, with the two models fitted by statsmodels. Section 9.3 planned to call `TreatmentEffect` for the first two; it is the reference of a test instead (equal estimates, standard errors within 0.0001) | One sample, one set of standard errors, and clustering for all three |
+| M10-2 | Randomisation test | Exact redraws within strata, statistic linear in the outcome, interval by inversion. Used when fewer than 30 clusters or 10 treated ones were randomised, and as a check of the analytic p-value otherwise. Size measured on 4,000 simulated experiments with 12 clusters: 4.4 to 5.0 %. The wild cluster bootstrap of section 9.1 comes with difference in differences (10b): in an experiment the assignment is known, so redrawing it needs no approximation | Section 9.1, Q6 |
+| M10-3 | Units without a counterpart | A category held by fewer than the minimum cell of units in either group is outside common support, and so are its units. Found when one participant of a year absent from the pool stopped the whole estimate | They are counted in the share with comparable units, not ignored |
+| M10-4 | The outcome before entry | A standardised difference above 0.25 that remains on it is decisive, 0.10 a notice: the thresholds of any other characteristic. A first version had a notice only, and the second pack then gave 1.77 months, with an interval that excludes the planted 1.33, as a credible candidate. The threshold is the one section 9.3 states for balance; it was not fitted | Section 9.3 lists the earlier outcome with balance |
+| M10-5 | What no diagnostic sees | On the second pack over 40 datasets (planted 1.33): 1.76 without the earlier outcome, never covering; 1.49 with it as a covariate, covering in 25 % of the datasets, and no diagnostic fails. The generator plants a gap that no file records. This is the limit of the design, not of the code; the sensitivity analysis and the reviewer's third question are what remains against it | Reported, not tuned |
+| M10-6 | Agreement between estimators | The model-based estimates must lie within the primary interval (decisive); exact matching in cells is a notice, because its cells are coarse | Section 5.3 |
+| M10-7 | Subgroups | Declared in the plan, at most ten levels, corrected with the secondary outcomes (Holm by default); a test of the difference between independent subgroups. Segments are allowed only when every variable of the space is declared `measured: before` in the dictionary (new field); without the declaration they are refused. With a comparison pool each segment is compared with the whole pool, and no test between segments is given | Section 9.9, Q14 |
+| M10-8 | "Detected" | An effect is announced only when its interval excludes zero and its corrected p-value, if any, is under the level. Otherwise the statement says that no effect was detected, with the size that would likely have been | An interval that excludes zero before correction is not a detection |
+| M10-9 | Diagnostics as findings | Diagnostics live inside the impact finding, with label, value, threshold and verdict, and as statistics. No separate `design_diagnostic` findings are produced; the kind stays available to plug-ins | A reviewer would otherwise review each diagnostic apart from the estimate it belongs to |
+| M10-10 | Feasibility | An impact method asks the advisor's table before it runs and refuses a design judged not feasible, with the row | Section 12.2 |
+| M10-11 | Plan proposed by the pack | `designs` holds entries in the form of plan entries. `polisight plan draft` writes them as a file to edit; the web application locks them as they are. One pass per planned question | The plan editor is milestone 14 |
+| M10-12 | Review | The seven questions are required to accept or amend an effect, stored with the decision, printed in the report. `review.impact_signatures` (1 to 3) asks for several distinct reviewers; one rejection rejects. New results reopen a signed review. Effects are not renamed. No database table: reviews stay files of the run | Section 9.11, Q7 |
+| M10-13 | Causal wording | `llm/effects.py` implements section 13.2. The bounds may be given in the text or as cited statistics. An effect that is not validated is not sent to the model at all, even when the caller asks for candidates. Evidence without effects keeps schema 1 and the prompt of phase 1; with effects, schema 2 and a second system prompt | A draft written before review would otherwise have to be refused sentence by sentence |
+| M10-14 | Recommendations | An effect that is a deviation or exploratory cannot be the basis of a recommendation, like one that is not credible | Sections 6.4 and 13.2 |
+| M10-15 | Second pack | `training_jobseekers` moves to schema version 2 to declare its question and outcome; its data files, analysis and findings are unchanged. Version 1 loading is still tested on the first pack and on the second one as phase 1 shipped it | A plan needs a declared question |
+| M10-16 | Sixth pack | `reminder_letter_trial`: assignment by lot within offices, 90 % delivered, planted effects of 10 points and -4 days for a delivered letter. Section 15.3 meant the experiment to use a lottery phase of the school pack; milestone 9 built that pack without one | The shipped example of an effect that can be validated |
+| M10-17 | The readiness module | Stays separate and unchanged until 10b, which moves its difference in differences; a transitional line in `CLAUDE.md` says so. Its cell matching moved to `impact/cells.py`, and reading the pool to `prep/comparison.py`, used by both | Removing it now would remove difference in differences from the product |
+| M10-18 | Versions recorded | The run registry records the version of statsmodels: one more line in the software table of every report. On the same data, the 87 artefacts of the first pack and of its replication run are otherwise identical to phase 1 | Reproducibility |
+
+Coverage study (`python tools/coverage_study.py --reps 2000`, planted effect 0.5):
+
+| Estimator | Mean error | Coverage of 95 % intervals | False positives at 5 % |
+|---|---|---|---|
+| experiment (HC2) | 0.000 | 0.947 | 0.049 |
+| experiment (40 clusters) | 0.003 | 0.947 | 0.056 |
+| randomisation test (12 clusters) | 0.004 | 0.953 | 0.048 |
+| selection, regression | -0.002 | 0.947 | 0.057 |
+| selection, weighting | 0.001 | 0.942 | 0.071 |
+| selection, doubly robust | -0.002 | 0.949 | 0.057 |
+| selection, exact cells | -0.001 | 0.956 | 0.029 |
+| selection, 60 clusters, doubly robust | -0.003 | 0.927 | 0.060 |
+
+Weighting alone rejects slightly too often, and 60 clusters under-cover slightly; exact cells are conservative. All are inside the bands of section 15.2 except the lower bound for false positives in small runs, which the test sets at 0.01 instead of 0.02 because of the exact cells.
+
+Not delivered in 10a: difference in differences, staggered entry, regression discontinuity, wild cluster bootstrap, the separate CI job for GPL references, preparation of surveys and event logs (10b); editing a plan in the browser (14).
