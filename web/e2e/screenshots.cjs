@@ -82,7 +82,8 @@ async function openRun(page, tab, selector) {
   // The proposed plan is locked and run, then the first effect is shown with its chart.
   await openRun(page, "advisor", '[data-testid="advisor-designs"]');
   await shot("advisor");
-  await openTab(page, "plan", '[data-testid="plan-editor"]');
+  await openTab(page, "plan", '[data-testid="plan-entry"]');
+  await shot("plan");
   if (await page.locator('[data-testid="lock-plan"]').count()) await page.click('[data-testid="lock-plan"]');
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
   await openTab(page, "findings", '[data-testid="effect"]');
@@ -114,6 +115,22 @@ async function openRun(page, tab, selector) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
   await shot("builder");
+  await signOut(page);
+
+  // A reviewer decides on what can be accepted; the decision-maker then reads the answers by question.
+  await signIn(page, SECOND, "reviewer");
+  const second = await (await page.request.get(`${SECOND}/api/runs/1/findings`)).json();
+  const checklist = Object.fromEntries(Object.keys(second.checklist ?? {}).map((item) => [item, { answer: "yes" }]));
+  for (const finding of second.findings.filter((f) => f.status === "candidate")) {
+    await page.request.post(`${SECOND}/api/runs/1/findings/${finding.id}/review`, {
+      headers: HEADERS, data: { decision: "accepted", comment: "", name: "", ...(finding.impact ? { checklist } : {}) },
+    });
+  }
+  await page.request.post(`${SECOND}/api/runs/1/signoff`, { headers: HEADERS });
+  await signOut(page);
+  await signIn(page, SECOND, "decider");
+  await openRun(page, "questions", '[data-testid="question"]');
+  await shot("questions");
   await browser.close();
   console.log(`screenshots written to ${OUT}`);
 })().catch((error) => { console.error(error); process.exit(1); });

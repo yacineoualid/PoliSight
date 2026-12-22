@@ -196,8 +196,8 @@ leave, who they are by group, and what it would cost. The simulation is static: 
 changes what they do. When few units would move, their number and the costs that would
 reveal it are withheld.
 
-A cost analysis uses an effect that a reviewer has accepted. Until then the tab *Design
-advisor* says that it is waiting. Once the effect is accepted, the analyst opens that tab
+A cost analysis uses an effect that a reviewer has accepted. Until then the tab *Analysis
+plan* says that it is waiting. Once the effect is accepted, the analyst opens that tab
 and presses **Run what was waiting**. If the reviewer later takes the acceptance back,
 the cost result is shown as not credible.
 

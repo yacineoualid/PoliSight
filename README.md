@@ -2,26 +2,38 @@
 
 [Français](README.fr.md)
 
-**See who a public programme actually reaches, from the records it already
-keeps, without any data leaving the building.**
+**Evaluate a public policy with the data you already hold, without any of it leaving the
+building.**
 
-PoliSight turns the administrative records of a public support programme into
-a documented picture of its beneficiaries: who they are, how they group, which
-cases are atypical, how entry cohorts change. Every result is a finding that
-an expert reviews before a decision-maker sees it. It runs on the
-organisation's own machines.
+PoliSight is a toolbox for evaluating public policies. You describe the policy, the data at
+hand and the questions to answer. It says which questions these data can answer and with
+which method, estimates effects when that is possible, and describes who the policy reaches
+when a register of beneficiaries exists. A reviewer decides on every result before a
+decision-maker sees it. Everything runs on the organisation's own machines.
 
-![Overview of a run: units, segments, findings and the limits of the analysis](docs/images/overview.png)
+![A study read by a decision-maker: each evaluation question, its state and the results a reviewer accepted](docs/images/questions.png)
 
-*All screenshots show synthetic data produced by the generators shipped with
-the project.*
+*All screenshots show synthetic data produced by the generators shipped with the project.*
+
+## What you can ask
+
+| Your question | What PoliSight does |
+|---|---|
+| Who does the policy reach? | Groups of similar beneficiaries, atypical cases, change from one entry cohort to the next, themes of free texts |
+| Can its effect be measured with our data? | A verdict for each evaluation design, with the reason and the data that are missing |
+| Does it work, and for whom? | Seven designs, from the randomised experiment to the interrupted time series, under a plan locked in advance |
+| What would another rule change? | Who would enter, who would leave, and what it would cost |
+| Is it worth its cost? | Cost-effectiveness and cost-benefit, from costs that you declare |
+| What do the laws and past reports say? | Answers that quote the documents, with the article and the page |
+| What do people say about it? | Themes of open answers, with a measure of how far the coding can be trusted |
+| What should be done next? | A report by question, and recommendations followed up with an owner and a date |
 
 ## Contents
 
 - [Why PoliSight](#why-polisight)
 - [What it does not do](#what-it-does-not-do)
-- [Features](#features)
 - [How a study flows](#how-a-study-flows)
+- [Features](#features)
 - [See it in two minutes](#see-it-in-two-minutes)
 - [Install on a server](#install-on-a-server)
 - [The command line, step by step](#the-command-line-step-by-step)
@@ -32,275 +44,212 @@ the project.*
 
 ## Why PoliSight
 
-A young support programme is usually followed by counting: files received,
-labels granted, amounts paid. Its effect cannot be measured yet, because
-outcomes are not observed, there is no comparison group, and the programme is
-still changing. But the registers it fills every day already say a great deal
-about who enters, and nobody reads them as a whole.
+Administrations hold a great deal of data on their policies and rarely evaluate with it.
+The files hold personal data and cannot leave. The methods need specialists. And a young
+policy often cannot be evaluated yet: no outcome is observed, nobody can serve as a
+comparison, the rules are still changing.
 
-PoliSight implements the method of a doctoral thesis on unsupervised learning
-for public policy evaluation, first applied to the Algerian start-up label
-scheme (`docs/METHOD.md`). Its objectives:
+PoliSight started from a doctoral thesis on that last case: unsupervised learning for the
+evaluation of public policies, applied to the Algerian start-up label scheme
+(`docs/METHOD.md`). It then grew into a general toolbox. Its principles:
 
-- **Describe before judging.** Give the administration a structured picture of
-  its beneficiaries (segments, atypical cases, cohorts, themes in free text)
-  while an impact evaluation is not yet possible.
-- **Make every result accountable.** A result is a *finding* that passes four
-  filters: statistical, robustness, interpretability and expert review.
-  Nothing reaches a decision-maker without a named reviewer's decision.
-- **Keep the data at home.** On-premise, no hosted service, no telemetry, and
-  no figure that rests on fewer than five units.
-- **Be reusable.** Everything specific to a policy lives in a declarative
-  study pack. A new programme needs a new pack and no change to the engine.
-- **Prepare the next step.** Say what a later impact evaluation would need,
-  and what the study already has.
+- **Say what cannot be known.** When the data do not allow an answer, the study says so, with
+  what would be needed. A policy too young for an evaluation can still be described.
+- **Decide on the method before seeing the result.** Effects are estimated under a plan that
+  is locked with its hash and its time.
+- **Make every result accountable.** A result is a *finding*, with its evidence and its
+  limits. Nothing reaches a decision-maker without a named reviewer's decision.
+- **Keep the data at home.** No hosted service, no telemetry, and no figure that rests on
+  fewer than five units.
+- **Be reusable.** Everything specific to a policy lives in a study pack. A new policy needs a
+  new pack and no change to the engine.
 
 ## What it does not do
 
-- It never presents a description as an effect. An effect is reported only when a
-  declared evaluation design produced it, with its assumptions, diagnostics and
-  interval, and only a reviewer can validate it.
-- It does not score, rank or label individual units. No unit is called a
-  fraud or a failure. An atypical case is a case to look at.
-- Its segments are not administrative categories and are not meant to become
-  eligibility rules.
-- It does not need a language model. If one is used, it runs on the
-  organisation's network and only ever drafts.
+- It never presents a description as an effect. An effect is reported only when a declared
+  evaluation design produced it, with its assumptions, diagnostics and interval.
+- It does not hide a result that fails its checks. The result is shown as **not credible**, and
+  nobody can accept it.
+- It does not score, rank or label individual units. No unit is called a fraud or a failure.
+  An atypical case is a case to look at.
+- Its segments are not administrative categories and are not meant to become eligibility
+  rules.
+- It does not need a language model. If one is used, it runs on the organisation's network,
+  only drafts or proposes, and never decides which method is valid.
+
+## How a study flows
+
+```text
+ 1 declare ───► 2 prepare ───► 3 advise ───► 4 plan ─────► 5 analyse ───► 6 review ───► 7 report
+ policy         clean, link    which         designs and   effects,       accept,       by question,
+ data           pseudonymise   designs the   outcomes,     simulations,   amend or      for the
+ questions      journal        data allow    then locked   costs, texts   reject        decision-maker
+
+ Zone A: unit level              Zone B: aggregate results        Zone C: what may leave
+ (engine only, no row shown)     (analyst, reviewer)              (decision-maker, exports)
+```
+
+When there is a register of beneficiaries, the description of who the policy reaches needs no
+plan: it is made at each run. Whatever leaves zone A passes the minimum cell size of five.
 
 ## Features
 
-### Data preparation you can audit
+### Create a study in the browser
 
-- Reads the registers as they are (Excel, CSV), with the column headers,
-  cleaning rules and mapping tables declared in the study pack.
-- Links sources to each other and reports the quality of the linkage.
-- Replaces direct identifiers with pseudonyms. The correspondence table is
-  encrypted and kept in a vault apart from the analysis.
-- Writes a journal of every transformation, a quality audit and a variable
-  dictionary, so that every figure can be traced back.
+An analyst describes the policy, sends the files, says what each column is, writes the
+questions, and checks on the data. No file to write: the result is an ordinary study pack.
 
-### Analysis
+- Columns that name or number somebody are flagged first. Until then no value is shown;
+  afterwards, only values that five rows or more share.
+- When each column was recorded (before the policy, by it, after it) is asked, never assumed.
+- When files are linked by name, the names that found no match are decided on by a person.
 
-- **Segments**: k-means, Ward hierarchical clustering and Gaussian mixtures,
-  compared on quality indices and on stability under resampling.
+![Columns of a file: what identifies somebody, types, roles and when each was recorded](docs/images/builder.png)
+
+### Know what the data allow
+
+The design advisor judges every evaluation design from a table of rules: feasible, feasible on
+conditions or not feasible, with the reason and the data that would change the answer. Where
+the data allow it, it gives the smallest effect that could be detected. It lists the questions that cannot be
+answered.
+
+![Design advisor on the school pack: verdict and reason for each design](docs/images/advisor.png)
+
+### Estimate effects, under a locked plan
+
+| Design | Compares |
+|---|---|
+| Randomised experiment | those drawn by lot with those who were not; strata, clusters and partial compliance included |
+| Matching and weighting | participants with similar non-participants, by several estimators side by side, with a sensitivity analysis for what no file records |
+| Difference in differences | those who entered at one date with those who did not, before and after |
+| Staggered entry | units that entered at several dates, by an estimator that stays valid when effects differ between cohorts |
+| Regression discontinuity | those just above with those just below the threshold of a rule |
+| Synthetic control | places under the policy with a weighted average of other places that followed them before |
+| Interrupted time series | a series after a date with what its earlier trend announced |
+
+The plan is written on screen, checked, then locked before outcomes are analysed. To change
+it, it is amended in another run, with a reason, and both plans are kept.
+
+![Analysis plan: the question, the design with the advisor's verdict, the outcome and the groups](docs/images/plan.png)
+
+Every effect states what is estimated, for whom, its interval, its assumptions and its
+diagnostics. When no effect is detected, it says so and, where it can, gives the size that would
+probably have been.
+
+![An effect on the school pack: estimate by period since entry, interval and diagnostics](docs/images/effect.png)
+
+### Test another rule, and compare costs with results
+
+- **Simulation of a rule change**: eligibility rules are declared as data. PoliSight says how
+  many units would enter and leave, who they are by group, and what it would cost, with
+  nobody changing what they do.
+- **Cost-effectiveness and cost-benefit**: declared costs, in constant prices and discounted,
+  set against an effect that a reviewer has accepted. When the effect is an entered
+  assumption, the result is a scenario and says so.
+
+No discount rate, price or value is built in: each is declared with its source and listed with
+the result.
+
+### Use documents, and what people write
+
+- **Documents**: laws, decrees, programme rules and past evaluations (PDF with a text layer,
+  Word, HTML, text). An answer quotes them, with the article and the page. Every quote and
+  every figure is looked up again in the text. When nothing supports an answer, it is "Not
+  found in the documents".
+- **Open answers, interviews, submissions**: contact details are removed, a person approves a
+  codebook, and a local model codes each contribution with that closed list. A person codes
+  a random sample without seeing what the model gave. A theme on which the two do not agree
+  enough is not credible.
+
+Themes are counts of contributions, not shares of a population. No contribution is quoted in a
+finding, a report or an export. Answers and coding need a local model; the rest of PoliSight does
+not.
+
+### Describe who the policy reaches
+
+For a policy with a register of beneficiaries, with the method of the thesis:
+
+- **Segments**: k-means, Ward hierarchical clustering and Gaussian mixtures, compared on
+  quality indices and on stability under resampling.
 - **Atypical cases**: flagged only when two of three detectors agree.
 - **Cohorts**: how the composition of entrants changes over time.
-- **Text**: topics in free-text descriptions (in the thesis case, French and
-  Arabic).
+- **Text**: topics in free-text descriptions (in the thesis case, French and Arabic).
+
+![Overview of a run: units, segments, findings and the limits of the analysis](docs/images/overview.png)
 
 ![Structure tab: segment shares, silhouette and stability](docs/images/structure.png)
 
 ![Dynamics tab: composition of entry cohorts over time](docs/images/dynamics.png)
 
-### Findings and expert review
+### Review before anyone relies on it
 
-Each result is stored as a finding with its evidence and its four filters. It
-stays a candidate until a reviewer names it, accepts it, accepts it with an
-amendment or rejects it, and then signs off the run.
+Each result stays a candidate until a reviewer accepts it, accepts it with an amendment or
+rejects it, then signs off the run. For an effect, the reviewer first answers a checklist: is
+the assignment described what really happened, is each assumption plausible.
 
 ![Findings and review: a reviewer decides on each finding](docs/images/review.png)
 
-### What a decision-maker receives
+### Report by question, and follow up
 
-Validated findings and accepted texts, and nothing else, in English or in
-French.
+- **Report by evaluation question**: answers in brief, from accepted results only; the policy
+  and its theory of change; the evaluation matrix; for each question the design, the results
+  and what cannot be concluded. In English and French, as HTML, Word and PDF.
+- **Decision-maker's view**: what is answered, what awaits a reviewer, what the data cannot
+  say. Accepted results and texts, and nothing else.
+- **Recommendations**: owner, due date, status, and every change with its author. PoliSight sends
+  no message and no reminder.
 
 ![Decision-maker view, in French, after sign-off](docs/images/decision-maker-fr.png)
 
-### Disclosure gate
+### Use a local language model, if you wish
 
-Everything that leaves the analysis store (tables, charts, exports, reports,
-the input of a language model) passes a gate with a minimum cell size of five
-and complementary withholding. Exports come with a manifest that gives the
-hash of every file.
+If the organisation runs a model on its own network (Ollama, llama.cpp server, vLLM), it can
+draft insights and recommendations, answer from documents, code open answers, and propose
+values when a study is created. A server outside the network is refused.
 
-### Reports
+- It receives accepted aggregate results, passages of documents, contributions without contact
+  details, and summaries of columns. Never a row of a file.
+- Every figure it writes is checked against the evidence and every quote against the text.
+  Wording that claims an unsupported effect or labels people is refused.
+- What it writes is a draft until a reviewer accepts it, and what it proposes waits for a click.
 
-Deterministic reports in English and French, as HTML, Word and PDF: the same
-run gives the same files, byte for byte. After sign-off, a reviewed report
-holds only what the reviewer accepted.
+See `docs/LLM.md`.
 
-### Web application
+### Control who sees what
 
-- Four roles, each with its own zone:
+| Role | Access |
+|---|---|
+| administrator | accounts, audit log, model server, uploaded files (names and sizes); no study content |
+| analyst | studies, plans, runs, aggregate results, preparation journal, documents, contributions, reports |
+| reviewer | names, accepts, amends or rejects each finding, signs off, accepts or rejects drafted texts |
+| decision-maker | validated findings, accepted texts and reports of signed-off runs |
 
-  | Role | Access |
-  |---|---|
-  | administrator | accounts, audit log, model server, uploaded files (names and sizes); no study content |
-  | analyst | studies, plans, runs, aggregate results, preparation journal, documents, contributions, reports |
-  | reviewer | names, accepts, amends or rejects each finding, signs off, accepts or rejects drafted texts |
-  | decision-maker | validated findings, accepted texts and reports of signed-off runs |
+- Identifiers are replaced by pseudonyms. The correspondence is encrypted and kept in a vault
+  apart from the analysis.
+- Tables, charts, exports and model inputs pass a gate with a minimum cell size of five and
+  complementary withholding.
+- Every transformation is in a journal and every access in an append-only audit log. The same
+  run gives the same reports, byte for byte.
 
-- No screen shows an individual row, and a cell under five units is withheld.
-- Run comparison, to see what changed between two runs of a study.
-- An append-only audit log of every access.
-- Interface in English and French. It loads nothing from another host.
+### Adapt it to your case
 
-### A study without writing a file
+**Study packs** (`packs/`) hold everything specific to a policy: sources, headers, cleaning rules,
+linkage, variables, questions. A pack is declarative and carries no code. Six are shipped, all but
+the first fictional:
 
-An analyst can create a study in the browser: describe the policy, send the files, say what
-each column is, write the questions, check on the data. The result is an ordinary study pack.
+| Pack | Case | What it shows |
+|---|---|---|
+| `dz_startup_label` | start-up label scheme, the case of the thesis (synthetic data here) | description of beneficiaries from four Excel registers, texts in French and Arabic |
+| `training_jobseekers` | training for jobseekers | matching and difference in differences, with a waiting list as comparison |
+| `reminder_letter_trial` | reminder letter drawn by lot | randomised experiment |
+| `study_grant_threshold` | grant under an income threshold | regression discontinuity, simulation of another threshold, cost-effectiveness |
+| `school_meals_rollout` | meals rolled out by district in three waves | staggered entry, cost-benefit, coding of open answers |
+| `clean_air_regulation` | regulation of places, no list of beneficiaries | difference in differences, synthetic control, time series, questions to a decree |
 
-- Columns that name or number somebody are flagged first. Until then no value is shown;
-  afterwards, only values that five rows or more share.
-- When each column was recorded (before the policy, by it, after it) is asked, never assumed.
-- The analysis plan, other rules to simulate, documents, the coding of contributions and
-  the names that matched nothing are also worked on in the browser.
-- The local model may propose values from a pasted text and roles for columns. Nothing is
-  applied without a click.
+The README of a pack gives its commands, from synthetic data to a report.
 
-![Columns of a file: what identifies somebody, types, roles and when each was recorded](docs/images/builder.png)
-
-### Optional local language model
-
-If the organisation runs a model on its own network (Ollama, llama.cpp
-server, vLLM), PoliSight can ask it to draft insights, implications,
-recommendations and questions for experts. The model receives validated
-aggregates only. Every figure in its answer is checked against the evidence,
-every claim against a finding, and causal or labelling wording is refused.
-The text stays a draft until a reviewer accepts it. A server outside the
-network is refused. See `docs/LLM.md`.
-
-Two other tasks give it texts, never rows of a file: answers from policy documents, and
-the coding of open answers (next section).
-
-### Effects, under a locked plan
-
-When the policy and the data allow an evaluation design, PoliSight estimates effects:
-
-- **Randomised experiment**: effect of being assigned and of treatment received,
-  with strata, clusters, and a randomisation test when few clusters were drawn.
-- **Matching and weighting**: regression, weighting, a doubly robust estimate and
-  exact matching side by side, with a sensitivity analysis for what no file records.
-- **Difference in differences**: units that entered at one date against units that
-  did not, period by period, with a test of the trends before entry and a bootstrap
-  when few clusters are observed.
-- **Staggered entry**: units that entered at several dates, by an estimator that
-  stays valid when effects differ between cohorts, checked by a second one.
-- **Regression discontinuity**: units just above and just below the threshold of a
-  rule, with tests of sorting around it and of the bandwidth.
-- **Synthetic control**: places where a policy applies against a weighted average of
-  other places that followed them before, with the same procedure repeated on every
-  other place to judge what chance would give.
-- **Interrupted time series**: a series before and after a date, with or without a
-  comparison series; every declared event in the window is listed with the result.
-
-The analysis plan is locked with a hash and a time before outcomes are analysed.
-Every effect states what is estimated, for whom, its interval and its assumptions. A
-result that fails a decisive diagnostic is shown as **not credible** and cannot be
-accepted by anyone.
-
-![An effect on the school pack: estimate by period since entry, interval and diagnostics](docs/images/effect.png)
-
-### What another rule would do, and value for money
-
-- **Simulation of a rule change**: eligibility rules are declared as data. PoliSight
-  says how many units would enter and leave, who they are by group, and what it would
-  cost, with nobody changing what they do.
-- **Cost-effectiveness and cost-benefit**: declared costs, in constant prices and
-  discounted, set against an effect that a reviewer has accepted. When the effect is not
-  detected, no cost per unit is given. When the effect is an entered assumption, the
-  result is a scenario and says so.
-
-No discount rate, price or value is built in: each is declared with its source and listed
-with the result.
-
-### What the documents say, and what people say
-
-- **Evidence library**: laws, decrees, programme rules and past evaluations (PDF with a
-  text layer, Word, HTML, text) are stored on the server and searched by words, and by
-  meaning when the model server offers embeddings. An answer quotes the documents, with
-  the article and the page. Every quote is looked up again in the text, every figure too.
-  When nothing supports an answer, it is "Not found in the documents".
-- **Open answers, interviews, submissions**: contact details are removed, a person
-  approves a codebook, and the local model codes each contribution with that closed list.
-  A person codes a random sample without seeing the model's codes. A theme on which the two
-  do not agree enough is **not credible**; without the sample, it stays a candidate.
-
-Themes are counts of contributions, under the minimum cell rule. No contribution is quoted
-in a finding, a report or an export.
-
-### Which design the data allow
-
-The design advisor judges every evaluation design from a table of rules: feasible,
-feasible on conditions or not feasible, with the reason and the data that would
-change the answer. For a study with a register of beneficiaries it also says what is
-ready for an evaluation: segments to stratify on, a calendar of cohorts, a comparison
-pool, an outcome observed after entry.
-
-![Design advisor on the school pack: verdict and reason for each design](docs/images/advisor.png)
-
-The case of the thesis has no comparison pool: for it, the advisor lists what is
-missing, and no effect is estimated.
-
-### Reports by evaluation question, and the follow-up of recommendations
-
-- **Report by question**: for a study that declares evaluation questions, the report follows
-  them. It starts with the answers in brief, from accepted results only, then gives the
-  policy and its theory of change, the evaluation matrix, and for each question the
-  design, the results and what cannot be concluded. Questions that could not be answered
-  are listed with the data that would allow an answer.
-- **In the application**, a decision-maker opens a study on its questions: what is
-  answered, what awaits a reviewer, what the data cannot say.
-- **Follow-up of recommendations**: owner, due date, status, and every change with its
-  author. The list can be exported. PoliSight sends no message and no reminder.
-
-### Plug-ins
-
-A method that PoliSight does not ship can be added as a Python package, without touching
-PoliSight. The advisor lists it, never above "feasible on conditions". `docs/PLUGINS.md` explains
-how, with a complete example.
-
-### Study packs
-
-Everything specific to a policy is in a study pack (`packs/`): sources,
-column headers, cleaning rules, mapping tables, linkage, variables. A pack is
-declarative and carries no code. Six are shipped:
-
-| Pack | Units | Sources | Text |
-|---|---|---|---|
-| `dz_startup_label` (the case of the thesis) | firms | four Excel registers | French and Arabic |
-| `training_jobseekers` (a fictional second case) | individuals | CSV files, with a waiting list as comparison pool | English |
-| `clean_air_regulation` (fictional, phase 2) | places, no list of beneficiaries | published-style statistics by district and year, a monthly series, a decree | English |
-| `study_grant_threshold` (fictional, phase 2) | applicants on both sides of an income threshold | one CSV file of applications | none |
-| `school_meals_rollout` (fictional, phase 2) | schools observed every year, districts entering in three waves | CSV files: school-year records, consultation answers | English |
-| `reminder_letter_trial` (fictional, phase 2) | taxpayers drawn by lot to receive a letter | one CSV file, the trial register | none |
-
-The second pack exists to show, and to test, that a new case needs no change
-to the engine. The others belong to phase 2, which is turning PoliSight
-into a general toolbox for policy evaluation (`docs/SPEC_PHASE2.md`): a policy
-with no list of beneficiaries, a rule with a threshold, a phased roll-out, a
-randomised trial. For each, the design advisor says which evaluation designs the
-data allow and which questions cannot be answered. `packs/reminder_letter_trial/README.md`
-goes from synthetic data to a reported effect, command by command.
-
-```bash
-polisight advise --pack packs/school_meals_rollout --run /tmp/polisight-meals/run
-```
-
-### Packaging
-
-- A container image and a Compose file: the application and its PostgreSQL
-  database, published on the local machine only.
-- An offline bundle for servers without internet access
-  (`tools/build_offline_bundle.py`).
-- `polisight demo` for a single machine, with SQLite and synthetic data.
-- Dependencies locked with hashes, and a licence check
-  (`tools/check_licences.py`).
-
-## How a study flows
-
-```text
- registers ──► prepare ──► analyse ──► findings ──► disclosure gate ──► reports and exports
- (Excel, CSV)  journal     segments    four         minimum cell         HTML, Word, PDF
-               linkage     atypical    filters      size of five         English and French
-               pseudonyms  cohorts        │
-                           topics         ▼
-                                    expert review ──► sign-off ──► decision-maker view
-
- Zone A: unit level           Zone B: aggregate results      Zone C: what may leave
- (engine only, no screen)     (analyst, reviewer)            (decision-maker, exports)
-```
+**Plug-ins**: a method that PoliSight does not ship can be added as a Python package.
+`docs/PLUGINS.md` explains how, with a complete example.
 
 ## See it in two minutes
 
@@ -314,23 +263,28 @@ pip install -e ".[web]"
 cd web && npm ci && npm run build && cd ..
 ```
 
-```bash
-polisight demo
-```
-
-The command writes synthetic data, creates four accounts (`admin`, `analyst`,
-`reviewer`, `decider`), prints their password once, runs a first study and
-serves the application on `http://127.0.0.1:8000`. Sign in as `reviewer` to
-decide on the findings and sign off, then as `decider` to see what a
-decision-maker receives. Everything lives under `~/.polisight-demo`; delete
-that directory to start again.
-
-To see effects estimated under a locked plan, run the demonstration on the school
-pack (in its own directory), open the tab *Design advisor* as `analyst` and lock the plan:
+Then an evaluation of effects, on the school pack:
 
 ```bash
 polisight demo --home ~/.polisight-meals --pack school_meals_rollout --units 300
 ```
+
+The command writes synthetic data, creates four accounts (`admin`, `analyst`, `reviewer`,
+`decider`), prints their password once, runs a first study and serves the application on
+`http://127.0.0.1:8000`.
+
+1. As `analyst`, open the run, then the tab *Analysis plan*, and lock the plan.
+2. As `reviewer`, open *Findings and review*, decide on the results and sign off.
+3. As `decider`, read the study by question.
+
+For the description of a population, as in the thesis, stop that one and run:
+
+```bash
+polisight demo
+```
+
+As `analyst`, *New study* also lets you create a study from a file of your own. Everything lives
+under `~/.polisight-meals` and `~/.polisight-demo`; delete these directories to start again.
 
 ## Install on a server
 
@@ -353,7 +307,9 @@ without internet access, backups, upgrades and the audit log.
 
 ## The command line, step by step
 
-Everything the web application does is also a command.
+The analyses can all be run from the command line. The guided creation of a study, the
+decisions on unmatched names and the follow-up of recommendations exist in the web
+application only.
 
 ```bash
 pip install -e ".[dev]"
@@ -460,10 +416,14 @@ Each promise is a test that runs on every change.
 
 ## Status
 
-The milestones of both specifications (`docs/SPEC.md`, section 11, and
-`docs/SPEC_PHASE2.md`, section 16) are built. No version is released yet, and the
-replication on the data of the thesis is still to be reported by the author, as is a run of
-the evaluation harness on a real model. `docs/PROGRESS.md` says where the work stands.
+Everything described here is built and tested, on synthetic data. No version is released yet
+(the code is at `0.1.0.dev0`). Two checks are still to come before a first release:
+
+- the replication on the real data of the thesis, which only its author can run;
+- the tasks of the language model on a real model: so far they were tested with a stand-in.
+
+`docs/PROGRESS.md` says where the work stands. The two specifications are `docs/SPEC.md` and
+`docs/SPEC_PHASE2.md`.
 
 ## Contributing
 
