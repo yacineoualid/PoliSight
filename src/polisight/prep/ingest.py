@@ -48,9 +48,13 @@ def find_source_file(spec: SourceSpec, data_dir: Path) -> Path:
 def _read_raw(spec: SourceSpec, path: Path, books: Workbooks) -> pd.DataFrame:
     positional = spec.header.mode == "positional"
     if path.suffix.lower() == ".csv":
-        return pd.read_csv(
-            path, header=None if positional else 0, skiprows=spec.header.skip_rows
-        )
+        try:
+            return pd.read_csv(path, header=None if positional else 0, skiprows=spec.header.skip_rows,
+                               sep=spec.file.separator, decimal=spec.file.decimal,
+                               encoding=spec.file.encoding)
+        except UnicodeDecodeError as exc:
+            raise SourceError(f"{path.name} is not written in {spec.file.encoding}: declare its "
+                              "`encoding` in the pack") from exc
     book = books.get(path)
     sheet = spec.file.sheet if spec.file.sheet is not None else 0
     if isinstance(sheet, str) and sheet not in book.sheet_names:

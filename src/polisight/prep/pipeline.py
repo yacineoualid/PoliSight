@@ -27,6 +27,7 @@ from polisight.prep.ingest import Workbooks, find_source_file, read_source
 from polisight.prep.linkage import apply_link
 from polisight.prep.ops import Context, Mode, apply_operations, validate_operations
 from polisight.prep.privacy import Vault, study_identifiers
+from polisight.prep.review import decisions_digest, write_decisions
 from polisight.prep.selection import attrition_report
 from polisight.prep.text import strip_contact_details
 
@@ -91,8 +92,13 @@ def prepare(
     mode: Mode = "product",
     seed: int | None = None,
     overwrite: bool = False,
+    decisions: dict[str, dict[str, str]] | None = None,
 ) -> PrepareResult:
-    """Run the preparation and write the run directory. Returns aggregates and tables."""
+    """Run the preparation and write the run directory. Returns aggregates and tables.
+
+    `decisions` holds, by link, what a person decided on the names that matched nothing (`prep/review.py`).
+    They are part of the input: another decision gives another run.
+    """
     if mode == "replication" and pack.replication is None:
         raise PipelineError("this pack has no replication section")
     seed = pack.seed if seed is None else seed
@@ -136,9 +142,14 @@ def prepare(
     population = tables[pack.population].copy()
     n_units = len(population)
     review_rows: list[dict[str, str]] = []
+    link_keys: list[pd.DataFrame] = []
+    decisions = decisions or {}
     for link in pack.linkage:
-        population, result = apply_link(population, tables[link.right], link, ctx)
+        population, result = apply_link(population, tables[link.right], link, ctx, decisions.get(link.id))
         review_rows += [{"link": link.id, "right_key": key} for key in result.residual_right_keys]
+        if result.residual_right_keys:                   # the names among which a person may recognise one
+            link_keys.append(pd.DataFrame({"link": link.id, "left_key": sorted(
+                set(population[link.left_key].dropna()) - set(tables[link.right][link.right_key]))}))
 
     ctx.source = "study"
     population = apply_operations(population, pack.features, ctx)
@@ -152,6 +163,10 @@ def prepare(
     population[ID] = study_identifiers(n_units, spec_id.prefix, spec_id.width, id_seed, legacy)
     vault.write_table("correspondence", population[[ID, *pack.privacy.correspondence]])
     vault.write_table("review_queue", pd.DataFrame(review_rows, columns=["link", "right_key"]))
+    if link_keys:
+        vault.write_table("link_keys", pd.concat(link_keys, ignore_index=True))
+    if decisions:
+        write_decisions(vault, decisions)
     missing = [c for c in pack.study_table.keep if c not in population.columns]
     if missing:
         raise PipelineError(f"study table columns not produced by the pack: {missing}")
@@ -222,7 +237,8 @@ def prepare(
     # Writing.
     registry = build_registry(
         pack_id=pack.id, pack_version=pack.version, pack_hash=pack.content_hash,
-        data_hash=sha256_files(sorted(source_files), data_dir), mode=mode, seed=seed,
+        data_hash=decisions_digest(sha256_files(sorted(source_files), data_dir), decisions), mode=mode,
+        seed=seed,
     )
     write_registry(registry, out_dir)
     journal.write(out_dir)

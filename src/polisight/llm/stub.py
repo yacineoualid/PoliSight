@@ -59,7 +59,8 @@ def _assist(messages: list[dict[str, str]], fault: str) -> str | None:
     for message in messages:
         content = message.get("content", "")
         if message.get("role") == "user":
-            for task, reply in (("document_qa", _document_answer), ("qual_coding", _codes_of)):
+            for task, reply in (("document_qa", _document_answer), ("qual_coding", _codes_of),
+                                ("column_roles", _column_roles)):
                 if content.startswith(f"TASK: {task}\n"):
                     return reply(content, fault)
             if content.startswith("TASK: codebook_proposal\n"):
@@ -143,6 +144,21 @@ def _codes_of(content: str, fault: str) -> str:
         if len(said & set(tokens(words.split(" Exclude: ")[0]))) >= 2:
             codes.append(name)
     return json.dumps({"codes": [*codes, "not_in_the_list"] if fault == "unknown-code" else codes})
+
+
+def _column_roles(content: str, fault: str) -> str:
+    """Roles read from the words of the headers."""
+    out = []
+    for column in json.loads(content.split("<columns>\n")[1].split("\n</columns>")[0]):
+        header = str(column["header"]).lower()
+        role, when = next(((r, w) for words, r, w in (
+            (("drawn", "treated"), "treatment", "policy"),
+            (("delivered", "received"), "treatment_received", "policy"),
+            (("on time", "after", "result"), "outcome", "after"), (("office", "region"), "stratum", "before"),
+        ) if any(word in header for word in words)), ("none", "before"))
+        out.append({"header": column["header"], "role": "place_id" if fault == "unknown-code" else role,
+                    "when": when})
+    return json.dumps({"columns": out}, ensure_ascii=False)
 
 
 def _proposal(content: str) -> str:

@@ -713,7 +713,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         return _web_missing()
     settings = Settings(home=Path(args.home), packs_dirs=[Path(p) for p in args.packs],
                         data_roots=[Path(p) for p in args.data_root],
-                        database_url=_database_url(args), secure_cookies=args.secure_cookies)
+                        database_url=_database_url(args), secure_cookies=args.secure_cookies,
+                        uploads=not args.no_upload)
     print(f"PoliSight {__version__}  http://{args.host}:{args.port}  home={args.home}")
     # No access log: request lines would repeat what the audit log already holds.
     uvicorn.run(create_app(settings), host=args.host, port=args.port, access_log=False,
@@ -752,6 +753,8 @@ def _add_web_commands(commands: Any) -> None:
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument("--secure-cookies", action="store_true",
                        help="mark the session cookie Secure (when served over HTTPS)")
+    serve.add_argument("--no-upload", action="store_true",
+                       help="refuse files sent from the browser: sources are read from the data roots only")
     serve.set_defaults(run_command=_cmd_serve)
 
     demo = commands.add_parser(

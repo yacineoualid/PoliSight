@@ -88,6 +88,51 @@ def read_sample(run_dir: Path, by: str) -> dict[str, Any]:
     return entry
 
 
+def draw_sample(run_dir: Path, *, seed: int, n: int = DEFAULT_SAMPLE) -> int:
+    """Draw the contributions that a person codes on screen, without a sheet."""
+    found = approved(run_dir)
+    if found is None:
+        raise QualitativeError("approve a codebook first: the person codes with the same one as the model")
+    drawn = read_json(folder(run_dir) / "sample.json")
+    if drawn.get("codebook") == found[0].hash:
+        raise QualitativeError("a sample was already drawn for this codebook")
+    chosen = sampled(load_contributions(run_dir), n, seed, "agreement")
+    write_json(folder(run_dir) / "sample.json", {"codebook": found[0].hash, "seed": seed,
+                                                 "contributions": [c.id for c in chosen]})
+    return len(chosen)
+
+
+def next_to_code(run_dir: Path) -> dict[str, Any]:
+    """The next contribution of the sample, with its text and nothing of what the model coded."""
+    found, drawn = approved(run_dir), read_json(folder(run_dir) / "sample.json")
+    if found is None or drawn.get("codebook") != found[0].hash:
+        raise QualitativeError("no sample was drawn for the codebook in force")
+    entry = human_coding(run_dir)
+    done = set(entry["codes"]) if entry else set()
+    left = [name for name in drawn["contributions"] if name not in done]
+    texts = {c.id: c.text for c in load_contributions(run_dir)} if left else {}
+    return {"drawn": len(drawn["contributions"]), "done": len(done), "id": left[0] if left else None,
+            "text": texts.get(left[0], "") if left else "",
+            "codes": [{"id": c.id, "label": c.label, "definition": c.definition, "include": c.include,
+                       "exclude": c.exclude} for c in found[0].codes]}
+
+
+def code_one(run_dir: Path, contribution: str, codes: list[str], by: str) -> dict[str, Any]:
+    """Record what a person gave to one contribution of the sample."""
+    found, drawn = approved(run_dir), read_json(folder(run_dir) / "sample.json")
+    if found is None or drawn.get("codebook") != found[0].hash:
+        raise QualitativeError("no sample was drawn for the codebook in force")
+    known = [c.id for c in found[0].codes]
+    if contribution not in drawn["contributions"] or set(codes) - set(known):
+        raise QualitativeError("a contribution or a code that is not of this sample")
+    entry = human_coding(run_dir) or {"codebook": found[0].hash, "coded_by": "", "codes": {}}
+    people = [p for p in entry["coded_by"].split(", ") if p]
+    entry |= {"coded_by": ", ".join(dict.fromkeys([*people, by])), "drawn": len(drawn["contributions"]),
+              "codes": {**entry["codes"], contribution: [c for c in known if c in codes]}}
+    write_json(folder(run_dir) / "human.json", entry)
+    return entry
+
+
 def kappa(first: Sequence[bool], second: Sequence[bool]) -> float | None:
     """Cohen's kappa; None when neither coder ever hesitated between yes and no: nothing to agree on."""
     if not first or len(set(first) | set(second)) < 2:

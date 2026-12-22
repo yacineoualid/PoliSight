@@ -105,6 +105,18 @@ class AuditEvent(Base):
     detail: Mapped[str] = mapped_column(Text, default="{}")
 
 
+class StudyDraft(Base):
+    """A study being declared in the browser: declarations only, never a value of its files."""
+
+    __tablename__ = "study_drafts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[str] = mapped_column(Text, default="{}")
+    created_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(default=now)
+    study_id: Mapped[int | None] = mapped_column(ForeignKey("studies.id"), default=None)   # once created
+
+
 class Recommendation(Base):
     """A recommendation that is followed up. Its text never changes: what changes is in its history."""
 
@@ -158,11 +170,11 @@ _append_only(RecommendationEvent, "the history of recommendations")
 
 # Version of the tables. A change of a table adds an entry to MIGRATIONS (the SQL statements
 # that bring version N-1 to version N) and raises SCHEMA_VERSION.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 SCHEMA_KEY = "schema_version"
-# Version 2 adds the two tables of recommendations. New tables are created when the database is opened,
-# before these statements: a step that only adds tables has none.
-MIGRATIONS: dict[int, list[str]] = {2: []}
+# Version 2 adds the two tables of recommendations, version 3 the drafts of studies. New tables are created
+# when the database is opened, before these statements: a step that only adds tables has none.
+MIGRATIONS: dict[int, list[str]] = {2: [], 3: []}
 
 
 class SchemaError(RuntimeError):

@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from polisight.core.pack import Pack
 from polisight.evaluation.answers import by_question
 from polisight.evaluation.matrix import build_matrix
+from polisight.llm.client import LLMConfig
 from polisight.llm.generate import released_drafts
 from polisight.methods.registry import load_registry
 from polisight.reports.strings import LANGUAGES
@@ -53,6 +54,13 @@ class Tools:
     pack_of: Callable[[Run], Pack]
     signed_off: Callable[[Run], bool]
     study_roles: tuple[str, ...]
+    home: Path
+    uploads: bool                                   # whether files can be sent from the browser
+    model: Callable[[], LLMConfig | None]           # the model server, when one is configured
+
+    @staticmethod
+    def seed_of(run: Run) -> int:
+        return int(json.loads((Path(run.directory) / "registry.json").read_text(encoding="utf-8"))["seed"])
 
 
 def _cell(value: object) -> str:

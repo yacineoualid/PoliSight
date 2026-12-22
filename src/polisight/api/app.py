@@ -30,17 +30,15 @@ from sqlalchemy import func, select
 
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
+from polisight.api.drafts import add_drafts
+from polisight.api.plans import add_plans
 from polisight.api.study_views import Tools, add_study_views
+from polisight.api.texts import add_texts
 from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
 from polisight.disclosure.export import DisclosureError
 from polisight.evaluation.plan import (
-    PlanError,
-    attach_lock,
-    check_plan,
     deviations,
-    draft_plan,
-    lock_plan,
     pack_entries,
     run_lock,
 )
@@ -88,6 +86,7 @@ class Settings:
     database_url: str | None = None
     secure_cookies: bool = False                 # set when served over HTTPS
     start_worker: bool = True
+    uploads: bool = True                         # files can be sent from the browser (section 14.1)
     static_dir: Path = Path(__file__).parent / "static"
 
 
@@ -139,6 +138,7 @@ class UserPatch(BaseModel):
 class LLMBody(BaseModel):
     base_url: str = Field(max_length=300)
     model: str = Field(max_length=200)
+    embedding_model: str = Field(default="", max_length=200)
     context_tokens: int = Field(default=8192, ge=2048, le=1_000_000)
 
 
@@ -250,7 +250,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     def packs() -> dict[str, Path]:
         found = {}
-        for root in settings.packs_dirs:
+        for root in [*settings.packs_dirs, settings.home / "packs"]:
             for path in sorted(root.glob("*/pack.yaml")):
                 found[path.parent.name] = path.parent
         return found
@@ -464,27 +464,6 @@ def create_app(settings: Settings) -> FastAPI:
                 "outcomes": {i.id: i.label for i in pack.evaluation.indicators},
                 "methods": {s.id: s.title for s in load_registry().specs()}}
 
-    @app.post("/api/runs/{run_pk}/plan")
-    def lock_and_run(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
-        """Lock the proposed plan and run it. A run holds one plan, and it is never edited."""
-        run = get_run(run_pk, user, "plan")
-        pack, directory = pack_of(run), Path(run.directory)
-        if run_lock(directory) is not None:
-            raise HTTPException(409, "this run already holds a locked plan")
-        entries = pack_entries(pack)
-        if not entries:
-            raise HTTPException(400, "the study pack proposes no analysis")
-        try:
-            plan = draft_plan(pack, entries)
-            check_plan(plan, pack, load_registry())
-            attach_lock(directory, lock_plan(plan, user.username))
-        except PlanError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        job = enqueue(db, "impact", run.id, user.username, by=user.username)
-        db.audit(user.username, user.role, "plan_locked", study_id=run.study_id, run_pk=run.id,
-                 entries=len(entries))
-        return {"job": job}
-
     @app.post("/api/runs/{run_pk}/plan/continue")
     def run_what_waited(run_pk: int, user: User = Depends(require("analyst"))) -> dict[str, Any]:
         """Run the analyses of the locked plan that needed an accepted effect."""
@@ -697,6 +676,8 @@ def create_app(settings: Settings) -> FastAPI:
         try:   # refused before it is stored: a server outside the network, a hosted model tag
             check_target(body.base_url)
             check_model_tag(body.model)
+            if body.embedding_model:
+                check_model_tag(body.embedding_model)
         except EgressError as exc:
             db.audit(user.username, user.role, "llm_endpoint_refused", model=body.model)
             raise HTTPException(400, str(exc)) from exc
@@ -723,8 +704,13 @@ def create_app(settings: Settings) -> FastAPI:
         db.audit(user.username, user.role, "llm_endpoint_checked", usable=ok)
         return {"usable": ok, "lines": lines}
 
-    add_study_views(app, Tools(db=db, require=require, get_run=get_run, pack_of=pack_of,
-                               signed_off=signed_off, study_roles=STUDY_ROLES))
+    tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
+                  study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
+                  model=lambda: llm_config(db))
+    add_study_views(app, tools)
+    add_drafts(app, tools)
+    add_texts(app, tools)
+    add_plans(app, tools)
 
     # ---- the single-page application ----------------------------------------------
 

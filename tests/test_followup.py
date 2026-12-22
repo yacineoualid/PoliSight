@@ -209,7 +209,7 @@ def test_a_database_of_version_1_gains_the_tables(tmp_path: Path, monkeypatch: p
     assert set(new) <= set(inspect(opened.engine).get_table_names())
     with opened.session() as session:
         row = session.get(store.Setting, store.SCHEMA_KEY)
-        assert row is not None and int(row.value) == store.SCHEMA_VERSION == 2
+        assert row is not None and int(row.value) == store.SCHEMA_VERSION
     with pytest.raises(DatabaseError, match="append-only"), opened.session() as session:
         session.execute(text(
             "INSERT INTO recommendation_events "

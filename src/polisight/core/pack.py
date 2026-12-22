@@ -38,6 +38,10 @@ class _Model(BaseModel):
 class FileSpec(_Model):
     patterns: list[str] = Field(min_length=1)
     sheet: str | None = None
+    # CSV files only. The defaults read what earlier versions read.
+    separator: Literal[",", ";", "\t", "|"] = ","
+    decimal: Literal[".", ","] = "."
+    encoding: Literal["utf-8", "cp1252"] = "utf-8"
 
 
 class HeaderSpec(_Model):
