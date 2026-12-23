@@ -597,6 +597,19 @@ def test_the_page_goes_from_an_empty_folder_to_a_verdict(page: dict[str, Any]) -
     assert client.post("/api/setup/close").is_success and page["closed"] == [True]
 
 
+def test_the_time_left_ignores_what_was_there_before(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [100.0]
+    monkeypatch.setattr(server.time, "monotonic", lambda: clock[0])
+    work = server.Work(install.Setup(tmp_path))
+    told, mega = work.progress(), 1_000_000
+    told("model", 0, 5000 * mega)
+    told("model", 3000 * mega, 5000 * mega)                                  # brought by an earlier attempt
+    for n in range(1, 31):
+        clock[0] += 0.25
+        told("model", (3000 + n) * mega, 5000 * mega)                        # then 4 MB by second
+    assert 3 * mega < work.state["speed"] < 5 * mega
+
+
 def test_the_page_answers_only_to_the_browser_of_the_person(page: dict[str, Any]) -> None:
     app = page["app"]
     stranger = TestClient(app, base_url="http://127.0.0.1:9000")

@@ -69,6 +69,18 @@ const section = (page, id, name) => question(page, id).locator(`[data-testid="re
   await page.click('[data-testid="draft-readings"]');
   await page.waitForSelector('[data-testid="reading-draft"]', { timeout: 60000 });
   expect(await question(page, "EQ1").locator('[data-testid="reading-draft"]').count() === 3, "the model words three sections");
+  expect(await page.locator('[data-testid="read-closely"]').count() === 0, "a server that was declared has no verdict");
+  // The same page when the test of a personal computer asked for a close reading.
+  await page.route("**/api/me", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), model_verdicts: { texts: "close" } } });
+  });
+  await page.reload();
+  await page.waitForSelector('[data-testid="read-closely"]');
+  expect(await question(page, "EQ1").locator('[data-testid="read-closely"]').count() === 3, "the verdict of a computer is written next to each draft");
+  await page.unroute("**/api/me");
+  await page.reload();
+  await page.waitForSelector('[data-testid="reading-draft"]');
   expect(await section(page, "EQ1", "certainty").getAttribute("data-by") === "rules"
     && await section(page, "EQ1", "cannot").getAttribute("data-by") === "rules", "and never how sure we are, nor what cannot be concluded");
   expect(await page.locator('[data-testid="accept-text"]').count() === 0, "an analyst does not decide on a text");

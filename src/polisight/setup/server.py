@@ -36,7 +36,7 @@ from polisight.llm.quality import test_model
 from polisight.personal import HOST, _hold_mutex, free_port
 from polisight.setup.catalogue import catalogue
 from polisight.setup.computer import look, recommended
-from polisight.setup.fetch import FetchError, StopAsked
+from polisight.setup.fetch import BLOCK, FetchError, StopAsked
 from polisight.setup.install import InstallError, Setup
 
 STATIC = Path(__file__).resolve().parents[1] / "api" / "static"
@@ -90,13 +90,22 @@ class Work:
             self.state["doing"] = ""
 
     def progress(self) -> Callable[[str, int, int], None]:
-        started: dict[str, tuple[float, int]] = {}
+        """Speed is that of the last seconds. What an earlier attempt had brought comes at once: it is not
+        speed, and would promise an end that does not come."""
+        current, since, brought, before = "", 0.0, 0, 0
 
         def told(item: str, done: int, total: int) -> None:
-            first = started.setdefault(item, (time.monotonic(), done))
-            spent = time.monotonic() - first[0]
-            self.state.update(item=item, done=done, total=total,
-                              speed=(done - first[1]) / spent if spent > 2 else 0.0)
+            nonlocal current, since, brought, before
+            now, speed = time.monotonic(), float(self.state["speed"])
+            if item != current:
+                current, since, brought, before, speed = item, now, 0, done, 0.0
+            if 0 < done - before <= 4 * BLOCK:
+                brought += done - before
+            before = done
+            if now - since >= 1:
+                rate = brought / (now - since)
+                speed, since, brought = 0.7 * speed + 0.3 * rate if speed else rate, now, 0
+            self.state.update(item=item, done=done, total=total, speed=speed)
 
         return told
 

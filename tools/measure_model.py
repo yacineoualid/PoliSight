@@ -1,6 +1,8 @@
 """The two long measurements of a model that `polisight setup` installed, on its private engine: `llm eval` on
-the public aggregate figures of the thesis, and `llm eval-texts` on invented texts. For whoever chooses a
-model, and for the workflow `real-gemma`. It prints tables of counts; the texts go in the folder that is given.
+the public aggregate figures of the thesis, and `llm eval-texts` on invented texts.
+
+For whoever chooses a model, and for the workflow `real-gemma`. It prints tables of counts; the texts go in
+the folder that is given.
 
     python tools/measure_model.py --home <folder of the studies> --out <folder outside the repository>
 """

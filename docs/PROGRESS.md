@@ -282,6 +282,8 @@ A reading, a trial on Windows, two commands on the real data and two on a model 
 
 0b. Try the Windows installer on a real computer (milestone 17). It is in the artefacts of the last run of the workflow `windows` on GitHub, under the name `PoliSight-windows` (a GitHub account is needed). Follow `docs/PERSONAL_GUIDE.md` with a demonstration, and say what was not clear: what Windows showed before the installation, whether the browser opened, how long the demonstration took. The integration tries the installer without a person: nobody has read its windows yet.
 
+0c. On the same computer, install the model with the assistant (milestone 18): Start menu, "PoliSight - language model". Then say how long the download and the test took, copy the verdicts and the "Details of the test" (counts only), and say how long the texts of a demonstration took: these are the times that section 3 of `docs/SPEC_PHASE3.md` waits for. The workflow `real-gemma` does the same on a machine of GitHub, without a person and without the page.
+
 1. Replication table (milestone 2, still to be pasted back):
 
 It prints a pass/fail table of aggregates and the library versions; counts under five print as `<5` and statistics on such counts as `withheld`; nothing at unit level:
