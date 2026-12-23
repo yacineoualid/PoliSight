@@ -45,14 +45,19 @@ _IDENTIFIERS = re.compile(r"\s*[(\[]\s*F-\d+(?:\s*(?:[,;]|and|et)\s*F-\d+)*\s*[)
 TECHNICAL = ("stability_", "borderline", "mean_silhouette", "atypical_cases_at_rate")
 
 
-def _result(finding: dict[str, Any], pack: Pack, lang: str) -> dict[str, Any]:
-    """A result as it is given: statement and figures rounded for a reader, without the technical ones."""
+def _result(finding: dict[str, Any], pack: Pack, lang: str, whole: bool) -> dict[str, Any]:
+    """A result as it is given: statement and figures rounded for a reader, without the technical ones. The
+    estimate of an effect that was not detected is kept for a person who edits (`whole`): a model gave it as
+    the answer."""
     slim = {**_slim(finding, lang), "statement": written.short(finding, pack, lang)}
     if finding.get("impact"):
-        slim["estimand"] = finding["impact"]["estimand"]
+        slim |= {"estimand": finding["impact"]["estimand"], "group": written.group_of(finding, lang)}
+    if finding.get("cost"):
+        slim["horizon"] = finding["cost"]["horizon"]
     given = next((names for block, names in GIVEN.items() if finding.get(block)), None)
     kept = [s for s in slim["statistics"]
-            if (s["name"] in given if given else not s["name"].startswith(TECHNICAL))]
+            if (s["name"] in given if given else not s["name"].startswith(TECHNICAL))
+            and (whole or s["name"] != "effect" or finding["impact"]["detected"])]
     slim["statistics"] = [s if s.get("withheld") else {**s, "value": rounded(float(s["value"]))}
                           for s in kept[:MOST_FIGURES]]
     return slim
@@ -61,7 +66,9 @@ def _result(finding: dict[str, Any], pack: Pack, lang: str) -> dict[str, Any]:
 def _lines(finding: dict[str, Any], lang: str) -> list[str]:
     out = [f"RESULT {finding['id']}", finding["statement"]]
     for s in finding["statistics"]:
-        label = s["name"].replace("_", " ") + (f", {s['group']}" if s.get("group") else "")
+        # The group of an effect is said once, in words.
+        group = s.get("group") if "group" not in finding else ""
+        label = s["name"].replace("_", " ") + (f", {group}" if group else "")
         if not s.get("withheld"):
             out.append(f"- {label}: {printed(s['value'], lang)} {s.get('unit') or ''}".rstrip())
     effect = finding.get("effect")
@@ -71,8 +78,11 @@ def _lines(finding: dict[str, Any], lang: str) -> list[str]:
         out += [f"- {name}: {text}" for name, text in (
             ("what it is", written.pick(about.get("text"), lang)),
             ("for whom", written.pick(about.get("population"), lang)),
+            ("only for the group", finding["group"]),
             ("period", " to ".join(dict.fromkeys(re.findall(r"\d{4}", " ".join(
                 str(v) for v in about.get("period", {}).values())))))) if text]
+    if finding.get("horizon"):
+        out.append(f"- period counted: {' to '.join(str(y) for y in dict.fromkeys(finding['horizon']))}")
     if finding.get("must_say"):
         out.append(f"- nature: {MUST_SAY[finding['must_say']][0]}")
     return [*out, ""]
@@ -96,7 +106,7 @@ def supply(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str, context
     kept: list[dict[str, Any]] = []
     lines: list[str] = []
     for finding in chosen:
-        slim = _result(finding, pack, lang)
+        slim = _result(finding, pack, lang, whole)
         more = _lines(slim, lang)
         if kept and not whole and sum(map(len, lines)) + sum(map(len, more)) > budget:
             break
@@ -152,7 +162,8 @@ def _asked(name: str, template: Template) -> str:
     if name == "next":
         return ("one or two suggestions. Choose the points of the list POINTS that matter most given the "
                 "results. For each, give its identifier in `point` and one sentence that says what to look "
-                "at or to document for this policy. Do not say what would work.")
+                "at or to document for this policy. The points are questions: do not write as a fact what "
+                "they ask. Do not say what would work.")
     return f"{template.brief}." if name == "brief" else f"{template.observed}. Do not repeat `brief`."
 
 

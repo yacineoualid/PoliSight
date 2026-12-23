@@ -104,7 +104,8 @@ choose what to look at next. Each sentence is checked alone. A refused sentence 
 out; a section that keeps no sentence is written by PoliSight.
 
 The model never writes how sure one can be, nor what cannot be concluded. After each sentence, PoliSight adds
-the method, the interval and, where it applies, "no effect detected", "static simulation" or "scenario". The
+the method, the group, the interval and, where it applies, "no effect detected", "static simulation" or
+"scenario". The
 rule on causal wording is judged on the sentence with this mention, as readers see it. Direction, figures,
 period and population are checked in the sentence itself.
 

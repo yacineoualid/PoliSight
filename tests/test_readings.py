@@ -334,7 +334,8 @@ def test_a_model_receives_released_and_rounded_figures(reviewed: dict[str, dict[
 def test_a_model_is_not_given_what_a_real_one_misused(reviewed: dict[str, dict[str, Any]],
                                                       stub: StubServer) -> None:
     """Seen with a light model: the smallest detectable effect quoted as the estimate, the parts of a time
-    series quoted as results, a fact of the policy's description attributed to a result."""
+    series quoted as results, a fact of the policy's description attributed to a result, the estimate of an
+    effect that was not detected given as the answer."""
     for study in reviewed.values():
         for answer in answers_of(study["pack"], study["run"])[0]:
             made = write(client(stub), answer, study["pack"], study["min_cell"], "en")
@@ -346,10 +347,30 @@ def test_a_model_is_not_given_what_a_real_one_misused(reviewed: dict[str, dict[s
             assert not re.search("detectable|slope|level change|bandwidth|placebo", asked)
             effects = [f for f in supply(answer, study["pack"], study["min_cell"], "en", 8192)[0]["findings"]
                        if f.get("effect")]                                            # type: ignore[index]
-            assert all({s["name"] for s in f["statistics"]} <= {"effect", "treated_units", "comparison_units"}
-                       for f in effects)
+            for f in effects:
+                names = {s["name"] for s in f["statistics"]}
+                assert names <= {"effect", "treated_units", "comparison_units"}
+                assert ("effect" in names) == f["effect"]["detected"]
             assert all(f"for whom: {f['estimand']['population']['en']}" in asked for f in effects)
             assert not re.search(r"\b(19|20)\d\d-\d\d\b", asked)        # a month copied is not a figure
+
+
+@guardrails
+def test_the_group_of_an_effect_is_written_in_words_after_the_sentence(reviewed: dict[str, dict[str, Any]]
+                                                                       ) -> None:
+    """A light model read `rural_school: 0` as the rural schools: right figure, opposite meaning."""
+    finding = {**_effect(), "subject": {"subgroup": "rural_school=0"}}
+    assert rules.group_of(finding, "en") == "rural school: no"
+    assert rules.group_of(finding, "fr") == "rural school : non"
+    known = {finding["id"]: finding}
+    assert "rural school: no" in rules.mentions(["F-0001"], known, "en")
+    study = reviewed[TRAINING]
+    answer = answer_of(study, "EQ2")
+    _, text = supply(answer, study["pack"], study["min_cell"], "en", 8192) or ({}, "")
+    assert "- only for the group: gender: man" in text and "gender=" not in text
+    # PoliSight's own sentence names the group: the mention does not repeat it.
+    own = sections(written(study)["EQ2"])["observed"]["claims"][0]
+    assert "(gender: man)" in own["text"] and "gender" not in own["mention"]
 
 
 @guardrails
@@ -614,3 +635,21 @@ def test_the_page_submitted_to_the_author_is_up_to_date() -> None:
     assert page.build() == text, "run python tools/build_readings_doc.py"
     example = yaml.safe_load(text.split("```yaml\n")[1].split("```")[0])
     assert ReadingSpec.model_validate(example["readings"]).templates["effect"].leave_out == ["next"]
+
+
+@guardrails
+def test_a_cost_comes_with_the_years_that_it_counts() -> None:
+    """A light model wrote "over one year" of a value that covered six."""
+    from polisight.llm.readings import _lines, _result
+
+    pack = load_pack(REPO / "packs" / "school_meals_rollout")
+    stats = [{"id": f"F-0001.s{i}", "name": n, "value": v, "unit": "u"} for i, (n, v) in enumerate(
+        (("net_present_value", -5.0), ("net_present_value_low", -9.0), ("net_present_value_high", 1.0),
+         ("benefit_cost_ratio", 0.8), ("share_positive", 6.0)), start=1)]
+    finding = {"id": "F-0001", "kind": "cost_benefit", "status": "validated", "functions": [],
+               "statement": {"text": {"en": "x"}}, "statistics": stats, "cost": {
+                   "basis": "finding", "horizon": [2019, 2024], "currency": "u", "outcome": "IND1",
+                   "perspective": "society", "price_year": 2019, "discount_rate": {"value": 0.03}}}
+    lines = "\n".join(_lines(_result(finding, pack, "en", False), "en"))
+    assert "- period counted: 2019 to 2024" in lines and "share positive" not in lines
+    assert "2019-2024, society as a whole, prices of 2019, discounted at 3 %" in rules.mention(finding, "en")

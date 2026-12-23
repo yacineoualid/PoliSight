@@ -80,7 +80,7 @@ async function main() {
   await page.waitForSelector('[data-question="EQ1"][data-state="answered"]');
   const blocked = page.locator('[data-question="EQ3"]');
   expect(await blocked.getAttribute("data-state") === "unanswerable", "a question without a possible answer says so");
-  await blocked.locator("summary").click();
+  await blocked.locator('[data-testid="handled"] summary').click();
   expect((await blocked.innerText()).includes("What would allow it"), "and what would allow one");
   await page.click('[data-testid="tab-policy"]');
   await page.waitForSelector('[data-testid="theory"] svg');

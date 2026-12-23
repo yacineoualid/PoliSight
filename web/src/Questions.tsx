@@ -34,7 +34,7 @@ function AnswerCard({ answer, run, me, reading, onChange }:
         </details>)}
       {answer.described && described > 0 && <p>{t("describedBy", { n: described })}</p>}
       {(answer.outcomes.length > 0 || answer.planned.length > 0 || answer.possible.length > 0 || answer.blocked.length > 0) && (
-        <details>
+        <details data-testid="handled">
           <summary>{t("howHandled")}</summary>
           <dl>
             {answer.outcomes.length > 0 && <><dt>{t("outcomeLabel")}</dt>

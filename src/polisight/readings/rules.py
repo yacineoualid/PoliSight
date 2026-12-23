@@ -81,13 +81,27 @@ def _flat(label: str) -> str:
     return label.replace(" (", ", ").replace(")", "")
 
 
-def mention(finding: dict[str, Any], lang: str) -> str:
-    """What has to be read with a claim that cites this result: method, interval, nature of the figure."""
+def group_of(finding: dict[str, Any], lang: str) -> str:
+    """The group that a result is about, in words: `rural_school=0` is "rural school: no".
+
+    A light model read "rural_school: 0" as the rural schools, and wrote the opposite of the result."""
+    name, _, value = str(finding.get("subject", {}).get("subgroup") or "").partition("=")
+    if not name:
+        return ""
+    value = say({"0": "no", "1": "yes"}[value], lang) if value in ("0", "1") else value
+    return f"{name.replace('_', ' ')}{' : ' if lang == 'fr' else ': '}{value}"
+
+
+def mention(finding: dict[str, Any], lang: str, group: bool = True) -> str:
+    """What has to be read with a claim that cites this result: method, interval, nature of the figure. And
+    the group, unless the sentence is PoliSight's own and names it."""
     if finding.get("impact"):
         impact = finding["impact"]
         values = {s["id"]: s.get("value") for s in finding["statistics"]}
         low, high = (values.get(ref) for ref in impact["uncertainty"]["interval"])
         parts = [_flat(pick(impact["design"]["label"], lang))]
+        if group and group_of(finding, lang):
+            parts.append(group_of(finding, lang))
         if low is not None and high is not None:
             unit = _with_unit(1, impact["estimand"].get("unit_of_effect", ""), lang).split(" ", 1)
             widest = max(abs(low), abs(high))
@@ -111,20 +125,21 @@ def mention(finding: dict[str, Any], lang: str) -> str:
     return ""
 
 
-def mentions(cites: list[str], findings: dict[str, dict[str, Any]], lang: str, bare: bool = False) -> str:
+def mentions(cites: list[str], findings: dict[str, dict[str, Any]], lang: str, bare: bool = False,
+             group: bool = True) -> str:
     """The mentions of the results that a claim cites, with their identifiers, in brackets after it.
     `bare`: identifiers alone, for a suggestion that states no result and passes the checks without them."""
     grouped: dict[str, list[str]] = {}
     for name in dict.fromkeys(cites):
         if name in findings:
-            grouped.setdefault("" if bare else mention(findings[name], lang), []).append(name)
+            grouped.setdefault("" if bare else mention(findings[name], lang, group), []).append(name)
     apart = _separator(lang)
     parts = [apart.join([*([said] if said else []), ", ".join(names)]) for said, names in grouped.items()]
     return f"({apart.join(parts)})" if parts else ""
 
 
 def claim(text: str, cites: list[str], findings: dict[str, dict[str, Any]], lang: str) -> dict[str, Any]:
-    return {"text": text, "cites": cites, "mention": mentions(cites, findings, lang)}
+    return {"text": text, "cites": cites, "mention": mentions(cites, findings, lang, group=False)}
 
 
 # ---- the answer, without a model --------------------------------------------------------------------------
@@ -191,8 +206,7 @@ def short(finding: dict[str, Any], pack: Pack, lang: str) -> str:
     if finding.get("impact"):
         impact, estimate = finding["impact"], value_of(finding, "effect")
         unit = impact["estimand"].get("unit_of_effect", "")
-        name, group = _outcome(finding, pack, lang), str(finding.get("subject", {}).get("subgroup") or "")
-        group = group.replace("_", " ").replace("=", " : " if lang == "fr" else ": ")
+        name, group = _outcome(finding, pack, lang), group_of(finding, lang)
         group = f" ({group})" if group else ""
         if impact["detected"] and estimate is not None:
             return say("detected", lang, outcome=name, group=group,

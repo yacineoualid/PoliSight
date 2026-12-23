@@ -48,6 +48,12 @@ themes:
   fr: 'Les sujets les plus évoqués sont : {list}.'
 
 # Mentions written after a claim, by rules or by a model
+"yes":
+  en: "yes"
+  fr: oui
+"no":
+  en: "no"
+  fr: non
 interval:
   en: 95 % interval {low} to {high}{unit}
   fr: 'intervalle à 95 % : {low} à {high}{unit}'
