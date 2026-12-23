@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 from polisight.library.passages import normal
-from polisight.llm.client import Client, LLMError
+from polisight.llm.client import PROSE_CHARS, Client, LLMError, room
 from polisight.qualitative.codebook import Code, Codebook, approved
 from polisight.qualitative.corpus import (
     QualitativeError,
@@ -121,7 +121,7 @@ def propose(run_dir: Path, client: Client, *, seed: int, n: int = 40) -> tuple[P
     contributions = load_contributions(run_dir)
     if len(contributions) < MIN_CONTRIBUTIONS:
         raise QualitativeError(f"{len(contributions)} contributions: too few to propose a codebook")
-    budget = int((client.config.context_tokens - 2048 - 700) * 3.5)
+    budget = room(client.config.context_tokens, 700, PROSE_CHARS)
     texts: list[str] = []
     used = 0
     for contribution in sampled(contributions, n, seed, "proposal"):

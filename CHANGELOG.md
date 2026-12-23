@@ -6,6 +6,18 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 15: a language layer that works with a real Gemma
+
+- Fixed: with Gemma 4, large requests gave no text. The model is asked not to think before it answers,
+  and requests are counted at their real size.
+- An answer that is cut is asked again in two halves. Good texts are kept when a repair fails.
+- The answer format lists the identifiers that may be cited.
+- Fixed: correct sentences refused for "the" in place of "a", "cut-off", "au moins" and a few others.
+- `polisight llm doctor` sends a request of real size, and fails when the window of the server is too
+  small or when the model thinks all the same.
+- Work on the model shows its progress and the time left, and can be stopped.
+- `docs/SPEC_PHASE3.md`: phase 3. No new dependency.
+
 ### Milestone 14b: work in the browser
 
 - A study can be created without writing a file: policy, files, columns, questions, check on the

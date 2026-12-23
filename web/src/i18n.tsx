@@ -331,6 +331,7 @@ tab_questions: "Questions", tab_policy: "Policy", recommendations: "Recommendati
   alreadyCreated: "Already created: {n}",
   createdHelp: "A created study does not change. Open what was declared, correct it, and create it again: you get another study.",
   linkageLater: "Decisions are taken in the latest run:",
+  timeLeft: "about {n} min left", stopJob: "Stop", stopping: "Stopping after the request in progress. What is written is kept.",
 };
 
 type Key = keyof typeof en;
@@ -676,6 +677,7 @@ const fr: Record<Key, string> = {
   alreadyCreated: "Déjà créées : {n}",
   createdHelp: "Une étude créée ne change pas. Ouvrez ce qui a été déclaré, corrigez-le et créez à nouveau : vous obtenez une autre étude.",
   linkageLater: "Les décisions se prennent dans la dernière exécution :",
+  timeLeft: "encore {n} min environ", stopJob: "Arrêter", stopping: "Arrêt après la requête en cours. Ce qui est écrit est gardé.",
 };
 
 const STRINGS: Record<Lang, Record<Key, string>> = { en, fr };

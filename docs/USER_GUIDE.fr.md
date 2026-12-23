@@ -62,7 +62,9 @@ droite), en thème clair ou sombre. Une session dure huit heures.
    les unités qu'elles ont en commun.
 5. **Demander des textes**, si votre organisation exploite un modèle local.
    Attendez d'abord la signature de l'expert : le modèle ne reçoit alors que
-   des constats validés.
+   des constats validés. Sur un ordinateur sans carte graphique, cela prend des minutes : la
+   page montre combien de requêtes sont faites et le temps restant. *Arrêter* met fin au
+   travail après la requête en cours et garde ce qui est écrit.
 
 Aucun écran ne montre la ligne d'une unité. Deux pages réservées aux analystes montrent
 toutefois des noms ou des textes, et chaque ouverture est enregistrée : *Noms non rapprochés* et

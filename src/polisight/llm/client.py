@@ -8,6 +8,7 @@ The native Ollama routes are used only to check that a model is stored locally.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,8 +23,36 @@ CLOUD_REMEDY = (
     "restart it, and check that its log shows `Ollama cloud disabled: true`.")
 
 
+# Characters by token, measured on real Gemma 4 requests (docs/SPEC_PHASE3.md, section 1.1). A table of
+# figures costs far more tokens than prose: counting it as prose left no room for the answer.
+TABLE_CHARS, PROSE_CHARS = 2.0, 3.0
+ANSWER_TOKENS = 2048
+# Ways to ask a server not to let the model think before it answers: Ollama reads the first field, vLLM and
+# the llama.cpp server the second. A server that refuses one is asked with the next.
+NO_THINKING: tuple[dict[str, Any], ...] = (
+    {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}},
+    {"chat_template_kwargs": {"enable_thinking": False}},
+    {})
+
+
+def room(context_tokens: int, instructions: int, chars_per_token: float) -> int:
+    """Characters of material that a request may hold, once the instructions and the answer have theirs."""
+    return int(max(context_tokens - ANSWER_TOKENS - instructions, 0) * chars_per_token)
+
+
 class LLMError(RuntimeError):
     """The model server did not give a usable answer."""
+
+
+class AnswerCut(LLMError):
+    """The model stopped because its window was full, or its answer too long: nothing in it can be used."""
+
+    def __init__(self, result: ChatResult) -> None:
+        self.result = result
+        read, written = result.usage.get("prompt_tokens", "?"), result.usage.get("completion_tokens", "?")
+        spent = "; it was spent thinking and no text was written" if result.thinking and not result.text \
+            else ""
+        super().__init__(f"the answer was cut ({read} tokens read, {written} written){spent}")
 
 
 @dataclass(frozen=True)
@@ -32,8 +61,8 @@ class LLMConfig:
     model: str
     temperature: float = 0.1
     seed: int = 42
-    timeout: float = 600.0
-    max_tokens: int = 2048
+    timeout: float = 1200.0       # a light model on a processor may need several minutes
+    max_tokens: int = ANSWER_TOKENS
     context_tokens: int = 8192
     deny_tags: tuple[str, ...] = ()
     embedding_model: str = ""  # without one, the evidence library is searched by words alone
@@ -44,6 +73,8 @@ class ChatResult:
     text: str
     model: str
     usage: dict[str, Any] = field(default_factory=dict)
+    thinking: bool = False         # the server returned thoughts, although it was asked for none
+    seconds: float = 0.0
 
 
 class Client:
@@ -56,6 +87,7 @@ class Client:
         self.base = config.base_url.rstrip("/")
         self.root = self.base[:-3] if self.base.endswith("/v1") else self.base
         self._local_checked: set[str] = set()
+        self.thinking_fields = 0       # which entry of NO_THINKING this server accepts
 
     # ---- transport -----------------------------------------------------------------
 
@@ -91,15 +123,28 @@ class Client:
         if schema is not None:
             payload["response_format"] = {
                 "type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}}
-        status, data = self._json("POST", f"{self.base}/chat/completions", payload)
+        started = time.monotonic()
+        for number in range(self.thinking_fields, len(NO_THINKING)):
+            status, data = self._json("POST", f"{self.base}/chat/completions",
+                                      {**payload, **NO_THINKING[number]})
+            if status not in (400, 422):       # those two may only mean that a field is unknown
+                self.thinking_fields = number
+                break
         if status != 200 or not isinstance(data, dict):
             raise LLMError(f"POST /chat/completions answered {status}")
         try:
-            text = data["choices"][0]["message"]["content"] or ""
+            choice = data["choices"][0]
+            text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMError("the answer of the server has no message content") from exc
-        return ChatResult(text=str(text), model=str(data.get("model", self.config.model)),
-                          usage=dict(data.get("usage") or {}))
+        said = choice["message"]
+        result = ChatResult(
+            text=str(text), model=str(data.get("model", self.config.model)),
+            usage=dict(data.get("usage") or {}), seconds=time.monotonic() - started,
+            thinking=bool(said.get("reasoning") or said.get("reasoning_content")))
+        if choice.get("finish_reason") == "length":
+            raise AnswerCut(result)
+        return result
 
     def embed(self, texts: list[str]) -> NDArray[np.float32]:
         """One vector per text, from the embedding model of the same server."""
@@ -120,6 +165,16 @@ class Client:
         return vectors
 
     # ---- Ollama: is the model stored on this server? ---------------------------------
+
+    def ollama_window(self, model: str) -> int | None:
+        """The window that Ollama gave to a loaded model: what its settings say, not what the model can do."""
+        status, data = self._json("GET", f"{self.root}/api/ps")
+        if status != 200 or not isinstance(data, dict):
+            return None
+        for entry in data.get("models") or []:
+            if model in (entry.get("name"), entry.get("model")) and entry.get("context_length"):
+                return int(entry["context_length"])
+        return None
 
     def ollama_version(self) -> str | None:
         status, data = self._json("GET", f"{self.root}/api/version")

@@ -432,11 +432,16 @@ def _cmd_llm_doctor(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _progress(done: int, total: int) -> None:
+    """Requests done, on the error stream: a light model takes minutes, and the table stays clean."""
+    print(f"\r{done} of {total} requests", end="\n" if done == total else "", file=sys.stderr, flush=True)
+
+
 def _cmd_llm_draft(args: argparse.Namespace) -> int:
     pack = load_pack(args.pack)
     generations = draft_tasks(Path(args.run), pack, Client(_llm_config(args)), args.task,
                               args.lang, include_candidates=args.include_candidates,
-                              question=args.question)
+                              question=args.question, progress=_progress)
     if not generations:
         print("no evidence pack: no finding is validated. Text can be drafted for review before "
               "expert validation with --include-candidates.")
@@ -484,7 +489,7 @@ def _cmd_llm_eval(args: argparse.Namespace) -> int:
     evidence_path = Path(args.evidence) if args.evidence else \
         gold_path.with_name(gold_path.name.replace(".gold.", ".evidence."))
     result = evaluate(Client(_llm_config(args)), pack, load_yaml(gold_path), load_yaml(evidence_path),
-                      language=args.lang)
+                      language=args.lang, progress=_progress)
     print(f"model {args.model}   language {args.lang}   seed {args.seed}   temperature {args.temperature}")
     print(format_eval_table(result))
     if args.out:
@@ -499,11 +504,7 @@ def _cmd_llm_eval(args: argparse.Namespace) -> int:
 
 
 def _cmd_llm_eval_texts(args: argparse.Namespace) -> int:
-    def progress(done: int, total: int) -> None:
-        if done % 5 == 0 or done == total:
-            print(f"\r{done} of {total}", end="\n" if done == total else "", file=sys.stderr, flush=True)
-
-    result = evaluate_texts(Client(_llm_config(args)), load_yaml(Path(args.gold)), progress)
+    result = evaluate_texts(Client(_llm_config(args)), load_yaml(Path(args.gold)), _progress)
     print(f"model {args.model}   embedding model {args.embedding_model or 'none'}   seed {args.seed}")
     print(format_eval_table(result))
     if args.out:

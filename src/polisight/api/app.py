@@ -42,7 +42,7 @@ from polisight.evaluation.plan import (
     pack_entries,
     run_lock,
 )
-from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config
+from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config, stop_job
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError, check_model_tag, check_target
 from polisight.llm.generate import DraftError, load_drafts
@@ -350,6 +350,16 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, "no such job")
         return {"id": job.id, "kind": job.kind, "run": job.run_pk, "status": job.status, "step": job.step,
                 "error": job.error, "result": json.loads(job.result)}
+
+    @app.post("/api/jobs/{job_id}/stop")
+    def stop(job_id: int, user: User = Depends(require("analyst"))) -> dict[str, str]:
+        """What the model has already written is kept."""
+        try:
+            status = stop_job(db, job_id)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        db.audit(user.username, user.role, "job_stop_asked", job=job_id)
+        return {"status": status}
 
     # ---- content of a run (zone C) ------------------------------------------------
 

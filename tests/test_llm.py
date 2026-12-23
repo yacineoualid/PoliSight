@@ -18,15 +18,18 @@ from polisight.cli import main
 from polisight.core.pack import Pack
 from polisight.disclosure.export import DisclosureError, ExportBundle
 from polisight.llm import egress
-from polisight.llm.client import Client, LLMConfig
+from polisight.llm.client import AnswerCut, Client, LLMConfig
+from polisight.llm.doctor import diagnose
+from polisight.llm.effects import refusal
 from polisight.llm.egress import EgressError, address_allowed, check_model_tag, check_target
 from polisight.llm.eval import evaluate, format_table
-from polisight.llm.evidence import build_evidence, render, scan_pack
+from polisight.llm.evidence import build_evidence, halves, render, scan_pack
 from polisight.llm.generate import (
     DraftError,
     draft_tasks,
     fallback_items,
     generate,
+    generations,
     item_of,
     load_drafts,
     prompt_version,
@@ -38,8 +41,9 @@ from polisight.llm.generate import (
 from polisight.llm.guardrails import Rules, check_answer, check_item, figure_violations
 from polisight.llm.lint import causal_issues, labelling_issues, lint
 from polisight.llm.numbers import extract
-from polisight.llm.schema import TASKS, output_schema
+from polisight.llm.schema import TASKS, answer_format, output_schema
 from polisight.llm.stub import FAULTS, StubServer, request_hash
+from polisight.llm.stub import size as stub_size
 from polisight.prep.pipeline import prepare
 from polisight.reports import write_reports
 from polisight.synth.dz_startup_label import generate as generate_synthetic
@@ -501,7 +505,7 @@ def test_prompt_versioned(gold_doc: dict[str, Any], pack: Pack, stub: StubServer
                     "evidence_pack": evidence["pack_id"], "temperature": 0.1, "seed": 42}
     sent = stub.requests[-1]
     assert sent["temperature"] == 0.1 and sent["seed"] == 42 and sent["stream"] is False
-    assert sent["response_format"]["json_schema"]["schema"] == output_schema("narration")
+    assert sent["response_format"]["json_schema"]["schema"] == answer_format("narration", evidence)
     assert generation.log["messages"] == messages and generation.log["answers"] == generation.answers
 
 
@@ -715,3 +719,132 @@ def test_no_egress(pack: Pack, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(EgressError):
         Client(LLMConfig("http://203.0.113.9:11434/v1", "stub"))
     assert attempts == []
+
+
+# ---- what real models do (docs/SPEC_PHASE3.md, sections 1.1 and 4) --------------------------
+
+
+def _said(stub: StubServer, model: str, **config: Any) -> tuple[dict[str, str], bool]:
+    lines, ok = diagnose(LLMConfig(base_url=stub.base_url, model=model, **config))
+    return {line[:44].strip(): line[45:].strip() for line in lines}, ok
+
+
+@guardrails
+def test_a_model_is_asked_not_to_think(gold_doc: dict[str, Any], pack: Pack, stub: StubServer) -> None:
+    evidence = build_evidence(gold_doc, pack, "narration", include_candidates=True)[0]
+    assert generate(_client(stub, "stub:thinks"), evidence, pack).outcome == "accepted"
+    assert stub.requests[-1]["reasoning_effort"] == "none"
+    assert stub.requests[-1]["chat_template_kwargs"] == {"enable_thinking": False}
+    # A server that refuses the field is asked with the next one, and is not asked again with the first.
+    client, before = _client(stub, "stub:refuses-fields"), len(stub.requests)
+    assert [generate(client, evidence, pack).outcome for _ in range(2)] == ["accepted", "accepted"]
+    assert ["reasoning_effort" in r for r in stub.requests[before:]] == [True, False, False]
+    # One that thinks all the same gives nothing: the text is PoliSight's own, and the reason is recorded.
+    stubborn = generate(_client(stub, "stub:thinks-always"), evidence, pack)
+    assert stubborn.outcome == "fallback" and stubborn.cuts == 1 and "spent thinking" in stubborn.error
+    assert all(d["source"] == "template" and d["generation"]["model"] is None for d in stubborn.drafts)
+    assert generate(_client(stub, "stub:prose"), evidence, pack).outcome == "accepted"
+
+
+@guardrails
+def test_a_cut_answer_is_asked_again_in_two_halves(gold_doc: dict[str, Any], pack: Pack,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    evidence = max(build_evidence(gold_doc, pack, "narration", include_candidates=True),
+                   key=lambda e: len(e["findings"]))
+    parts = halves(evidence)
+    assert [f["id"] for p in parts for f in p["findings"]] == [f["id"] for f in evidence["findings"]]
+    assert len({p["pack_id"] for p in [*parts, evidence]}) == 3
+    for part in parts:                          # each half is a pack of its own: figures, years, rules
+        assert {e["finding"] for e in part["numeric_index"]} <= {
+            None, *[f["id"] for f in part["findings"]], *[limit["id"] for limit in part["limits"]]}
+        assert scan_pack(part) == [] and part["rules"]["min_cell"] == evidence["rules"]["min_cell"]
+    assert halves(parts[0] | {"findings": parts[0]["findings"][:1]}) == []
+
+    messages, _ = render_messages(evidence)
+    whole = stub_size(messages)
+    with StubServer(ollama=True, window=whole + 200) as narrow:          # no room for the whole answer
+        with pytest.raises(AnswerCut, match=f"{whole} tokens read, 200 written"):
+            _client(narrow).chat(messages, answer_format("narration", evidence))
+        made = list(generations(_client(narrow), evidence, pack))
+    assert [g.outcome for g in made] == ["cut", "accepted", "accepted"] and made[0].drafts == []
+    assert {c for g in made[1:] for d in g.drafts for claim in d["claims"] for c in claim["cites"]} <= {
+        f["id"] for f in evidence["findings"]}
+    with StubServer(ollama=True, window=200) as tiny:                     # never enough: not a third time
+        made = list(generations(_client(tiny), evidence, pack))
+    assert [g.outcome for g in made] == ["cut", "fallback", "fallback"] and len(tiny.requests) == 3
+
+
+@guardrails
+def test_good_texts_are_kept_when_the_repair_is_cut(gold_doc: dict[str, Any], pack: Pack) -> None:
+    evidence = next(e for e in build_evidence(gold_doc, pack, "narration", include_candidates=True)
+                    if len(e["findings"]) > 2)
+    size = stub_size(render_messages(evidence)[0])
+    with StubServer(ollama=True) as wide:
+        answer = _client(wide, "stub:invented-figure").chat(render_messages(evidence)[0]).usage
+    with StubServer(ollama=True, window=size + answer["completion_tokens"] + 20) as narrow:
+        made = generate(_client(narrow, "stub:invented-figure"), evidence, pack)
+    assert made.outcome == "partial" and made.cuts == 1 and len(made.answers) == 1
+    assert made.drafts and all(d["source"] == "model" for d in made.drafts)
+
+
+@guardrails
+def test_requests_leave_room_for_the_answer(gold_doc: dict[str, Any], pack: Pack) -> None:
+    """Counted as a real model counts: two characters by token for figures, not the 3.5 of prose."""
+    for language in ("en", "fr"):
+        for task in ("narration", "contrast", "implications", "recommendations", "expert_questions"):
+            for evidence in build_evidence(gold_doc, pack, task, language, include_candidates=True):
+                used = stub_size(render_messages(evidence)[0])
+                assert used + 2048 <= 8192 or len(evidence["findings"]) == 1, (task, evidence["part"], used)
+
+
+@guardrails
+def test_the_answer_format_lists_the_only_identifiers(gold_doc: dict[str, Any], pack: Pack) -> None:
+    evidence = build_evidence(gold_doc, pack, "recommendations", include_candidates=True)[0]
+    schema = answer_format("recommendations", evidence)
+    findings, claim = [f["id"] for f in evidence["findings"]], schema["$defs"]["Claim"]
+    assert set(findings) <= set(claim["properties"]["cites"]["items"]["enum"])
+    assert claim["properties"]["cites"]["minItems"] == 1 and "cites" in claim["required"]
+    figures = claim["properties"]["figures"]["items"]["enum"]
+    assert figures and not set(figures) & set(findings)
+    assert schema["$defs"]["RecommendationFields"]["properties"]["rests_on"]["items"]["enum"] == findings
+    limits = answer_format("limits", build_evidence(gold_doc, pack, "limits")[0])
+    assert "L-no-counterfactual" in json.dumps(limits) or "enum" in json.dumps(limits)
+    assert "enum" not in json.dumps(output_schema("narration")["$defs"]["Claim"])    # the prompt stays short
+
+
+@guardrails
+@pytest.mark.parametrize("text", [
+    "No effect was detected near the cut-off, by the regression discontinuity design (interval 1 to 2).",
+    "No effect was detected for units with an income lower than the threshold, by a regression discontinuity "
+    "design (interval 1 to 2).",
+    "No effect was detected on entry to higher education by a regression discontinuity design (1 to 2).",
+    "Aucun effet n'a été détecté ; un effet d'au moins 3 points l'aurait été, par une régression sur "
+    "discontinuité (intervalle de 1 à 2).",
+    "Aucun effet n'a été détecté pour les revenus inférieurs ou égaux au seuil, par la régression sur "
+    "discontinuité (1 à 2)."])
+def test_words_that_are_not_a_direction(text: str) -> None:
+    """Refused by mistake in the first trial with a real model."""
+    effect = {"validated": True, "detected": False, "estimate": 1.5, "interval": [1.0, 2.0],
+              "interval_refs": ["F-1.s2", "F-1.s3"], "period": {},
+              "design": {"en": "a regression discontinuity design", "fr": "une régression sur discontinuité"}}
+    assert refusal(text, ["F-1"], [], {"F-1": effect}) is None
+    for wrong in (text.replace("No effect was detected", "Enrolment increased")
+                  .replace("Aucun effet n'a été détecté", "Les inscriptions ont augmenté"),
+                  f"{text} Enrolment is higher.", f"{text} Les inscriptions baissent."):
+        assert "give no direction" in str(refusal(wrong, ["F-1"], [], {"F-1": effect}))
+
+
+@guardrails
+def test_the_doctor_sees_what_stopped_a_real_model(stub: StubServer) -> None:
+    said, ok = _said(stub, "stub")
+    assert ok and said["thinking switched off"] == "PASS" and "tokens read" in said["request of real size"]
+    assert said["request of real size"].startswith("PASS")
+    assert said["minutes for the texts of a study"].startswith("1 to")
+    thinking, ok = _said(stub, "stub:thinks-always")
+    assert not ok and thinking["thinking switched off"].startswith("FAIL")
+    assert "spent thinking" in thinking["request of real size"]
+    with StubServer(ollama=True, window=4096) as small:         # the default of Ollama, on a capable model
+        narrow, ok = _said(small, "stub")
+    assert not ok and narrow["structured-output round trip"] == "PASS"
+    assert narrow["window given by the server (>= 8192)"] == "FAIL  4096"
+    assert narrow["request of real size"].startswith("FAIL")

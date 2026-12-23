@@ -97,6 +97,9 @@ def parse(raw: str, task: str) -> tuple[list[_Item], list[Violation]]:
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, flags=re.DOTALL)
     if fenced:
         text = fenced.group(1)
+    elif not text.startswith("{") and "{" in text and "}" in text:
+        # Some servers let a sentence through before the object.
+        text = text[text.index("{"):text.rindex("}") + 1]
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:

@@ -10,7 +10,7 @@ import { PlanEditor } from "./PlanEditor";
 import { PolicyTab, QuestionsTab } from "./Questions";
 import { WriteRecommendation } from "./Recommendations";
 import { LibraryTab, LinkageTab, VoicesTab } from "./Texts";
-import { Async, Badge, DataTable, humanise, numberOf, TableCard, useLoad } from "./ui";
+import { Async, Badge, DataTable, humanise, JobProgress, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
   | "advisor"
@@ -745,9 +745,10 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
             </select>
           </label>
           {error && <p className="error" role="alert">{error}</p>}
+          {job && <JobProgress job={job} />}
           <div className="actions">
             <button type="button" className="primary" disabled={job !== null || tasks.length === 0} onClick={generate}
-                    data-testid="generate">{job ? `${t("generating")}…` : t("generate")}</button>
+                    data-testid="generate">{t(job ? "generating" : "generate")}</button>
           </div>
         </section>
       ) : <p className="note">{t("noLlm")}</p>)}

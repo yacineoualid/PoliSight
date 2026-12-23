@@ -16,14 +16,13 @@ from typing import Any
 
 from polisight.core.pack import Pack
 from polisight.disclosure.export import release_findings
+from polisight.llm.client import TABLE_CHARS, room
 from polisight.llm.effects import of_finding
 from polisight.llm.numbers import extract
 from polisight.llm.schema import TASKS
 
 SCHEMA_VERSION = 1
 SCHEMA_VERSION_EFFECTS = 2   # packs that hold at least one impact finding
-CHARS_PER_TOKEN = 3.5       # character estimate; conservative for French and English
-ANSWER_TOKENS = 2048
 PROMPT_OVERHEAD_TOKENS = 1400
 
 FAMILIES: dict[str, tuple[str, ...]] = {
@@ -206,28 +205,47 @@ def _pack(doc: dict[str, Any], pack: Pack, task: str, language: str, findings: l
     if pack.cohort is not None and pack.cohort.term_years:
         context["term_years"] = float(pack.cohort.term_years)
     limits = _limits(doc, language)
-    effects = any("effect" in f for f in findings)
     body: dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION_EFFECTS if effects else SCHEMA_VERSION,
+        "schema_version": SCHEMA_VERSION,
         "study_id": doc.get("study_id", pack.id), "run_id": doc.get("run_id", ""),
         "task": task, "part": part, "language": language,
         "policy_context": pack.policy_context,
         "variables": [{"name": d.variable, "block": d.block,
                        "meaning": d.transformation + (f"; {d.note}" if d.note else "")}
                       for d in pack.dictionary],
-        "findings": findings,
         "limits": limits,
-        "numeric_index": _index(findings, limits, context),
-        "years": _years(findings, limits, pack.policy_context),
-        "segments": segments_of(findings),
-        "rules": {"min_cell": min_cell, "causal_wording": "impact_findings_only" if effects else "forbidden",
-                  "citation": "required"},
+        "rules": {"min_cell": min_cell, "citation": "required"},
         "disclosure": {"checked": True, "min_cell": min_cell},
     }
     if question:
         body["question"] = question
+    return complete(body, findings, context)
+
+
+def complete(body: dict[str, Any], findings: list[dict[str, Any]],
+             context: dict[str, float]) -> dict[str, Any]:
+    """The pack that holds these findings, with everything that follows from them."""
+    effects, limits = any("effect" in f for f in findings), body["limits"]
+    body = {
+        **body, "schema_version": SCHEMA_VERSION_EFFECTS if effects else SCHEMA_VERSION,
+        "findings": findings, "numeric_index": _index(findings, limits, context),
+        "years": _years(findings, limits, body["policy_context"]), "segments": segments_of(findings),
+        "rules": {**body["rules"], "causal_wording": "impact_findings_only" if effects else "forbidden"}}
     digest = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return {"pack_id": digest[:16], **body}
+
+
+def halves(evidence: dict[str, Any]) -> list[dict[str, Any]]:
+    """The same pack in two, for a model that could not finish its answer. Empty with a single finding."""
+    findings = evidence["findings"]
+    if len(findings) < 2:
+        return []
+    context = {str(e["ref"]).removeprefix("context#"): e["value"] for e in evidence["numeric_index"]
+               if str(e["ref"]).startswith("context#")}
+    body = {k: v for k, v in evidence.items() if k != "pack_id"}
+    middle = (len(findings) + 1) // 2
+    return [complete({**body, "part": f"{evidence.get('part', 'all')}.{number}"}, chosen, context)
+            for number, chosen in enumerate((findings[:middle], findings[middle:]), 1)]
 
 
 def build_evidence(doc: dict[str, Any], pack: Pack, task: str, language: str = "en", *,
@@ -256,7 +274,7 @@ def build_evidence(doc: dict[str, Any], pack: Pack, task: str, language: str = "
         return [_pack(doc, pack, task, language, [], "all", question)] if doc.get("limits") else []
     if not chosen:
         return []
-    budget = int((context_tokens - ANSWER_TOKENS - PROMPT_OVERHEAD_TOKENS) * CHARS_PER_TOKEN)
+    budget = room(context_tokens, PROMPT_OVERHEAD_TOKENS, TABLE_CHARS)
     whole = _pack(doc, pack, task, language, chosen, "all", question)
     if len(render(whole)) <= budget:
         return [whole]

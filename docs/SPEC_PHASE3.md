@@ -1,6 +1,6 @@
 # PoliSight phase 3: specification
 
-Status: proposed, for the author's approval. Nothing here is built. Open questions, each with a proposed default, are in section 12.
+Status: approved by the author with the proposed defaults of section 12 (all nine questions). Decisions taken while building each milestone are recorded from section 13 on; where one differs from the text above it, the later section says so.
 
 Request of the author (23 December 2026): an installation wizard for Gemma, a light version that runs on the evaluator's computer, and a better integration of Gemma with PoliSight, its analysis being shown in the application in templates that fit the type of evaluation and of policy.
 
@@ -14,7 +14,7 @@ Request of the author (23 December 2026): an installation wizard for Gemma, a li
 
 Until now the language layer had only met a stand-in. On 23 December 2026 the light Gemma 4 models were run for the first time against PoliSight, on a machine close to the reference computer of section 3: 4 processor cores, 15.7 GB of memory, no graphics processor, Ollama 0.40.25, online models off. Only invented data and the public aggregates of the repository were used.
 
-**As PoliSight stands today, a real Gemma 4 gives nothing usable on a large request.** One request of the thesis evidence (task `narration`), sent as the client sends it:
+**As PoliSight stands today, a real Gemma 4 gives nothing usable on a large request.** One request on the thesis pack with synthetic data (task `narration`), sent as the client sends it:
 
 | Model | Thinking | Read | Written | Time | Result |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Until now the language layer had only met a stand-in. On 23 December 2026 the li
 Three causes, none of them Gemma's quality:
 
 1. **Thinking is not controlled.** Gemma 4 thinks before it answers unless it is told not to. The client says nothing about it.
-2. **The size of a request is underestimated.** `evidence.py` counts 3.5 characters by token and reserves 2,048 tokens for the answer. On real requests the ratio was 2.7 to 3.3, and lower still on tables of figures: the answer had under 800 tokens left.
+2. **The size of a request is underestimated.** `evidence.py` counts 3.5 characters by token and reserves 2,048 tokens for the answer. On this request the ratio was 2.3 overall and 2.1 for its tables of figures: the answer had under 800 tokens left.
 3. **`polisight llm doctor` did not see it.** It said "usable by PoliSight: YES" after a request of a few words.
 
 The fallback worked as designed: nothing false would have been shown. An analyst would have waited, and read PoliSight's own sentences.
@@ -62,7 +62,7 @@ Running at the time of this commit; both tables are added here before the pull r
 | Fact | Source |
 |---|---|
 | Gemma 4: E2B 4.3 GB and E4B 6.1 GB in their compressed versions, 12B 7.2 GB. EmbeddingGemma 622 MB | tag pages of ollama.com |
-| Gemma 4 is published under Apache 2.0. EmbeddingGemma has terms of its own, to be read before it is offered by default | the Hugging Face article on Gemma 4; the Ollama pages state no licence |
+| Gemma 4 is published under Apache 2.0. EmbeddingGemma is under the Gemma Terms of Use, which restrict some uses: to be read before it is offered by default | the licence texts delivered with the models |
 | Ollama for Windows needs no administrator rights. A version without installer exists (1.8 GB, most of it for graphics processors) | docs.ollama.com/windows |
 | The Windows and macOS applications of Ollama update themselves. The default window is 4,096 tokens | docs.ollama.com/faq |
 | Ollama has had defects where Gemma 4 ignores the required format in some settings of thinking | issues 15260, 18774 and 8063 of the ollama project |
@@ -334,3 +334,27 @@ Work proceeds on the defaults unless told otherwise.
 | P9 | Thresholds of the quality test | Those of section 7, reviewed after milestone 15 |
 
 Not decided here: the text of the points by kind of policy and the scale of certainty. Milestone 16 submits them to the author before they are final, since they are evaluation practice more than software.
+
+---
+
+## 13. Decisions taken during milestone 15
+
+A language layer that works with a real Gemma. No new dependency, no change of the database.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M15-1 | Thinking off | Every request says so in the two ways that servers read: `reasoning_effort` (Ollama), `chat_template_kwargs` (vLLM, llama.cpp). A server that answers 400 or 422 is asked with less, and the client remembers | Section 4 |
+| M15-2 | Size of a request: **departs from section 4** | A fixed, cautious count: 2 characters by token for figures, 3 for prose. The ratio observed is not learned: it is shown by the doctor and kept in the log | A learned ratio would split the same evidence differently from one run to the next, and drafts would change identifiers. The new attempt below covers what the count misses |
+| M15-3 | A cut answer | An error of its own, with the tokens read and written, and whether they went into thinking. The evidence is asked again in two halves, once; then PoliSight's own sentences | Section 4 |
+| M15-4 | A repair that fails: **added** | When the second attempt is cut or the server fails, the good texts of the first answer are kept | They were thrown away with the bad ones |
+| M15-5 | Identifiers by list | The format sent to the server lists the findings, limits, figures and segments of the evidence, and makes citing compulsory. The prompt keeps the short schema: the list costs no reading | Section 4. The answer is checked afterwards all the same |
+| M15-6 | Words before the JSON object | Accepted: the object is read, and validated as before | Reported for some servers |
+| M15-7 | False alarms | "The" for "a" before the name of a design; "cut-off", "au moins", "higher education", "lower than the threshold" and their French forms are no longer directions of an effect. Each has a test, with the wrong sentence next to it that is still refused | Section 1.2 |
+| M15-8 | Doctor | A request of the largest size, made of invented figures: FAIL when it is cut, when the server thinks, or when the window that the server gives (`/api/ps`) is smaller than the one PoliSight counts on. It takes one to four minutes on a processor | It had said YES to a server that gave no text |
+| M15-9 | Progress and stop | Requests done, minutes left at the pace seen so far, a button. The work stops after the request in progress; drafts and codings are saved one by one, so what is written is kept | Section 4. Cutting a request in progress was left out: it lasts minutes at most |
+| M15-10 | Stand-in | Has a window and counts tokens as a real model does; five new behaviours: thinks unless asked not to, thinks in any case, refuses the field, writes a sentence first, cuts what does not fit | So that these defects cannot come back unseen |
+
+### 13.1 Tables on real models
+
+Being produced; added here before the pull request.
+

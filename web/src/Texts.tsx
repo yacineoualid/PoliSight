@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { api, waitForJob, type Answered, type Code, type Job, type Lang, type LibraryState, type Me, type VoicesState } from "./api";
 import { useI18n } from "./i18n";
-import { Async, Badge, useLoad } from "./ui";
+import { Async, Badge, JobProgress, useLoad } from "./ui";
 
 /** Start a job and follow it. Returns what to show while it runs, its error, and the starter. */
 function useJob(done: () => void): [Job | null, string, (start: () => Promise<{ job: number }>) => Promise<void>, (e: string) => void] {
@@ -21,11 +21,7 @@ function useJob(done: () => void): [Job | null, string, (start: () => Promise<{ 
 }
 
 function Progress({ job, error }: { job: Job | null; error: string }) {
-  const { tk } = useI18n();
-  const [name = "", count = ""] = (job?.step ?? "").split(" ");
-  return <>
-    {job && <p className="progress" role="status"><span className="spinner" aria-hidden="true" />{tk("step_", name || "queued")} {count}…</p>}
-    {error && <p className="error" role="alert">{error}</p>}</>;
+  return <>{job && <JobProgress job={job} />}{error && <p className="error" role="alert">{error}</p>}</>;
 }
 
 // ---- documents -----------------------------------------------------------------------

@@ -8,16 +8,26 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from polisight.core.pack import Pack
-from polisight.llm.client import Client, LLMError
-from polisight.llm.evidence import build_evidence, render
+from polisight.llm.client import AnswerCut, Client, LLMError
+from polisight.llm.evidence import build_evidence, halves, render
 from polisight.llm.guardrails import Rules, Violation, check_answer, check_item
-from polisight.llm.schema import STATUS_NOTE, TASKS, Claim, InsightItem, LimitItem, _Item, item_model
+from polisight.llm.schema import (
+    STATUS_NOTE,
+    TASKS,
+    Claim,
+    InsightItem,
+    LimitItem,
+    _Item,
+    answer_format,
+    item_model,
+)
 from polisight.llm.schema import output_schema as schema_of
 from polisight.validation.review import ReviewError, reviewed_findings
 
@@ -100,7 +110,7 @@ class Generation:
     task: str
     pack_id: str
     part: str
-    outcome: str                      # accepted | repaired | partial | fallback
+    outcome: str                      # accepted | repaired | partial | fallback | cut
     drafts: list[dict[str, Any]]
     answers: list[str] = field(default_factory=list)
     first: list[Violation] = field(default_factory=list)     # violations of the first answer
@@ -109,6 +119,9 @@ class Generation:
     schema_valid_first: bool = False
     error: str = ""
     log: dict[str, Any] = field(default_factory=dict)
+    evidence: dict[str, Any] = field(default_factory=dict)
+    cuts: int = 0                     # answers cut because the window was full
+    seconds: float = 0.0
 
 
 def _envelope(item: _Item, number: int, evidence: dict[str, Any], generation: dict[str, Any],
@@ -122,42 +135,51 @@ def _envelope(item: _Item, number: int, evidence: dict[str, Any], generation: di
     }
 
 
-def generate(client: Client, evidence: dict[str, Any], pack: Pack) -> Generation:
-    """One task on one evidence pack: at most two calls to the model, then the guardrails decide."""
+def generate(client: Client, evidence: dict[str, Any], pack: Pack, *, may_split: bool = False) -> Generation:
+    """One task on one evidence pack: at most two calls to the model, then the guardrails decide.
+
+    With `may_split`, a first answer that was cut gives no draft: the caller asks again with less."""
     task = evidence["task"]
     rules = rules_of(evidence, pack)
     messages, digest = render_messages(evidence)
-    schema = schema_of(task)
+    schema = answer_format(task, evidence)
     meta = {"model": client.config.model, "prompt_version": prompt_version(task), "prompt_hash": digest,
             "evidence_pack": evidence["pack_id"], "temperature": client.config.temperature,
             "seed": client.config.seed}
     result = Generation(task=task, pack_id=evidence["pack_id"], part=evidence.get("part", "all"),
-                        outcome="fallback", drafts=[])
+                        outcome="fallback", drafts=[], evidence=evidence)
     items: list[_Item] = []
     per_item: list[list[Violation]] = []
     try:
-        answer = client.chat(messages, schema, name=task).text
-        result.answers.append(answer)
-        items, per_item, broken = check_answer(answer, rules)
+        first = client.chat(messages, schema, name=task)
+        result.seconds += first.seconds
+        result.answers.append(first.text)
+        items, per_item, broken = check_answer(first.text, rules)
         result.schema_valid_first = not broken
         result.first = broken + [v for group in per_item for v in group]
         result.final = list(result.first)
         result.outcome = "accepted"
         if result.first:
-            conversation = [*messages, {"role": "assistant", "content": answer},
+            conversation = [*messages, {"role": "assistant", "content": first.text},
                             {"role": "user", "content": repair_message(broken, per_item)}]
-            answer = client.chat(conversation, schema, name=task).text
-            result.answers.append(answer)
-            items, per_item, broken = check_answer(answer, rules)
+            result.outcome = "partial"          # what the first answer holds of good, if the repair fails
+            again = client.chat(conversation, schema, name=task)
+            result.seconds += again.seconds
+            result.answers.append(again.text)
+            items, per_item, broken = check_answer(again.text, rules)
             result.final = broken + [v for group in per_item for v in group]
             result.outcome = "repaired" if not result.final else "partial"
+    except AnswerCut as exc:
+        result.error, result.cuts = str(exc), 1
+        result.seconds += exc.result.seconds
     except LLMError as exc:
         result.error = str(exc)
-        items, per_item = [], []
     result.proposed = len(items)
     kept = [item for item, violations in zip(items, per_item, strict=True) if not violations]
     source = "model"
-    if not kept:
+    if result.cuts and not result.answers and may_split and len(evidence["findings"]) > 1:
+        result.outcome = "cut"
+    elif not kept:
         result.outcome, source = "fallback", "template"
         kept = fallback_items(evidence)
         meta = {**meta, "model": None}
@@ -169,8 +191,19 @@ def generate(client: Client, evidence: dict[str, Any], pack: Pack) -> Generation
         "violations_first": [[v.check, v.message] for v in result.first],
         "violations_final": [[v.check, v.message] for v in result.final],
         "outcome": result.outcome, "error": result.error, "drafts": [d["id"] for d in result.drafts],
+        "seconds": round(result.seconds, 1),
     }
     return result
+
+
+def generations(client: Client, evidence: dict[str, Any], pack: Pack) -> Iterator[Generation]:
+    """One task on one evidence pack. When the answer was cut, the pack is asked again in two halves, once:
+    a smaller request takes less of the window and calls for a shorter answer."""
+    whole = generate(client, evidence, pack, may_split=True)
+    yield whole
+    if whole.outcome == "cut":
+        for half in halves(evidence):
+            yield generate(client, half, pack)
 
 
 def rules_of(evidence: dict[str, Any], pack: Pack) -> Rules:
@@ -217,33 +250,43 @@ def released_findings(run_dir: Path) -> dict[str, Any]:
 
 def draft_tasks(run_dir: Path, pack: Pack, client: Client, tasks: list[str] | None = None,
                 language: str = "en", *, include_candidates: bool = False,
-                question: str | None = None) -> list[Generation]:
-    """Generate the drafts of a run. Reviewed drafts are never overwritten."""
+                question: str | None = None,
+                progress: Callable[[int, int], None] | None = None) -> list[Generation]:
+    """Generate the drafts of a run. Reviewed drafts are never overwritten.
+
+    Drafts are saved after each request: when `progress` raises, to stop the work, or the server fails, what
+    was written is kept. `progress` receives the requests done and the requests planned.
+    """
     doc = released_findings(run_dir)
     existing = {d["id"]: d for d in load_drafts(run_dir)}
-    generations = []
+    planned: list[dict[str, Any]] = []
     for task in tasks or [t for t in TASKS if t != "qa"]:
         if task not in TASKS:
             raise DraftError(f"unknown task `{task}`")
         if task == "qa" and not question:
             raise DraftError("the `qa` task needs a question")
-        packs = build_evidence(doc, pack, task, language, include_candidates=include_candidates,
-                               question=question if task == "qa" else None,
-                               context_tokens=client.config.context_tokens)
-        for evidence in packs:
-            folder = _llm_dir(run_dir) / "evidence"
+        planned += build_evidence(doc, pack, task, language, include_candidates=include_candidates,
+                                  question=question if task == "qa" else None,
+                                  context_tokens=client.config.context_tokens)
+    done: list[Generation] = []
+    folder = _llm_dir(run_dir) / "evidence"
+    for number, evidence in enumerate(planned):
+        if progress:
+            progress(number, len(planned))
+        for generation in generations(client, evidence, pack):
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / f"{evidence['pack_id']}.json").write_text(
-                json.dumps(evidence, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+            (folder / f"{generation.pack_id}.json").write_text(
+                json.dumps(generation.evidence, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
                 encoding="utf-8")
-            generation = generate(client, evidence, pack)
             _log(run_dir, generation.log)
             for draft in generation.drafts:
                 if existing.get(draft["id"], {}).get("review", {}).get("state", "draft") == "draft":
                     existing[draft["id"]] = draft
-            generations.append(generation)
-    _save_drafts(run_dir, sorted(existing.values(), key=lambda d: d["id"]))
-    return generations
+            _save_drafts(run_dir, sorted(existing.values(), key=lambda d: d["id"]))
+            done.append(generation)
+    if progress and planned:
+        progress(len(planned), len(planned))
+    return done
 
 
 def item_of(draft: dict[str, Any]) -> _Item:

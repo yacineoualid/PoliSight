@@ -3,17 +3,76 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
-from polisight.llm.client import CLOUD_REMEDY, Client, LLMConfig, LLMError
+from polisight.llm.client import CLOUD_REMEDY, TABLE_CHARS, AnswerCut, Client, LLMConfig, LLMError, room
 from polisight.llm.egress import EgressError, check_model_tag, check_target
+from polisight.llm.evidence import PROMPT_OVERHEAD_TOKENS, complete, render
+from polisight.llm.generate import render_messages
+from polisight.llm.guardrails import parse
+from polisight.llm.schema import answer_format
 
 MIN_CONTEXT = 8192
 _SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ok", "n"],
            "properties": {"ok": {"type": "boolean"}, "n": {"type": "integer"}}}
 _MESSAGES = [{"role": "user", "content": 'Answer with the JSON object {"ok": true, "n": 5} and nothing '
                                          "else."}]
+
+
+def sample(characters: int) -> dict[str, Any]:
+    """An evidence pack of the size of the largest requests, made of invented figures."""
+    limits = [{"id": "L-invented", "family": "data", "limit": "Every figure of this test is invented."}]
+    body: dict[str, Any] = {
+        "study_id": "doctor", "run_id": "", "task": "narration", "part": "all", "language": "en",
+        "policy_context": {"objectives": ["An invented policy, to test the model server"]}, "variables": [],
+        "limits": limits, "rules": {"min_cell": 5, "citation": "required"}, "findings": []}
+    findings: list[dict[str, Any]] = []
+    while True:
+        n = len(findings) + 1
+        share = round(100 / (n + 1), 1)
+        finding = {
+            "id": f"F-{n:04d}", "kind": "segment_profile", "status": "validated",
+            "functions": ["characterise"],
+            "statement": f"Group S{n} holds {120 + 7 * n} units ({share} %). It departs from the population.",
+            "subject": {"segment": f"S{n}"}, "filters": {}, "limits": ["L-invented"], "expert_questions": [],
+            "statistics": [{"id": f"F-{n:04d}.s{k}", "name": f"characteristic_{k}", "group": f"S{n}",
+                            "value": round(share * k / 3 + n, 3), "unit": "%", "numerator_n": 11 * k + n,
+                            "denominator_n": 120 + 7 * n} for k in range(1, 13)]}
+        trial = complete(body, [*findings, finding], {"min_cell": 5.0})
+        if findings and len(render(trial)) > characters:
+            return complete(body, findings, {"min_cell": 5.0})
+        findings.append(finding)
+
+
+def _real_size(client: Client, line: Callable[..., None]) -> bool:
+    """A request as large as those of a study: a short one says nothing of the window nor of thinking."""
+    config = client.config
+    evidence = sample(room(config.context_tokens, PROMPT_OVERHEAD_TOKENS, TABLE_CHARS))
+    messages, _ = render_messages(evidence)
+    messages[0]["content"] = f"Test {time.time_ns()}. " + messages[0]["content"]     # not from a cache
+    try:
+        result, cut = client.chat(messages, answer_format("narration", evidence), name="narration"), ""
+    except AnswerCut as exc:
+        result, cut = exc.result, str(exc)
+    items = [] if cut else parse(result.text, "narration")[0]
+    read, written = result.usage.get("prompt_tokens") or 0, result.usage.get("completion_tokens") or 0
+    line("thinking switched off", "FAIL" if result.thinking else "PASS",
+         "the server returns thoughts although it is asked for none" if result.thinking else "")
+    line("request of real size", "PASS" if items else "FAIL",
+         cut or f"{read} tokens read, {written} written, {len(items)} texts, {result.seconds:.0f} s")
+    if read:
+        ratio = len(render(evidence)) / max(read - sum(len(m["content"]) for m in messages) / 4
+                                            + len(render(evidence)) / 4, 1)
+        line("characters by token, figures", "PASS" if ratio >= 0.9 * TABLE_CHARS else "WARN",
+             f"about {ratio:.1f}; PoliSight counts {TABLE_CHARS:g}")
+    if items:
+        low, high = max(1, round(result.seconds / 3)), max(1, round(2 * result.seconds / 3))
+        line("minutes for the texts of a study", f"{low} to {high}", "20 to 40 requests, all of this size")
+    return bool(items) and not result.thinking
 
 
 def diagnose(config: LLMConfig) -> tuple[list[str], bool]:
@@ -74,8 +133,6 @@ def diagnose(config: LLMConfig) -> tuple[list[str], bool]:
         else:
             line(f"context length of the model (>= {MIN_CONTEXT})", "PASS" if context >= MIN_CONTEXT
                  else "WARN", str(context))
-        lines.append("  The window the server actually uses is set by OLLAMA_CONTEXT_LENGTH (default "
-                     f"4096): set it to {MIN_CONTEXT} or more.")
     try:
         first = client.chat(_MESSAGES, _SCHEMA, name="doctor").text
         parsed = json.loads(first)
@@ -87,6 +144,22 @@ def diagnose(config: LLMConfig) -> tuple[list[str], bool]:
     except (LLMError, json.JSONDecodeError) as exc:
         ok = False
         line("structured-output round trip", "FAIL", str(exc))
+    try:
+        ok = _real_size(client, line) and ok
+    except LLMError as exc:
+        ok = False
+        line("request of real size", "FAIL", str(exc))
+    if tags is not None:
+        window = client.ollama_window(config.model)
+        if window is None:
+            line("window given by the server", "unknown")
+        else:
+            wide = window >= config.context_tokens
+            ok = ok and wide
+            line(f"window given by the server (>= {config.context_tokens})", "PASS" if wide else "FAIL",
+                 str(window))
+            if not wide:
+                lines.append("  Set OLLAMA_CONTEXT_LENGTH in the environment of the server and restart it.")
     if not config.embedding_model:
         line("embeddings", "not checked",
              "pass --embedding-model; without one, documents are searched by words")
