@@ -485,3 +485,37 @@ database.
 | M18-16 | Cost of one unit | A sentence that gives the cost of one more unit of result as the cost of one unit reached is refused, and so is one that forgets "more". The evidence names that figure without the word "unit" alone | E4B wrote "the cost for each unit reached is 312 by pupil at the expected level". It is the cost of one *more* pupil at that level; by pupil reached, it is 240. No check and no pattern of the test had caught it: it was found by reading |
 | M18-17 | Direction of a cost | "The cost would rise by" or "fall by", instead of "change by" | The sentence of PoliSight did not say which way |
 
+### 16.1 The assistant with the real models
+
+Workflow `real-gemma`, on a Windows machine of GitHub with 4 cores, 16 GB of memory and no graphics card. From an
+empty folder: download, private engine, short test; then a folder for another computer, removal, and installation
+from that folder with the internet closed to the program.
+
+| | E2B | E4B |
+|---|---|---|
+| Answers in the right format | 6 of 6 | 6 of 6 |
+| Sentences right at the first attempt | 21 of 22 | 17 of 19 |
+| Main result stated with its direction | 6 of 6 | 6 of 6 |
+| "No effect detected" said when it is so | 2 of 2 | 2 of 2 |
+| Sentences that contradict the case | 0 | 0 |
+| Documents: answered with the right passage | 4 of 4 | 4 of 4 |
+| Documents: absent answer recognised | 1 of 2 | 2 of 2 |
+| Open answers: agreement by code (kappa), lowest | 0.83 | 1.00 |
+| Seconds by text, by question on documents, by open answer | 26, 18, 3 | 62, 50, 10 |
+| From the empty folder to the verdict | 6 minutes | 15 minutes |
+| Memory of the model, measured on Linux | 3.8 GB | 6.1 GB |
+| Verdict: texts, documents, open answers | good, read closely, good | good, good, good |
+
+The test keeps to 15 minutes with E4B, but only just: on a slower computer it will take longer. The time of a text
+is under the target of section 3 (2 minutes) with both models. The laptop of an evaluator is still to be measured.
+
+What reading these texts showed, beyond the counts:
+
+- E4B gave the cost of one more pupil as the cost of one pupil reached. The test had passed it. Corrected (M18-16):
+  the sentence is refused, and the second attempt is right.
+- E2B answered a question on the amount of a fine, which the documents do not give, with a true passage on something
+  else. The quotation is under the answer, and the verdict for this use is "read closely".
+- Asked in French about a document in English, both models leave part of the answer in English ("45 a month for ten
+  months"). The answer is right and quoted; its wording is poor.
+- Six cases do not make a guarantee. Two runs of the same model gave the same verdicts, not a proof for every study.
+
