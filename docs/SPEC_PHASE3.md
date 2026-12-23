@@ -482,4 +482,6 @@ database.
 | M18-13 | Folder | Beside the studies: `PoliSight-model` on Windows. The removal of PoliSight deletes it | The folder of the studies stays light to copy, and 3 to 5 GB are not left behind |
 | M18-14 | Search by meaning | Not offered with the private engine: documents are searched by words | EmbeddingGemma is under the Gemma Terms of Use, not under Apache 2.0 |
 | M18-15 | The real engine in the integration | The workflow `real-gemma` does it all on Windows: download, engine, test, folder for another computer, removal, installation with the internet closed. By hand, and when the engine, the list of files or the test change | It is the only place where the engine for Windows runs before a person has it |
+| M18-16 | Cost of one unit | A sentence that gives the cost of one more unit of result as the cost of one unit reached is refused, and so is one that forgets "more". The evidence names that figure without the word "unit" alone | E4B wrote "the cost for each unit reached is 312 by pupil at the expected level". It is the cost of one *more* pupil at that level; by pupil reached, it is 240. No check and no pattern of the test had caught it: it was found by reading |
+| M18-17 | Direction of a cost | "The cost would rise by" or "fall by", instead of "change by" | The sentence of PoliSight did not say which way |
 

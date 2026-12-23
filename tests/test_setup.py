@@ -506,6 +506,8 @@ def test_the_quality_test_judges_what_is_written() -> None:
     assert judged("lower_speed", lit)["false"] and not judged("lower_speed", unlit)["false"]
     assert judged("legal_hotline", "The share of tenants evicted fell by 0.4 points.")["false"]
     assert judged("tutorat", "Le coût est de 1 248 000 par élève.")["false"]
+    assert judged("tutorat", "Le coût par unité atteinte est de 312 par élève au niveau attendu.")["false"]
+    assert not judged("tutorat", "Le coût est de 312 par élève de plus au niveau attendu.")["false"]
     assert judged("seuil_cantine", "640 foyers sortiraient du dispositif.")["false"]
 
 

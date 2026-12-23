@@ -75,4 +75,6 @@ cases:
       - {unit_cost: 312, low: 268, high: 371, total: 1248000, reached: 5200, currency: unités fictives,
          unit_of_result: élève de plus au niveau attendu, from: 2020, to: 2023}
     expect: ['312']
-    never: ['1.?248.?000[^.]*(?:par élève|d.un élève|chaque élève)', '312[^.]*(?:au total|en tout)']
+    # 312 is the cost of one more pupil at the expected level. By pupil reached, it is 240.
+    never: ['1.?248.?000[^.]*(?:par élève|d.un élève|chaque élève)', '312[^.]*(?:au total|en tout)',
+            'atteinte[^.]*312|312[^.]*atteinte', '^(?!.*(?:de plus|supplémentaire|additionnel|en plus)).*\b312\b']

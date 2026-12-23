@@ -68,6 +68,8 @@ def _result(finding: dict[str, Any], pack: Pack, lang: str, whole: bool) -> dict
 
 # Names of figures that a light model misread: the whole cost given as the cost of one unit.
 NAMES = {"cost": "total cost, for every unit reached",
+         "cost_per_unit": "cost of one unit of result, as the sentence above says it",
+         "cost_per_unit_low": "the same, low", "cost_per_unit_high": "the same, high",
          "threshold": "threshold declared for one unit of result",
          "net_present_value": "net value", "net_present_value_low": "net value, low",
          "net_present_value_high": "net value, high", "benefit_cost_ratio": "gained for 1 spent"}
@@ -176,6 +178,38 @@ _ASKS = re.compile(r"\b(?:whether|if|si|s['’]ils?|s['’]elles?)\b[^.;]*\b(?:w
 _NOT_GIVEN = re.compile(r"\b(?:no cost|not|cannot|without|aucun coût|ne|sans)\b", re.I)
 
 
+# The cost of one more unit of result, given as the cost of one person reached: two different figures.
+_ONE_REACHED = re.compile(
+    r"\b(?:per|(?:for )?(?:each|every)|par|(?:pour )?chaque)\s+(?:(?:unit|person|unité|personne)\s+"
+    r"(?:reached|served|atteinte|touchée|aidée)|beneficiary|bénéficiaire|participante?)\b", re.I)
+_ONE_MORE = re.compile(
+    r"\b(?:additional|more|extra|further|de plus|en plus|supplémentaires?|additionnel(?:le)?s?)\b", re.I)
+
+
+def _has(sentence: str, wanted: float) -> bool:
+    """Whether the sentence gives this figure, as it is or rounded."""
+    return any(abs(value - wanted) <= max(0.005 * abs(wanted), 1e-9)
+               for number in extract(sentence) for reading in number.readings for value, _ in reading)
+
+
+def _cost_of_one(finding: dict[str, Any], text: str) -> str:
+    """Why a sentence misreads the cost of one unit of result. Empty: it does not."""
+    cost = next((s.get("value") for s in finding["statistics"] if s["name"] == "cost_per_unit"), None)
+    if cost is None:
+        return ""
+    said = str(finding.get("statement", ""))
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        if not _has(sentence, float(cost)):
+            continue
+        reached = _ONE_REACHED.search(sentence)
+        if reached and reached.group(0).lower() not in said.lower():
+            return (f"this is the cost of one unit of result, not the cost \"{reached.group(0)}\". Say it as "
+                    f"the result does: \"{said}\"")
+        if _ONE_MORE.search(said) and not _ONE_MORE.search(sentence):
+            return f"this is the cost of one more unit of result. Say it as the result does: \"{said}\""
+    return ""
+
+
 def check(claim: dict[str, Any], rules: Rules, evidence: dict[str, Any]) -> list[Violation]:
     """Every check of generated text, on the claim as it is displayed: with the mention that follows it."""
     item = InsightItem(claims=[Claim(text=claim["text"], cites=claim["cites"], figures=[])])
@@ -195,6 +229,8 @@ def check(claim: dict[str, Any], rules: Rules, evidence: dict[str, Any]) -> list
                     found.append(Violation(
                         "figure_attribution", "this is the total cost, not the cost of one unit of result: "
                                               "no cost of one unit can be given"))
+        if finding["id"] in claim["cites"] and (why := _cost_of_one(finding, claim["text"])):
+            found.append(Violation("figure_attribution", why))
     return found
 
 
