@@ -148,6 +148,9 @@ equity incidence of a targeting recommendation. One repair attempt, then items t
 fail are dropped; if nothing is left, narration and the limits register fall back to the
 deterministic sentences, and other tasks produce nothing.
 
+A figure that a sentence plainly gives to a group ("11.7 % in S3", "S3 (11.7 %)", "25 % of the 2021 cohort") has
+to be the figure of that group. Where the sentence is not that plain, it is left to the reviewer.
+
 Limits to keep in mind:
 
 - The wording rules are patterns. They catch the usual forms and can be bypassed by an
@@ -156,8 +159,9 @@ Limits to keep in mind:
   verified.
 - Small integers up to 3 are read as enumeration ("two readings") unless a unit noun
   follows; a count of units below the minimum cell is always refused.
-- The figure check verifies values, not meanings: a correct figure in a wrong sentence
-  about the same finding is not caught. This is why a reviewer reads every draft.
+- The figure check verifies values and, where it is plain, the group that they are given to; not
+  meanings. A correct figure in a wrong sentence about the same finding may pass. This is why a
+  reviewer reads every draft.
 
 ## Documents and contributions
 

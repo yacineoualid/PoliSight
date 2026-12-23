@@ -343,7 +343,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 (`docs/SPEC_PHASE3.md`): milestones 15 to 18 are built, none is left. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 (`docs/SPEC_PHASE3.md`): milestones 15 to 18 are built, none is left. A correction followed (section 17): the labels of the figures no longer look like segments, and a figure given to the wrong group is refused. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
 ## Open questions
 

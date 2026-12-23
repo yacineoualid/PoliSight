@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -35,12 +36,21 @@ from polisight.llm.generate import (
     prompt_version,
     released_drafts,
     render_messages,
+    repair_message,
     review,
     rules_of,
 )
-from polisight.llm.guardrails import Rules, check_answer, check_item, figure_violations
+from polisight.llm.groups import given, misplaced
+from polisight.llm.guardrails import (
+    Rules,
+    Violation,
+    check_answer,
+    check_item,
+    figure_violations,
+    parse,
+)
 from polisight.llm.lint import causal_issues, labelling_issues, lint
-from polisight.llm.numbers import extract
+from polisight.llm.numbers import as_known, extract, shown
 from polisight.llm.schema import TASKS, answer_format, output_schema
 from polisight.llm.stub import FAULTS, StubServer, request_hash
 from polisight.llm.stub import size as stub_size
@@ -848,3 +858,85 @@ def test_the_doctor_sees_what_stopped_a_real_model(stub: StubServer) -> None:
     assert not ok and narrow["structured-output round trip"] == "PASS"
     assert narrow["window given by the server (>= 8192)"] == "FAIL  4096"
     assert narrow["request of real size"].startswith("FAIL")
+
+
+# ------------------------------------------------------------------ a figure belongs to its group
+
+
+def _take_up() -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """The take-up of an instrument by group, as the evidence of a study gives it."""
+    figures = [("all", 7.6), ("S1", 7.9), ("S2", 4.7), ("S3", 11.7), ("S4", 7.2)]
+    index = [{"ref": f"F-0001.s{i}", "value": value, "unit": "%", "finding": "F-0001",
+              "name": "take_up", "group": group} for i, (group, value) in enumerate(figures, start=1)]
+    index += [{"ref": "F-0002.s1", "value": 23.3, "unit": "%", "finding": "F-0002", "name": "share",
+               "group": "S4, cohort=2021"},
+              {"ref": "F-0002.s2", "value": 10.2, "unit": "%", "finding": "F-0002", "name": "share",
+               "group": "S4, cohort=2022"},
+              {"ref": "F-0003.s1", "value": 40.0, "unit": "%", "finding": "F-0003", "name": "share",
+               "group": ""},
+              {"ref": "F-0003.s2", "value": 25.0, "unit": "%", "finding": "F-0003", "name": "share",
+               "group": "teacher"},
+              {"ref": "F-0003.s3", "value": 55.0, "unit": "%", "finding": "F-0003", "name": "share",
+               "group": "parent"}]
+    return index, {"F-0001": "Take-up ranges from 4.7 % in S2 to 11.7 % in S3, for 7.6 % in the population "
+                             "(7.9 % in S1).", "F-0002": "", "F-0003": ""}
+
+
+@guardrails
+@pytest.mark.parametrize(("said", "wrong"), [
+    # What the real E2B wrote.
+    ("Take-up varies across segments, ranging from 4.7% in S3 to 11.7% in S4, with the overall take-up being "
+     "7.6% in S1.", [("4.7", "S3", "S2"), ("11.7", "S4", "S3"), ("7.6", "S1", "the whole")]),
+    ("The highest share is observed in S4 (11.7%) and the lowest in S3 (4.7%).",
+     [("11.7", "S4", "S3"), ("4.7", "S3", "S2")]),
+    ("The take-up of the public fund in S2 is 7.9 %.", [("7.9", "S2", "S1")]),
+    ("Le recours est de 11,7 % dans le segment S4.", [("11,7", "S4", "S3")]),
+    ("S4 represents 10.2 % of the 2021 cohort.", [("10.2", "cohort=2021", "cohort=2022")]),
+    ("The meals are mentioned by 40 % of teachers.", [("40", "teacher", "the whole")]),
+    ("The meals are mentioned by 55 % of teachers.", [("55", "teacher", "parent")]),
+    # Right, or not said plainly enough to be judged.
+    ("Take-up ranges from 4.7 % in S2 to 11.7 % in S3, for 7.6 % in the population.", []),
+    ("S3 has the highest take-up (11.7 %), against 4.7 % in S2 and 7.6 % overall.", []),
+    ("S1 and S3 hold 7.9 % and 11.7 %.", []),
+    ("Take-up is 11.7 % in S3 and 4.7 % to 7.9 % in the other segments.", []),
+    ("In S1, take-up is 7.9 %; it is 7.6 % in the population.", []),
+    ("S4 is 23.3 % of the 2021 cohort and 10.2 % of the 2022 cohort.", []),
+    ("Teachers mention the meals in 25 % of their contributions, parents in 55 %.", []),
+    ("Take-up is 7.6 %, and the segment S1 is described elsewhere.", []),
+])
+def test_a_true_figure_is_refused_when_it_is_given_to_another_group(
+        said: str, wrong: list[tuple[str, str, str]]) -> None:
+    index, statements = _take_up()
+    found = misplaced(said, ["F-0001", "F-0002", "F-0003"], index, statements)
+    assert [(number.raw, group, owner) for number, group, owner in found] == wrong
+
+
+@guardrails
+def test_the_sentences_of_polisight_never_give_a_figure_to_another_group(
+        gold_doc: dict[str, Any], pack: Pack) -> None:
+    """On the public results of the thesis: the check must not refuse what is right by construction."""
+    figures = 0
+    for language in ("en", "fr"):
+        for evidence in build_evidence(gold_doc, pack, "narration", language, include_candidates=True):
+            for finding in evidence["findings"]:
+                figures += len(list(given(finding["statement"])))
+                assert not misplaced(finding["statement"], [finding["id"]], evidence["numeric_index"], {})
+    assert figures > 20
+
+
+@guardrails
+def test_the_label_of_a_figure_cannot_be_taken_for_a_group(gold_doc: dict[str, Any], pack: Pack) -> None:
+    """`F-EXPO.s3` is the third figure of a list, that of the group S2: E2B read it as the segment S3."""
+    evidence = build_evidence(gold_doc, pack, "narration", "en", include_candidates=True)[0]
+    messages, _ = render_messages(evidence)
+    sent = messages[1]["content"] + json.dumps(answer_format("narration", evidence))
+    assert not re.search(r"F-[\w-]+\.s\d", sent) and re.search(r"F-[\w-]+\.v\d", sent)
+    # In an answer, and in what is stored of it, a figure has its own name again.
+    first = evidence["findings"][0]
+    ref = next(s["id"] for s in first["statistics"] if not s.get("withheld"))
+    answer = json.dumps({"items": [{"claims": [{
+        "text": f"A sentence ({shown(ref)}).", "cites": [first["id"]], "figures": [shown(ref)]}]}]})
+    items, problems = parse(answer, "narration")
+    assert not problems and items[0].claims_list()[0].figures == [ref]
+    assert items[0].claims_list()[0].text == f"A sentence ({ref})." and as_known(shown(ref)) == ref
+    assert ref not in repair_message([Violation("figure_existence", f"`{ref}`")], [])

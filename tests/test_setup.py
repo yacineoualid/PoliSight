@@ -33,6 +33,7 @@ from polisight.setup import fetch, install, server
 from polisight.setup.computer import Computer, look, recommended
 from polisight.setup.sites import NotListed, check
 from polisight.shipped import packs_dir
+from polisight.store.db import Run, Study
 from tests.conftest import REPO
 from tests.fake_engine import write_engine
 from tests.local_sites import ARCHIVE, LocalSites, digest_of, manifest_of
@@ -442,6 +443,15 @@ def test_the_application_uses_the_model_only_for_what_its_test_allowed(
         assert state()["running"] and offered()
         assert [use_offered(db, use) for use in engine.USES] == [True, False, True]
         assert client.get("/api/vocabulary").json()["llm"] is False          # reads documents: not offered
+        # Drafts on a whole study were found too weak with light models, and the test does not cover them.
+        assert client.get("/api/me").json()["study_drafts"] is False
+        with db.session() as session:
+            session.add(Study(id=1, title="x", pack_path="", pack_id="x", data_dir="", created_by="claire"))
+            session.flush()
+            session.add(Run(id=1, study_id=1, directory=str(tmp_path), vault="", status="done",
+                            created_by="claire"))
+        asked = client.post("/api/runs/1/drafts/generate", json={"tasks": ["narration"], "language": "en"})
+        assert asked.status_code == 409 and "larger model" in asked.json()["detail"]
         config = llm_config(db)
         assert config is not None and config.base_url == keeper.engine.base_url
         assert client.delete("/api/admin/llm").status_code == 409                 # the assistant manages it
@@ -470,6 +480,7 @@ def test_the_application_uses_the_model_only_for_what_its_test_allowed(
             assert state()["own_server"] and not state()["running"] and private_model(db) is None
             assert all(use_offered(db, use) for use in engine.USES)
             assert client.get("/api/vocabulary").json()["llm"] is True
+            assert client.get("/api/me").json()["study_drafts"] is True
             assert client.delete("/api/admin/llm").is_success
         keeper.refresh()
         assert state()["running"] and private_model(db) is not None

@@ -18,7 +18,7 @@ from polisight.core.pack import Pack
 from polisight.disclosure.export import release_findings
 from polisight.llm.client import TABLE_CHARS, room
 from polisight.llm.effects import of_finding
-from polisight.llm.numbers import extract
+from polisight.llm.numbers import extract, shown
 from polisight.llm.schema import TASKS
 
 SCHEMA_VERSION = 1
@@ -99,12 +99,13 @@ def _index(findings: list[dict[str, Any]], limits: list[dict[str, Any]],
         for s in f["statistics"]:
             if s.get("withheld"):
                 continue
+            whose = {"name": s["name"], "group": s.get("group", "")}
             index.append({"ref": s["id"], "value": s["value"], "unit": s.get("unit", ""),
-                          "finding": f["id"]})
+                          "finding": f["id"], **whose})
             for key, tag in (("numerator_n", "n"), ("denominator_n", "d")):
                 if s.get(key) is not None:
                     index.append({"ref": f"{s['id']}#{tag}", "value": s[key], "unit": "",
-                                  "finding": f["id"]})
+                                  "finding": f["id"], **whose})
         # Parameters quoted by the deterministic statement (thresholds, numbers of detectors).
         seen = {entry["value"] for entry in index if entry["finding"] == f["id"]}
         for number in extract(f["statement"]):
@@ -195,7 +196,7 @@ def render(pack: dict[str, Any]) -> str:
         lines.append(f"LIMIT {limit['id']} [{limit['family']}]: {limit['limit']}{extra}")
     if pack.get("question"):
         lines += ["", f"QUESTION: {pack['question']}"]
-    return "\n".join(lines)
+    return shown("\n".join(lines))
 
 
 def _pack(doc: dict[str, Any], pack: Pack, task: str, language: str, findings: list[dict[str, Any]],

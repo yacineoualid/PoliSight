@@ -18,6 +18,7 @@ from polisight.core.pack import Pack
 from polisight.llm.client import AnswerCut, Client, LLMError
 from polisight.llm.evidence import build_evidence, halves, render
 from polisight.llm.guardrails import Rules, Violation, check_answer, check_item
+from polisight.llm.numbers import shown
 from polisight.llm.schema import (
     STATUS_NOTE,
     TASKS,
@@ -87,7 +88,7 @@ def repair_message(schema: list[Violation], per_item: list[list[Violation]]) -> 
     problems = [v.message for v in schema]
     for position, violations in enumerate(per_item):
         problems += [f"item {position}: [{v.check}] {v.message}" for v in violations]
-    listed = "\n".join(f"- {p}" for p in problems[:20])
+    listed = shown("\n".join(f"- {p}" for p in problems[:20]))
     return (f"{REPAIR_MARKER}. Your previous answer was rejected by automatic checks:\n{listed}\n"
             "Answer again with the complete JSON object. Keep the items that had no problem, "
             "correct or remove the others, and follow every rule.")

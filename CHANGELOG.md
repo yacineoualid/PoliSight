@@ -6,6 +6,13 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### A figure and its group
+
+- Fixed: the labels of the figures shown to a model looked like the names of the segments, and a light model gave
+  figures to the wrong segment. The labels have changed.
+- A sentence that gives a figure to a group that is not its own is refused, in every text that a model writes.
+- With the model of a personal computer, drafts on a whole study are no longer offered: the texts by question are.
+
 ### Milestone 18: a local language model without a command line
 
 - An assistant, `polisight setup`, in the Start menu and on the page "This computer": it says what the computer can

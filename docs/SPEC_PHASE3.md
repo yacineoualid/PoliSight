@@ -404,8 +404,8 @@ of milestone 16 are short: about half a minute each with E2B (section 14.1).
 A point counts as covered when its concepts and one of its findings are in a draft: a strict measure, which a
 person may correct a little. Reading the drafts confirms it: they repeat figures and rarely draw a conclusion.
 It also shows a fault that the checks let through: a true figure given to the wrong group ("from 4.7 % in S3 to
-11.7 % in S4", when these are S2 and S3). The conclusion is that these older tasks are not for a model of this
-size. The texts by question are less exposed, without being free of it: one sentence of E2B in 136, none of E4B in
+11.7 % in S4", when these are S2 and S3), in 9 drafts of 165. It is corrected (section 17). The conclusion stands
+that these older tasks are not for a model of this size. The texts by question are less exposed, without being free of it: one sentence of E2B in 136, none of E4B in
 120 (section 14.1). They receive the results of one question, each with its group in words.
 
 `llm eval-texts` on E2B: 11 of 12 questions answered with the right passage, 4 of 6 absent answers recognised,
@@ -548,3 +548,15 @@ What reading these texts showed, beyond the counts:
   months"). The answer is right and quoted; its wording is poor.
 - Six cases do not make a guarantee. Two runs of the same model gave the same verdicts, not a proof for every study.
 
+---
+
+## 17. A figure and its group
+
+A correction made after milestone 18, from the reading of the long measurement of E2B (section 13.1).
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| C-1 | The cause | The figures shown to a model are labelled `F-EXPO.v3`, and no longer `F-EXPO.s3`. The answer is translated back when it is read | `.s3` is the third figure of a list. In this one, it is that of segment S2. E2B read it as segment S3, each time, up to an S6 that does not exist. On three requests with the same evidence, 10 of the 28 figures that it gave to a group were given to the wrong one with the old labels, and none of 23 with the new ones |
+| C-2 | The check | A sentence that plainly gives a figure to a group (segment, cohort, or a group that the study names) is refused when the figure is that of another (`llm/groups.py`). It serves every text, those by question included | On the 165 drafts of E2B: the 9 wrong ones are found, no right one is refused, nor any of PoliSight's own sentences |
+| C-3 | What it leaves | Where a sentence does not say plainly to whom a figure belongs, it is not judged. A group named in other words than those of the study is not recognised | A check that refuses right sentences would be switched off in the mind of its reader |
+| C-4 | Drafts on a whole study | Not offered with the private model of a personal computer, by the interface nor by the route. The page says why, and points to the texts by question. A server declared by an organisation is not concerned | The short test does not cover them, and E2B covers little of what is expected |

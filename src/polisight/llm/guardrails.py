@@ -17,8 +17,9 @@ from pydantic import ValidationError
 
 from polisight.llm.effects import denied, refusal
 from polisight.llm.evidence import MUST_SAY
+from polisight.llm.groups import misplaced
 from polisight.llm.lint import causal_issues, labelling_issues
-from polisight.llm.numbers import Number, extract, mask_identifiers, matches
+from polisight.llm.numbers import Number, as_known, extract, mask_identifiers, matches
 from polisight.llm.schema import RecommendationItem, _Item, item_model
 
 SMALL_ENUMERATION = 3   # "two readings", "three horizons": not figures of the study
@@ -63,6 +64,7 @@ class Rules:
     task: str = "narration"
     effects: dict[str, dict[str, Any]] = field(default_factory=dict)   # impact findings of the evidence
     must_say: dict[str, str] = field(default_factory=dict)   # finding -> phrase its claims have to hold
+    statements: dict[str, str] = field(default_factory=dict)   # finding -> the sentence of PoliSight on it
     _unit: re.Pattern[str] | None = field(default=None, repr=False)
 
     @classmethod
@@ -78,6 +80,7 @@ class Rules:
                          or f.get("must_say") == "scenario"},
             must_say={f["id"]: f["must_say"] for f in evidence["findings"] if f.get("must_say")},
             effects={f["id"]: f["effect"] for f in evidence["findings"] if "effect" in f},
+            statements={f["id"]: str(f.get("statement", "")) for f in evidence["findings"]},
             segments=set(evidence.get("segments", [])),
             index=evidence["numeric_index"], years=set(evidence.get("years", [])),
             min_cell=int(evidence["rules"]["min_cell"]), policy_terms=tuple(policy_terms),
@@ -93,7 +96,7 @@ class Rules:
 
 def parse(raw: str, task: str) -> tuple[list[_Item], list[Violation]]:
     """Check 1: the answer is JSON and every item validates against the schema of the task."""
-    text = raw.strip()
+    text = as_known(raw.strip())
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, flags=re.DOTALL)
     if fenced:
         text = fenced.group(1)
@@ -201,6 +204,9 @@ def check_item(item: _Item, rules: Rules, position: int | None = None, *,
 
     for text, cites in item.units():                                            # 3-6
         found.extend(figure_violations(text, cites, rules))
+        found.extend(Violation(
+            "figure_attribution", f"`{number.raw}` is the figure of {owner}, not of {group}")
+            for number, group, owner in misplaced(text, cites, rules.index, rules.statements))
         absent = denied(text)
         if absent:
             found.append(Violation("causal", absent))

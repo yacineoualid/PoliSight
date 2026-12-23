@@ -729,7 +729,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
   return (
     <>
       <p className="banner" data-testid="draft-banner">{t(me.role === "decision_maker" ? "acceptedBanner" : "draftBanner")}</p>
-      {can(me, "analyst") && (me.llm_configured ? (
+      {can(me, "analyst") && (me.study_drafts ? (
         <section className="card form">
           <fieldset>
             <legend>{t("tasks")}</legend>
@@ -752,7 +752,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
                     data-testid="generate">{t(job ? "generating" : "generate")}</button>
           </div>
         </section>
-      ) : <NoModel verdicts={me.model_verdicts} use="texts" />)}
+      ) : <NoModel verdicts={me.model_verdicts} use="study" />)}
       {can(me, "reviewer") && findings.state === "ready" && <WriteRecommendation run={run} findings={findings.data.findings} />}
       <Async value={drafts}>{(list) => {
         if (list.length === 0) return <p className="empty" data-testid="no-drafts">{t("noDrafts")}</p>;
