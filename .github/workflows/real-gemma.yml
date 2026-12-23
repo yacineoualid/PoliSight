@@ -24,9 +24,9 @@ on:
 permissions:
   contents: read
 
+# Each commit has its own run: a measurement of an hour is not lost when the next commit arrives.
 concurrency:
-  group: real-gemma-${{ github.ref_name }}
-  cancel-in-progress: true
+  group: real-gemma-${{ github.sha }}
 
 jobs:
   assistant:
