@@ -313,6 +313,9 @@ async function main() {
   await page.fill('input[name="embedding_model"]', "stub-embedding");
   await page.click('[data-testid="llm-save"]');
   await page.waitForFunction(() => document.querySelector('[data-testid="llm-current"]').innerText.includes("stub-embedding"));
+  await at(page, "llm-check").click();
+  await page.waitForSelector('[data-testid="llm-checked"]', { timeout: 60000 });
+  expect((await at(page, "llm-checked").innerText()).includes("request of real size"), "the model server is checked with a request of real size");
   await signOut(page);
   await signIn(page, "analyst");
   try {

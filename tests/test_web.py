@@ -7,6 +7,7 @@ The API is exercised in process, on synthetic data. Jobs are run synchronously w
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -291,7 +292,12 @@ def test_drafts_use_validated_findings_and_stay_drafts_until_accepted(web: Insta
     with StubServer(ollama=True) as stub:
         endpoint = {"base_url": stub.base_url, "model": "stub"}
         assert admin.put("/api/admin/llm", json=endpoint).status_code == 200
-        assert admin.post("/api/admin/llm/check").json()["usable"] is True
+        assert admin.post("/api/admin/llm/check").json() == {"running": True}
+        assert analyst.get("/api/admin/llm/check").status_code == 403
+        until = time.monotonic() + 20
+        while (check := admin.get("/api/admin/llm/check").json())["running"] and time.monotonic() < until:
+            time.sleep(0.05)
+        assert check["usable"] is True and any("request of real size" in line for line in check["lines"])
         assert analyst.post(f"/api/runs/{run}/drafts/generate",
                             json={"tasks": ["bogus"]}).status_code == 400
         job = analyst.post(f"/api/runs/{run}/drafts/generate",

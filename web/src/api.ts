@@ -310,7 +310,8 @@ export const api = {
   setLlm: (base_url: string, model: string, embedding_model: string) =>
     call<LLMSettings>("PUT", "/api/admin/llm", { base_url, model, embedding_model }),
   clearLlm: () => call<{ ok: boolean }>("DELETE", "/api/admin/llm"),
-  checkLlm: () => call<{ usable: boolean; lines: string[] }>("POST", "/api/admin/llm/check"),
+  checkLlm: () => call<{ running: boolean }>("POST", "/api/admin/llm/check"),
+  llmChecked: () => call<{ running: boolean; usable: boolean | null; lines: string[] }>("GET", "/api/admin/llm/check"),
 };
 
 /** Poll a job until it ends; `onStep` receives each state. */
