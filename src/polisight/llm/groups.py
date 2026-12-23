@@ -123,6 +123,11 @@ def misplaced(text: str, cites: Sequence[str], index: list[dict[str, Any]],
         if any(matches(value, decimals, n.value) and g == group
                for c in cites for n, g in given(statements.get(c, ""), names)):
             continue
+        # The same figure may also be that of a group of another kind, of which nothing says that it is not in
+        # this one: "for the 2021 cohort, 16 units of S5 renewed", when 16 is the figure of S5.
+        if any(parts and all(_kind(p) != _kind(group) for p in parts) for parts in (
+                {p.strip() for p in re.split(r"[,|]", str(e.get("group", "")))} - {"", "all"} for e in same)):
+            continue
         # The groups of the same kind that own the figure, first under a name that this group has too. A total
         # is wrong for a group only when that group has a figure of its own under the same name.
         own = {e.get("name") for e in cited if _holds(str(e.get("group", "")), group)}

@@ -877,7 +877,11 @@ def _take_up() -> tuple[list[dict[str, Any]], dict[str, str]]:
               {"ref": "F-0003.s2", "value": 25.0, "unit": "%", "finding": "F-0003", "name": "share",
                "group": "teacher"},
               {"ref": "F-0003.s3", "value": 55.0, "unit": "%", "finding": "F-0003", "name": "share",
-               "group": "parent"}]
+               "group": "parent"},
+              {"ref": "F-0002.s3#n", "value": 16, "unit": "", "finding": "F-0002", "name": "renewed",
+               "group": "S1"},
+              {"ref": "F-0002.s4#n", "value": 16, "unit": "", "finding": "F-0002", "name": "size",
+               "group": "S4, cohort=2022"}]
     return index, {"F-0001": "Take-up ranges from 4.7 % in S2 to 11.7 % in S3, for 7.6 % in the population "
                              "(7.9 % in S1).", "F-0002": "", "F-0003": ""}
 
@@ -914,6 +918,7 @@ def _take_up() -> tuple[list[dict[str, Any]], dict[str, str]]:
     ("S3 est en tête avec 11,7 %, suivi de S1 avec 7,9 %.", []),
     ("La part de S1 est de 7,9 %, celle de S4 de 7,2 %.", []),
     ("Segment 3 has a take-up of 11.7 %.", []),
+    ("For the 2021 cohort, 16 units of the segment S1 renewed.", []),
     ("Segment 3 has a take-up of 4.7 %.", [("4.7", "S3", "S2")]),
     ("Take-up is 7.2 % (segment S3).", [("7.2", "S3", "S4")]),
 ])
