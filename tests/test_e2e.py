@@ -199,6 +199,44 @@ def test_one_person_on_their_own_computer_in_the_browser(tmp_path: Path) -> None
                 program.wait(timeout=30)
 
 
+def test_a_language_model_is_installed_from_the_browser(tmp_path: Path) -> None:
+    """PoliSight and its assistant, two programs: from no model to a verdict, by download then by USB key.
+    The sites and the engine are stand-ins (tests/local_sites.py, tests/fake_engine.py)."""
+    node, home, programs = _node(), tmp_path / "home", []
+    shots = os.environ.get("POLISIGHT_E2E_SHOTS", "")
+    environment = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8",
+                   "PYTHONPATH": str(REPO)}
+
+    def begin(name: str, *command: str) -> str:
+        window = tmp_path / f"{name}.txt"
+        with window.open("w", encoding="utf-8") as out:
+            programs.append(subprocess.Popen([sys.executable, *command], stdout=out, stderr=subprocess.STDOUT,
+                                             cwd=REPO, env=environment))
+        deadline = time.monotonic() + 60
+        while not (found := [x for x in window.read_text("utf-8").split() if "/#/" in x]):
+            assert programs[-1].poll() is None and time.monotonic() < deadline, window.read_text("utf-8")
+            time.sleep(0.2)
+        return found[0]
+
+    try:
+        address = begin("polisight", "-m", "polisight.cli", "personal", "--home", str(home), "--no-browser")
+        helper = begin("assistant", str(REPO / "tests" / "serve_assistant.py"), str(home),
+                       str(tmp_path / "stand-ins"))
+        done = subprocess.run(
+            [node, str(SCRIPT.parent / "setup.cjs")], cwd=SCRIPT.parent, capture_output=True, text=True,
+            timeout=300, env={**os.environ, "WELCOME_URL": address, "ASSISTANT_URL": helper,
+                              "KEY": str(tmp_path / "key"), "SHOTS": shots})
+        assert done.returncode == 0, done.stderr[-3000:]
+        summary = json.loads(done.stdout.strip().splitlines()[-1])
+        assert summary["ok"] and summary["steps"] >= 14
+        assert [program.wait(timeout=30) for program in programs] == [0, 0]
+    finally:
+        for program in programs:
+            if program.poll() is None:
+                program.kill()
+                program.wait(timeout=30)
+
+
 def test_a_study_is_created_and_worked_on_in_the_browser(tmp_path: Path) -> None:
     """From an upload to an effect without a file of declarations, then the plan editor, unmatched names,
     the coding of contributions and the documents."""

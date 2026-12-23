@@ -222,8 +222,11 @@ def short(finding: dict[str, Any], pack: Pack, lang: str) -> str:
                        enter=printed(enter, lang), leave=printed(leave, lang))
             more = next((s for s in finding["statistics"] if s["name"] == "cost_difference"
                          and not s.get("suppressed") and s.get("value") is not None), None)
-            return said + (say("costs_more", lang, value=printed(float(more["value"]), lang),
-                               currency=more["unit"]) if more else "")
+            if more is None:
+                return said
+            amount = float(more["value"])
+            way = "costs_more" if amount > 0 else "costs_less" if amount < 0 else "costs_same"
+            return said + say(way, lang, value=printed(abs(amount), lang), currency=more["unit"])
     if finding.get("cost"):
         return _cost(finding, pack, lang)
     if finding.get("qualitative") and (share := value_of(finding, "share of contributions")) is not None:

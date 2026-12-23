@@ -1,0 +1,87 @@
+name: real-gemma
+
+# The assistant of the language model with the real engine and the real model, on Windows (docs/SPEC_PHASE3.md,
+# sections 5.2 and 7): the only job that downloads them, on invented texts. By hand, before a release, and when what
+# is installed or how it is started changes. It publishes counts, never a text of a study.
+#
+# With `measure`, or `[measure]` in the message of the last commit, the two long harnesses run too (an hour or more).
+on:
+  workflow_dispatch:
+    inputs:
+      measure:
+        description: "Run the two long harnesses too"
+        type: boolean
+        default: false
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "src/polisight/setup/models.yaml"
+      - "src/polisight/setup/sites.py"
+      - "src/polisight/engine.py"
+      - "src/polisight/llm/quality.*"
+      - ".github/workflows/real-gemma.yml"
+
+permissions:
+  contents: read
+
+# Each commit has its own run: a measurement of an hour is not lost when the next commit arrives.
+concurrency:
+  group: real-gemma-${{ github.sha }}
+
+jobs:
+  assistant:
+    name: From an empty folder to a verdict on Windows (Gemma 4 ${{ matrix.model }})
+    runs-on: windows-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [e2b, e4b]
+    env:
+      PYTHONUTF8: "1"
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install --no-deps -e .
+      - name: Download, start the private engine, test the model
+        shell: pwsh
+        run: |
+          python -m polisight.cli setup --home "$env:RUNNER_TEMP\PoliSight" --model $env:MODEL --yes 2>$null
+          if ($LASTEXITCODE -gt 1) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$env:RUNNER_TEMP\PoliSight-model\installed.json")) { throw "nothing was installed" }
+          Get-Content "$env:RUNNER_TEMP\PoliSight-model\test.txt"
+          exit 0
+      - name: The engine says that it is offline, and is stopped
+        shell: pwsh
+        run: |
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\PoliSight-model\engine.log" -Pattern "cloud disabled: true" -Quiet)) { throw "the engine does not say that it is offline" }
+          if (Get-Process ollama, llama-server -ErrorAction SilentlyContinue) { throw "the engine was left running" }
+          "offline and stopped"
+      - name: Prepare a folder, delete the model, install it from the folder
+        shell: pwsh
+        run: |
+          python -m polisight.cli setup --home "$env:RUNNER_TEMP\PoliSight" --model $env:MODEL --prepare "$env:RUNNER_TEMP\key" 2>$null
+          if ($LASTEXITCODE -ne 0) { throw "the folder could not be prepared" }
+          python -m polisight.cli setup --home "$env:RUNNER_TEMP\PoliSight" --remove
+          if ($LASTEXITCODE -ne 0) { throw "the model could not be deleted" }
+          if (Test-Path "$env:RUNNER_TEMP\PoliSight-model\models") { throw "files are left" }
+          # From the folder, with the network of this computer closed to Python.
+          $python = (Get-Command python).Source
+          New-NetFirewallRule -DisplayName "no-internet" -Direction Outbound -Program $python -RemoteAddress Internet -Action Block | Out-Null
+          python -c "import json,sys; from pathlib import Path; from polisight.setup.install import Setup; s=Setup(Path(sys.argv[1])); d=s.install_from(Path(sys.argv[2]), lambda *a: None); print('installed from the folder:', d.name, d.engine_version)" "$env:RUNNER_TEMP\PoliSight-model" "$env:RUNNER_TEMP\key"
+          if ($LASTEXITCODE -ne 0) { throw "the folder did not install" }
+      - name: The two long harnesses
+        if: ${{ inputs.measure || contains(github.event.head_commit.message, '[measure]') }}
+        shell: pwsh
+        run: python tools/measure_model.py --home "$env:RUNNER_TEMP\PoliSight" --out "$env:RUNNER_TEMP\texts" 2>$null
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.measure || contains(github.event.head_commit.message, '[measure]') }}
+        with:
+          name: texts-${{ matrix.model }}
+          path: ${{ runner.temp }}/texts

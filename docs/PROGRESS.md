@@ -263,6 +263,17 @@ Milestone 17 (PoliSight on one computer)
 - `setup.py`, `shipped.py`, `requirements-personal.lock`, job `package`: the package holds the interface and the packs.
 - `docs/PERSONAL_GUIDE.md` in both languages; section 13 of the administrator guide for the IT department.
 - Decisions: `docs/SPEC_PHASE3.md` section 15.
+- Merged as pull request 24.
+
+Milestone 18 (assistant of the language model)
+
+- `src/polisight/setup`: list of files with their fingerprints, look at the computer, closed list of sites, download that resumes, folder for a computer without internet access, page of the assistant. `polisight setup`.
+- `src/polisight/engine.py`: the private engine, started and stopped by PoliSight, offline by its own log. The uses offered follow the verdicts (`jobs/queue.py`).
+- `src/polisight/llm/quality.py`, `quality.yaml`, `quality_texts.yaml`: the short test, `polisight llm test`.
+- `web/src/Setup.tsx`; card "Language model" on the page "This computer"; "read closely" next to the drafts.
+- Installer: entry in the menu, offer at the end, model deleted with the program. Workflow `real-gemma`.
+- Tests: 606 (`tests/test_setup.py` is new). The thesis study gives the same results: 57 files, 51 identical, the others differ by code version, run and date.
+- Decisions and measures: `docs/SPEC_PHASE3.md` section 16.
 
 ## Waiting for the author
 
@@ -271,6 +282,8 @@ Milestone 17 (PoliSight on one computer)
 A reading, a trial on Windows, two commands on the real data and two on a model server. None prints anything at unit level.
 
 0b. Try the Windows installer on a real computer (milestone 17). It is in the artefacts of the last run of the workflow `windows` on GitHub, under the name `PoliSight-windows` (a GitHub account is needed). Follow `docs/PERSONAL_GUIDE.md` with a demonstration, and say what was not clear: what Windows showed before the installation, whether the browser opened, how long the demonstration took. The integration tries the installer without a person: nobody has read its windows yet.
+
+0c. On the same computer, install the model with the assistant (milestone 18): Start menu, "PoliSight - language model". Then say how long the download and the test took, copy the verdicts and the "Details of the test" (counts only), and say how long the texts of a demonstration took: these are the times that section 3 of `docs/SPEC_PHASE3.md` waits for. The workflow `real-gemma` does the same on a machine of GitHub, without a person and without the page.
 
 1. Replication table (milestone 2, still to be pasted back):
 
@@ -329,7 +342,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 is under way (`docs/SPEC_PHASE3.md`): next is milestone 18, the setup assistant for the local model and its quality test. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 (`docs/SPEC_PHASE3.md`): milestones 15 to 18 are built, none is left. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
 ## Open questions
 

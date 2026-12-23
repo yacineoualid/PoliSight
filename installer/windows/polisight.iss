@@ -37,6 +37,10 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [CustomMessages]
 en.Open=Start PoliSight
 fr.Open=Démarrer PoliSight
+en.Model=PoliSight - language model
+fr.Model=PoliSight - modèle de langue
+en.OpenModel=Then install a local language model (optional, 3 to 5 GB; can be done later)
+fr.OpenModel=Installer ensuite un modèle de langue local (facultatif, 3 à 5 Go ; possible plus tard)
 en.Desktop=Put a shortcut on the desktop
 fr.Desktop=Mettre un raccourci sur le bureau
 en.Kept=PoliSight has been removed. Your studies are kept in this folder:%n%n%1%n%nDelete it yourself if you no longer need them.
@@ -54,13 +58,18 @@ Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\python\python.exe"; Parameters: "-m polisight.cli personal"; WorkingDir: "{app}"; IconFilename: "{app}\polisight.ico"
+Name: "{autoprograms}\{cm:Model}"; Filename: "{app}\python\python.exe"; Parameters: "-m polisight.cli setup"; WorkingDir: "{app}"; IconFilename: "{app}\polisight.ico"
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\python\python.exe"; Parameters: "-m polisight.cli personal"; WorkingDir: "{app}"; IconFilename: "{app}\polisight.ico"; Tasks: desktop
 
 [Run]
 Filename: "{app}\python\python.exe"; Parameters: "-m polisight.cli personal"; WorkingDir: "{app}"; Description: "{cm:Open}"; Flags: nowait postinstall skipifsilent
+; Another program: PoliSight itself downloads nothing. It asks before it does.
+Filename: "{app}\python\python.exe"; Parameters: "-m polisight.cli setup"; WorkingDir: "{app}"; Description: "{cm:OpenModel}"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
+; The engine and the model that the assistant brought: nothing of the person's work is in this folder.
+Type: filesandordirs; Name: "{localappdata}\{#Name}-model"
 
 [Code]
 procedure CurUninstallStepChanged(Step: TUninstallStep);

@@ -222,6 +222,8 @@ without a graphics card.
 - PoliSight writes the method and the interval after each of its sentences. It never writes how
   sure we are, nor what cannot be concluded.
 - What it writes is a draft until a reviewer accepts it, and what it proposes waits for a click.
+- On your own computer, an assistant installs Gemma 4 after your yes, tests it there on invented texts, and says
+  for which uses it is good enough. PoliSight offers only those. The rest of PoliSight never downloads anything.
 
 See `docs/LLM.md`.
 
@@ -265,6 +267,7 @@ The README of a pack gives its commands, from synthetic data to a report.
 
 For one evaluator, without a server: an installer for Windows, without administrator rights, or a package for a Mac
 and Linux. You analyse and review, and each report says that the same person did both. Files stay on the computer.
+A local language model can be added from a page, with or without internet access.
 [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) gives the steps. No version is published yet: until then, the workflow
 `windows` of this repository keeps the latest installer.
 
@@ -411,6 +414,7 @@ Each promise is a test that runs on every change.
 | The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
 | Each question has its text, no draft is shown before it is accepted, and a text falls with its results | `pytest -m readings` |
 | Alone on a computer, one person analyses and reviews, and every report says so | `pytest -m personal` |
+| Only the assistant downloads, after a yes, from a closed list, and a model is offered for the uses that its test allowed | `pytest -m setup` |
 | The history of a recommendation cannot be rewritten | `pytest tests/test_followup.py` |
 | A plug-in is found, advised and run without a change to the engine | `pytest tests/test_plugins.py` |
 | No coding without an approved codebook, agreement measured, no quotation in any export | `pytest -m qualitative` |

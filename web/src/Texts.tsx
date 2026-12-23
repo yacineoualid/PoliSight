@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { api, can, type Answered, type Code, type Lang, type LibraryState, type Me, type VoicesState } from "./api";
 import { useI18n } from "./i18n";
+import { NoModel, ReadClosely } from "./Setup";
 import { Async, Badge, Progress, useJob, useLoad } from "./ui";
 
 // ---- documents -----------------------------------------------------------------------
@@ -66,12 +67,13 @@ export function LibraryTab({ run, me, onChange }: { run: number; me: Me; onChang
         {data.llm ? (
           <form className="card form" onSubmit={ask} data-testid="ask">
             <h2>{t("askTheDocuments")}</h2>
+            <ReadClosely verdicts={me.model_verdicts} use="documents" />
             <label>{t("yourQuestion")}<input name="question" value={question} required minLength={3} maxLength={600} onChange={(e) => setQuestion(e.target.value)} /></label>
             {plan.state === "ready" && plan.data.questions.length > 0 && <label>{t("servesQuestion")}
               <select value={serves} onChange={(e) => setServes(e.target.value)}><option value="">{t("noneChosen")}</option>
                 {plan.data.questions.map((q) => <option key={q.question} value={q.question}>{q.question}. {pick(q.text)}</option>)}</select></label>}
             <div className="actions"><button type="submit" className="primary" disabled={job !== null || data.documents.length === 0}>{t("ask")}</button></div>
-          </form>) : <p className="note">{t("noLlm")}</p>}
+          </form>) : <NoModel verdicts={me.model_verdicts} use="documents" />}
         <Progress job={job} error={error} />
         {[...data.answers].reverse().map((answer) => <AnswerView key={answer.id} answer={answer} state={data} me={me}
           keep={(id) => void start(() => api.keepAnswer(run, id))} />)}
@@ -175,9 +177,10 @@ export function VoicesTab({ run, me, onChange }: { run: number; me: Me; onChange
           </section>
           {data.codebook && <section className="card" data-testid="coding">
             <h2>2. {t("codingByModel")}</h2>
+            <ReadClosely verdicts={me.model_verdicts} use="open_answers" />
             {data.coding?.complete ? <p>{t("codingDone", { n: data.coding.coded ?? 0, model: data.coding.model ?? "" })}</p> : <p className="muted">{t("codingMissing")}</p>}
             {analyst && !data.coding?.complete && (data.llm ? <button type="button" className="primary" disabled={job !== null} data-testid="code-all"
-              onClick={() => void start(() => api.codeContributions(run))}>{t("codeAll")}</button> : <p className="note">{t("noLlm")}</p>)}
+              onClick={() => void start(() => api.codeContributions(run))}>{t("codeAll")}</button> : <NoModel verdicts={me.model_verdicts} use="open_answers" />)}
           </section>}
           {data.codebook && <section className="card" data-testid="sample">
             <h2>3. {t("codingByPerson")}</h2>

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import secrets
+import subprocess
+import sys
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -11,6 +13,8 @@ from pydantic import BaseModel, Field
 
 from polisight.api.study_views import Tools
 from polisight.core.pack import load_pack
+from polisight.engine import assistant_running, model_home, read_installed
+from polisight.jobs.queue import own_server
 from polisight.personal import Instance
 from polisight.reports.render import pdf_available
 from polisight.shipped import packs_dir
@@ -84,6 +88,25 @@ def add_personal(app: FastAPI, tools: Tools, instance: Instance | None, sign_in:
             number = study.id
         db.audit(user.username, user.role, "demonstration_added", study_id=number, pack=body.pack)
         return {"study": number, **tools.new_run(number, user)}
+
+    @app.get("/api/personal/model")
+    def model(user: User = Depends(evaluator)) -> dict[str, Any]:
+        """The private model of this computer: what is installed, for which uses, and whether it runs."""
+        root = model_home(here.home)
+        installed = read_installed(root)
+        return {"installed": vars(installed) if installed else None, "own_server": own_server(db),
+                "running": here.keeper is not None and here.keeper.in_use,
+                "problem": here.keeper.problem if here.keeper else "", "assistant": assistant_running(root)}
+
+    @app.post("/api/personal/model/assistant")
+    def assistant(user: User = Depends(evaluator)) -> dict[str, bool]:
+        """Open the assistant. It is another program: the application itself never downloads."""
+        if assistant_running(model_home(here.home)) is None:
+            options: dict[str, Any] = {"creationflags": 0x00000010} if sys.platform == "win32" else {}
+            subprocess.Popen([sys.executable, "-m", "polisight.cli", "setup", "--home", str(here.home)],
+                             cwd=here.home, **options)
+        db.audit(user.username, user.role, "model_assistant_opened")
+        return {"ok": True}
 
     @app.post("/api/personal/stop")
     def stop(user: User = Depends(tools.require(EVALUATOR, *tools.study_roles, "administrator"))

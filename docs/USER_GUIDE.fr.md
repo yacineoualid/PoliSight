@@ -320,6 +320,10 @@ modèle reçoit les résultats acceptés d'une question à la fois. Un relecteur
 - **Modifier** : changez les phrases, puis enregistrez. Elles passent les mêmes contrôles que celles du modèle.
 - **Rejeter**, ou plus tard *Retirer ce texte* : les phrases de PoliSight reviennent.
 
+Sur votre ordinateur, une note à côté de chaque brouillon dit quand le test du modèle demande une lecture attentive.
+Quel que soit le modèle, comparez chaque phrase au résultat placé dessous : les contrôles refusent les chiffres faux
+et les effets non établis, pas toutes les phrases qui en disent un peu moins ou un peu plus.
+
 Quand un résultat sur lequel s'appuie un texte change, ce texte n'est plus montré et doit être rédigé à
 nouveau. Les textes sont rédigés dans la langue de l'écran ; l'autre langue garde les phrases de PoliSight tant
 qu'aucun texte n'y est accepté.

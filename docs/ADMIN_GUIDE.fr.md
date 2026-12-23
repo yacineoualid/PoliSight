@@ -294,6 +294,20 @@ Pour le service informatique :
   sont dans `%LOCALAPPDATA%\PoliSight` ; une mise à jour ou une suppression n'y touche jamais. Il n'ajoute ni
   service, ni tâche planifiée, ni règle de pare-feu.
 - **Réseau.** Le programme n'écoute que sur `127.0.0.1`, ne répond qu'à ce nom et n'ouvre aucune connexion.
+- **Modèle de langue.** Il est facultatif, et installé par un autre programme, `polisight setup`, après l'accord de
+  la personne. Il télécharge 3,4 ou 5,2 Go, en HTTPS, depuis `github.com`, `release-assets.githubusercontent.com`,
+  `registry.ollama.ai` et des adresses qui finissent par `.r2.cloudflarestorage.com`, vers lesquelles cette
+  bibliothèque renvoie pour ses fichiers. Il utilise le serveur mandataire et les certificats de Windows. Il envoie
+  le nom des fichiers et rien d'autre, et compare chacun à une empreinte enregistrée. Le moteur et le modèle vont
+  dans `%LOCALAPPDATA%\PoliSight-model`, qu'il est inutile de sauvegarder et qui est supprimé avec PoliSight. Le
+  moteur n'écoute que sur `127.0.0.1`, avec ses modèles en ligne désactivés : PoliSight le lit dans son journal, et
+  ne l'utilise pas autrement. Si ces adresses sont fermées, préparez un dossier sur un autre ordinateur qui a
+  PoliSight, et donnez-le à la personne :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\PoliSight\python\python.exe" -m polisight.cli setup --prepare D:\polisight-model
+```
+
 - **Origine.** Le programme d'installation est construit à partir du dépôt public, par la tâche `windows`. Le
   Python privé et chaque bibliothèque sont comparés à une empreinte enregistrée. Il n'est pas signé : comparez son
   empreinte SHA-256 à celle qui est publiée avec lui. Vous pouvez le signer pour votre propre usage.

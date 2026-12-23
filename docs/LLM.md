@@ -68,6 +68,34 @@ installs them:
 
 Measured on Gemma 4 E2B and E4B: see `docs/SPEC_PHASE3.md`, section 13.1.
 
+## The short test, and the model of a personal computer
+
+`polisight llm test` says for which uses a model is good enough, in five to fifteen minutes, on invented cases in
+English and French (`src/polisight/llm/quality.yaml`):
+
+```bash
+polisight llm test --base-url http://127.0.0.1:11434/v1 --model gemma4:e4b-it-qat
+```
+
+| Use | "Good enough" | "Not offered" |
+|---|---|---|
+| Texts of the evaluation questions | answers in the right format 95 %; sentences right at the first attempt 70 %; main result stated with its direction 80 %; "no effect detected" said each time; nothing that contradicts the case | a sentence that contradicts the case and passes the checks; "no effect detected" missed; main result missing from more than half of the texts |
+| Documents | every answer rests on the right passage, and every absent answer is recognised | fewer than three right passages out of four, or no absent answer recognised |
+| Open answers | agreement of 0.6 or more on every code | agreement under 0.6 on two codes or more |
+
+Between the two, the verdict is "wording only, read closely". The thresholds are the same for every model. A good
+verdict does not replace the reviewer: six cases cannot show every fault.
+
+On a personal computer (`docs/PERSONAL_GUIDE.md`), `polisight setup` installs the engine and the model, runs this
+test and records its verdicts in the folder of the model, in `installed.json`; the texts that the model wrote are
+in `test.txt`. The application then offers only the uses that passed. The engine is a copy that belongs to
+PoliSight: on a port of its own, on the loopback address, stopped with PoliSight, with its online models off. Its
+log has to say so, or it is not used, and the check of the model on screen shows it. A server that somebody
+declares on screen takes its place, and is not subject to the verdicts.
+
+The part of Gemma 4 that reads images is not installed: PoliSight has no use for it, and without it the lighter
+model needs 3.8 GB of memory instead of 5.2.
+
 ## Drafting and reviewing
 
 ```bash

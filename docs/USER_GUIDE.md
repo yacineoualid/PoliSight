@@ -296,6 +296,10 @@ receives the accepted results of one question at a time. Then a reviewer decides
 - **Edit**: change the sentences, then save. They go through the same checks as those of the model.
 - **Reject**, or *Withdraw this text* later: PoliSight's own sentences come back.
 
+On your own computer, a note next to each draft says when the test of the model asked for a close reading. Whatever
+the model, compare each sentence with the result below it: the checks refuse wrong figures and effects that were
+not established, not every sentence that says a little less or a little more.
+
 When a result that a text rests on changes, the text is no longer shown and has to be drafted again. Texts are
 drafted in the language of the screen; the other language keeps PoliSight's sentences until a text is accepted
 in it.

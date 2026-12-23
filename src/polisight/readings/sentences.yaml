@@ -25,8 +25,14 @@ atypical:
   fr: '{n} unités ({share} %) diffèrent nettement de celles de leur groupe. Elles méritent un examen au cas par cas ;
     être atypique n''est ni une faute ni un échec.'
 costs_more:
-  en: ' The cost would change by {value} {currency}.'
-  fr: ' Le coût varierait de {value} {currency}.'
+  en: ' The cost would rise by {value} {currency}.'
+  fr: ' Le coût augmenterait de {value} {currency}.'
+costs_less:
+  en: ' The cost would fall by {value} {currency}.'
+  fr: ' Le coût baisserait de {value} {currency}.'
+costs_same:
+  en: ' The cost would not change.'
+  fr: ' Le coût ne changerait pas.'
 per_unit:
   en: 'The cost is {value} {currency} per {unit} (range {low} to {high}).'
   fr: 'Le coût est de {value} {currency} par {unit} (de {low} à {high}).'

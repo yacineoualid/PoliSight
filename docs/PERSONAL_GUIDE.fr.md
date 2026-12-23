@@ -3,14 +3,16 @@
 [English](PERSONAL_GUIDE.md)
 
 Pour un évaluateur, sur un ordinateur portable ou de bureau, sans serveur. Vos fichiers restent sur
-l'ordinateur, et PoliSight n'ouvre aucune connexion vers internet. Pour une organisation à plusieurs
-utilisateurs, voir `docs/ADMIN_GUIDE.md`.
+l'ordinateur, et PoliSight n'ouvre aucune connexion vers internet. Seul l'assistant du modèle de langue, un
+autre programme, télécharge, et seulement après votre accord. Pour une organisation à plusieurs utilisateurs,
+voir `docs/ADMIN_GUIDE.md`.
 
 ## Ce qu'il vous faut
 
-- Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. 8 Go de mémoire, 16 Go si vous ajoutez un modèle de
-  langue local.
+- Windows 10 (1809 ou plus récent) ou Windows 11, 64 bits. 8 Go de mémoire.
 - Environ 2 Go d'espace disque, en plus de vos fichiers.
+- Pour un modèle de langue, qui est facultatif : 16 Go de mémoire pour le meilleur, 8 Go pour le plus léger, et
+  6 à 8 Go d'espace disque libre.
 - Ni droits d'administrateur, ni Python, ni rien d'autre à installer.
 
 Sur un Mac ou sous Linux, voir la dernière section.
@@ -65,6 +67,42 @@ PoliSight remplace les noms de vos fichiers par des codes. La clé de ces codes 
 PoliSight ne peut pas le vérifier pour vous. Gardez aussi une copie de vos études, sur un disque chiffré :
 arrêtez PoliSight, puis copiez le dossier entier qu'indique *Cet ordinateur*.
 
+## Ajouter un modèle de langue, si vous le souhaitez
+
+PoliSight écrit tous les textes sans modèle. Un modèle local, Gemma 4, formule les textes des questions
+évaluatives, répond à des questions à partir de vos documents et code des réponses ouvertes. Il travaille sur
+votre ordinateur, et ce que vous lui donnez n'en sort jamais. Chacun de ses textes est un brouillon tant que vous
+ne l'avez pas accepté.
+
+1. Depuis le menu Démarrer, ouvrez « PoliSight - modèle de langue », ou dans PoliSight : *Cet ordinateur*, puis
+   *Installer un modèle de langue*. Une page s'ouvre.
+2. Elle dit ce qu'est votre ordinateur et quel modèle lui convient. Sous 8 Go de mémoire, elle n'en conseille
+   aucun.
+
+| Modèle | Ordinateur | À télécharger | Par texte, sur quatre cœurs |
+|---|---|---|---|
+| Gemma 4 E4B | 16 Go de mémoire ou plus | 5,2 Go | environ une minute |
+| Gemma 4 E2B | 8 Go de mémoire ou plus | 3,4 Go | environ une demi-minute |
+
+3. Lisez ce qui sera téléchargé, depuis où et sous quelle licence, puis choisissez *Télécharger maintenant*. Vous
+   pouvez arrêter et reprendre plus tard. Chaque fichier est vérifié.
+4. Choisissez *Tester le modèle*. Le test dure de cinq à quinze minutes, sur des textes inventés. Pour chaque
+   usage, il dit *assez bon*, *pour la formulation seulement : à lire de près* ou *pas assez bon sur cet
+   ordinateur*. PoliSight ne propose pas un usage qui n'est pas assez bon. Si le résultat est médiocre, essayez
+   l'autre modèle.
+5. Choisissez *Fermer l'assistant*. PoliSight démarre désormais le modèle quand il démarre, et l'arrête quand il
+   s'arrête.
+
+Une phrase peut passer tous les contrôles et rester mal dite, ou en dire moins que le résultat. Lisez chacune
+avant de l'accepter.
+
+**Sans accès à internet.** Sur un autre ordinateur, qui a PoliSight et un accès à internet, ouvrez l'assistant et
+utilisez *Préparer une clé USB pour un ordinateur sans accès à internet*. Copiez le dossier sur une clé. Sur votre
+ordinateur, choisissez *Je l'ai sur une clé USB* : aucune connexion n'est ouverte.
+
+**Pour le retirer** : *Supprimer le modèle*, dans l'assistant. Vos études ne sont pas touchées. Si vous retirez
+PoliSight, le modèle part avec lui.
+
 ## Questions courantes
 
 - **Arrêter** : *Cet ordinateur*, puis *Arrêter PoliSight*, ou fermez la fenêtre de texte.
@@ -91,3 +129,11 @@ polisight personal
 ```
 
 Sur un Mac, FileVault chiffre le disque (Réglages Système, Confidentialité et sécurité).
+
+Pour un modèle de langue, installez d'abord Ollama, depuis ollama.com, puis démarrez l'assistant. Il démarre une
+seconde fois le programme de votre Ollama, pour PoliSight seul, avec son propre modèle, et laisse vos réglages et
+vos modèles tels qu'ils sont :
+
+```bash
+polisight setup
+```

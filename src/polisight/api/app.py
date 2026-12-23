@@ -40,12 +40,22 @@ from polisight.api.texts import add_texts
 from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
 from polisight.disclosure.export import DisclosureError
+from polisight.engine import model_home, says_offline
 from polisight.evaluation.plan import (
     deviations,
     pack_entries,
     run_lock,
 )
-from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config, stop_job
+from polisight.jobs.queue import (
+    LLM_SETTING,
+    Worker,
+    enqueue,
+    llm_config,
+    private_model,
+    stop_job,
+    use_offered,
+)
+from polisight.llm.client import LLMConfig
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError, check_model_tag, check_target
 from polisight.llm.generate import DraftError, load_drafts
@@ -258,10 +268,16 @@ def create_app(settings: Settings) -> FastAPI:
             session.scalar(select(func.count()).select_from(Setting))
         return {"status": "ok", "version": __version__}
 
+    def model_for(use: str) -> LLMConfig | None:
+        """The model for a use: `texts`, `documents` or `open_answers`. A private model only serves those that
+        its test on this computer allowed."""
+        return llm_config(db) if use_offered(db, use) else None
+
     @app.get("/api/me")
     def me(user: User = Depends(current)) -> dict[str, Any]:
         return {**public(user), "version": __version__, "languages": list(LANGUAGES),
-                "llm_configured": llm_config(db) is not None, "personal": settings.personal}
+                "llm_configured": model_for("texts") is not None, "personal": settings.personal,
+                "model_verdicts": (private_model(db) or {}).get("verdicts", {})}
 
     # ---- studies and runs ---------------------------------------------------------
 
@@ -571,7 +587,7 @@ def create_app(settings: Settings) -> FastAPI:
     def generate_drafts(run_pk: int, body: DraftJobBody,
                         user: User = Depends(require("analyst"))) -> dict[str, Any]:
         run = get_run(run_pk, user, "drafts")
-        if llm_config(db) is None:
+        if model_for("texts") is None:
             raise HTTPException(409, "no model server is configured")
         if body.language not in LANGUAGES or any(t not in TASKS or t == "qa" for t in body.tasks or []):
             raise HTTPException(400, "unknown task or language")
@@ -729,6 +745,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.delete("/api/admin/llm")
     def clear_llm(user: User = Depends(require("administrator"))) -> dict[str, bool]:
+        if private_model(db) is not None:
+            raise HTTPException(409, "the model of this computer is managed by its assistant")
         with db.session() as session:
             row = session.get(Setting, LLM_SETTING)
             if row is not None:
@@ -749,7 +767,9 @@ def create_app(settings: Settings) -> FastAPI:
 
             def work() -> None:
                 try:
-                    lines, ok = diagnose(config)
+                    private = private_model(db) is not None
+                    lines, ok = diagnose(
+                        config, offline=says_offline(model_home(settings.home)) if private else None)
                 except Exception as exc:           # shown to the administrator, not lost in a thread
                     lines, ok = [f"the check stopped: {type(exc).__name__}: {exc}"[:500]], False
                 checked.update(running=False, usable=ok, lines=lines)
@@ -764,7 +784,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
                   study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
-                  model=lambda: llm_config(db), refresh=refresh_reviewed_reports, new_run=new_run)
+                  model=model_for, refresh=refresh_reviewed_reports, new_run=new_run)
     add_study_views(app, tools)
     add_readings(app, tools)
     add_drafts(app, tools)

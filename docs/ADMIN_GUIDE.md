@@ -277,6 +277,20 @@ department:
   `%LOCALAPPDATA%\PoliSight`; an upgrade or a removal never touches them. It adds no service, no scheduled task
   and no rule to the firewall.
 - **Network.** The program listens on `127.0.0.1` only, answers to that name only, and opens no connection.
+- **Language model.** It is optional, and installed by another program, `polisight setup`, after the person says
+  yes. It downloads 3.4 or 5.2 GB, over HTTPS, from `github.com`, `release-assets.githubusercontent.com`,
+  `registry.ollama.ai` and addresses that end in `.r2.cloudflarestorage.com`, where that library sends for its
+  files. It uses the proxy and the certificates of Windows. It sends the names of the files and nothing else, and
+  checks each one against a recorded fingerprint. The engine and the model go in
+  `%LOCALAPPDATA%\PoliSight-model`, which needs no backup and is deleted with PoliSight. The engine listens on
+  `127.0.0.1` only, with its online models off: PoliSight reads it in its log, and does not use it otherwise.
+  If these addresses are closed, prepare a folder on another computer that has PoliSight, and give it to the
+  person:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\PoliSight\python\python.exe" -m polisight.cli setup --prepare D:\polisight-model
+```
+
 - **Origin.** The installer is built from the public repository, by the job `windows`. The private Python and
   each library are checked against a recorded fingerprint. It is not signed: compare its SHA-256 fingerprint
   with the one published with it. You can sign it for your own use.

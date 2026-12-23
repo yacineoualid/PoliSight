@@ -20,7 +20,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.head_ref || github.ref_name }}
+  # A push and its pull request each have a run: one never cancels the other, which would look like a failure.
+  group: windows-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -75,6 +76,7 @@ jobs:
           $program = "$env:LOCALAPPDATA\Programs\PoliSight"
           if (-not (Test-Path "$program\python\python.exe")) { throw "the program is not in the profile" }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PoliSight.lnk")) { throw "no entry in the menu" }
+          if ((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PoliSight*.lnk").Count -ne 2) { throw "no entry for the language model" }
           if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0B1C52-6B0F-4C0E-9C1D-0B5B4F6A7D11}_is1")) { throw "not installed for this user only" }
           "installed in $program"
       - name: Use it from the first start to a report
@@ -84,11 +86,13 @@ jobs:
         shell: pwsh
         run: |
           $program = "$env:LOCALAPPDATA\Programs\PoliSight"
+          New-Item -ItemType Directory "$env:LOCALAPPDATA\PoliSight-model\models" -Force | Out-Null
           Start-Process "$program\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
           Start-Sleep 5
           if (Test-Path "$program\python") { Get-ChildItem $program -Recurse | Select-Object -First 20; throw "files are left" }
           if (-not (Test-Path "$env:LOCALAPPDATA\PoliSight\polisight.db")) { throw "the studies were removed" }
-          "removed; the studies are kept"
+          if (Test-Path "$env:LOCALAPPDATA\PoliSight-model") { throw "the model was left" }
+          "removed with the model; the studies are kept"
       - uses: actions/upload-artifact@v4
         with:
           name: PoliSight-windows

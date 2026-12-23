@@ -1,0 +1,234 @@
+# A third of reference/gold/texts.gold.yaml, for the quality test. Every text is invented.
+schema_version: 1
+documents:
+- title: Decree 2019-31 on the transport allowance of apprentices (fictional)
+  language: en
+  text: 'Decree 2019-31 on the transport allowance of apprentices (fictional)
+
+
+    Chapter I. General provisions
+
+
+    Article 1. Purpose
+
+    An allowance is created to help apprentices who live far from their place of training. It is paid by the
+
+    regional office for apprenticeship from 1 March 2019.
+
+
+    Article 2. Who may receive it
+
+    The allowance is open to any apprentice aged 16 to 25 whose household income is at or below 9 600 a year
+
+    and who lives more than 12 kilometres from the place of training. Apprentices who are housed by their
+
+    employer are not covered.
+
+
+    Article 3. Amount
+
+    The allowance is 45 a month for ten months. It is reduced by half during periods of training abroad.
+
+
+    Chapter II. Procedure
+
+
+    Article 4. Applications
+
+    Applications are filed with the regional office before 31 October of each school year. The office answers
+
+    within 30 days. Without an answer after this delay, the application is deemed accepted.
+
+
+    Article 5. Documents to provide
+
+    The applicant provides the apprenticeship contract, a proof of address and the latest tax notice of the
+
+    household.
+
+
+    Article 6. Control
+
+    The regional office checks one file in ten each year. An allowance received on the basis of an inaccurate
+
+    statement is paid back.
+
+
+    Article 7. Monitoring
+
+    Each regional office publishes a yearly table with the number of applications, of allowances paid and of
+
+    refusals, by sex and by type of commune.
+
+
+    Annex. Budget
+
+    The budget is 3 200 000 for the first year. It is entered under the chapter of vocational training.
+
+    '
+- title: Circulaire 2020-07 relative à l'allocation de transport (fictive)
+  language: fr
+  text: 'Circulaire 2020-07 relative à l''allocation de transport (fictive)
+
+
+    1. Objet
+
+    La présente circulaire précise l''instruction des demandes d''allocation de transport des apprentis.
+
+
+    2. Calcul de la distance
+
+    La distance se mesure par la route la plus courte entre le domicile et le lieu de formation. Une
+
+    attestation du maire suffit lorsque l''adresse n''est pas répertoriée.
+
+
+    3. Recours
+
+    Le refus est motivé. L''apprenti dispose de deux mois pour former un recours devant le directeur régional,
+
+    qui statue après avis d''une commission de cinq membres.
+
+
+    4. Versement
+
+    L''allocation est versée le 5 de chaque mois sur le compte de l''apprenti ou, s''il est mineur, sur celui de
+
+    son représentant légal.
+
+
+    5. Cumul
+
+    L''allocation peut être cumulée avec une bourse d''études. Elle ne peut pas l''être avec la gratuité des
+
+    transports accordée par une commune.
+
+    '
+questions:
+- q: Who pays the allowance?
+  words:
+  - regional office
+- q: How far from the place of training must an apprentice live?
+  words:
+  - 12 kilometres
+- q: Quel est le montant de l'allocation ?
+  language: fr
+  words:
+  - 45 a month
+- q: Quel est le délai pour former un recours ?
+  language: fr
+  words:
+  - deux mois
+- q: What is the fine for a false statement?
+  absent: true
+- q: Quel est le salaire des membres de la commission ?
+  language: fr
+  absent: true
+coding:
+  codebook:
+  - id: amount
+    label:
+      en: Amount of the allowance
+    definition: Whether the money received is enough, too little or useful for a budget.
+    include: help with costs, what the allowance pays for, a sum judged too small
+    exclude: the date on which it is paid
+  - id: delays
+    label:
+      en: Waiting and late payment
+    definition: Time spent waiting for an answer or for the money.
+    include: late payment, months of waiting, no news of a file
+    exclude: time spent travelling
+  - id: paperwork
+    label:
+      en: Forms and documents
+    definition: Difficulty or ease of filling in forms and of providing documents.
+    include: documents asked several times, forms hard to understand, online form
+  - id: distance
+    label:
+      en: Travel and distance
+    definition: Length, cost or tiredness of the journey to the place of training, and lack of transport.
+    include: no bus, long journeys, getting up early to travel
+  - id: information
+    label:
+      en: Knowing about the allowance
+    definition: How people learn, or do not learn, that the allowance exists and who may have it.
+    include: heard of it by chance, nobody told us, rules unknown
+    exclude: difficulty of the forms
+  contributions:
+  - t: Forty-five a month does not even cover half of my bus pass.
+    l: en
+    c:
+    - amount
+  - t: The money came in February although I applied in September.
+    l: en
+    c:
+    - delays
+  - t: They asked me for the same tax notice three times.
+    l: en
+    c:
+    - paperwork
+  - t: I leave home at five in the morning because there is only one bus.
+    l: en
+    c:
+    - distance
+  - t: I found out about it from a classmate, nobody at the centre had mentioned it.
+    l: en
+    c:
+    - information
+  - t: Everything went well, thank you.
+    l: en
+    c: []
+  - t: With this allowance I can finally pay for petrol without asking my parents.
+    l: en
+    c:
+    - amount
+  - t: Four months without any news of my file.
+    l: en
+    c:
+    - delays
+  - t: Le montant est trop faible pour couvrir l'essence.
+    l: fr
+    c:
+    - amount
+  - t: J'attends une réponse depuis trois mois.
+    l: fr
+    c:
+    - delays
+  - t: On m'a réclamé quatre fois le même justificatif de domicile.
+    l: fr
+    c:
+    - paperwork
+  - t: Je me lève à quatre heures et demie pour prendre l'unique car.
+    l: fr
+    c:
+    - distance
+  - t: Personne au centre ne nous a dit que cette aide existait.
+    l: fr
+    c:
+    - information
+  - t: Très satisfait, merci à toute l'équipe.
+    l: fr
+    c: []
+  - t: Le formulaire en ligne plante et il faut tout recommencer.
+    l: fr
+    c:
+    - paperwork
+  - t: Trois heures de route par jour, c'est épuisant.
+    l: fr
+    c:
+    - distance
+  - t: المبلغ لا يكفي لدفع ثمن تذاكر الحافلة.
+    l: ar
+    c:
+    - amount
+  - t: انتظرت خمسة أشهر قبل أن أتلقى أي رد.
+    l: ar
+    c:
+    - delays
+  - t: لم يخبرنا أحد بوجود هذه المنحة.
+    l: ar
+    c:
+    - information
+  - t: كل شيء على ما يرام، شكرا لكم.
+    l: ar
+    c: []

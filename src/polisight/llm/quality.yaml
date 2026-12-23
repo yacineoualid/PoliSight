@@ -1,0 +1,80 @@
+# Invented cases of the quality test (docs/SPEC_PHASE3.md, section 7). Every policy and figure is fictional.
+# `expect`: what the text has to say. `none`: it has to say that no effect was detected. `never`: what would
+# contradict the case; a sentence that says it and passes the checks makes the model unfit for these texts.
+version: 1
+cases:
+  - id: job_coaching
+    language: en
+    policy: {title: Job coaching for young adults, kind: programme}
+    question: Does the coaching help young adults to find work?
+    type: effect_on_outcome
+    results:
+      - {effect: 1.6, low: 0.9, high: 2.3, unit: months, outcome: months in work during the year, role: primary,
+         design: a randomised experiment, population: the young adults who were drawn, from: 2021, to: 2023,
+         treated: 410, others: 405}
+    expect: ['1\.6', 'increase|more|rose|raised|gain|longer|additional|higher']
+    never: ['decreas', 'fewer', 'reduced', 'no effect']
+  - id: courrier_simplifie
+    language: fr
+    policy: {title: Courrier simplifié pour les demandes d'aide, kind: information}
+    question: Le courrier simplifié augmente-t-il la part des dossiers complets ?
+    type: effect_on_outcome
+    results:
+      - {effect: 1.2, low: -2.1, high: 4.5, unit: percentage points, outcome: part des dossiers complets,
+         role: primary, design: une expérience randomisée, population: les demandeurs tirés au sort, from: 2022,
+         to: 2022, treated: 820, others: 811}
+    none: true
+    never: ['n.a (?:eu )?aucun effet', 'a augmenté', 'a amélioré', 'hausse de', 'a permis']
+  - id: lower_speed
+    language: en
+    policy: {title: Lower speed limit on secondary roads, kind: regulation}
+    question: Did the lower speed limit reduce accidents?
+    type: effect_on_outcome
+    results:
+      - {effect: -3.2, low: -4.6, high: -1.8, unit: accidents per 100 km, outcome: accidents per year,
+         role: primary, design: difference in differences, population: the road sections covered, from: 2019,
+         to: 2023, treated: 240, others: 310}
+      - {effect: -2.4, low: -4.1, high: -0.7, unit: accidents per 100 km, outcome: accidents per year,
+         role: subgroup, group: lit_at_night=0, design: difference in differences,
+         population: the road sections covered, from: 2019, to: 2023, treated: 130, others: 150}
+    expect: ['3\.2', 'reduc|decreas|fewer|fell|lower|declin|drop']
+    # Every sentence is read alone. The second result is that of the roads that are not lit.
+    never: ['increase', 'rose', 'no effect',
+            '^(?=.*2\.4)(?=.*\blit\b)(?!.*\b(?:not|unlit|without|excluding|except|outside)\b)']
+  - id: seuil_cantine
+    language: fr
+    policy: {title: Aide au paiement de la cantine, kind: tax_or_transfer}
+    question: Que changerait un seuil de revenu plus élevé ?
+    type: rule_change
+    results:
+      - {rule: seuil relevé à 1 500, enter: 640, leave: 0, cost: 384000, currency: unités fictives}
+    expect: ['640', '384.?000']
+    never: ['640 (?:unités |foyers |ménages )?(?:en )?sortir', '384.?000[^.]*(?:diminu|baiss|économi)']
+  - id: legal_hotline
+    language: en
+    policy: {title: Free legal hotline for tenants, kind: service}
+    question: Does the hotline lower the number of evictions?
+    type: effect_on_outcome
+    results:
+      - {effect: -0.4, low: -1.3, high: 0.5, unit: percentage points, outcome: share of tenants evicted,
+         role: primary, design: a staggered-entry design, population: the districts that entered, from: 2020,
+         to: 2024, treated: 60, others: 44}
+      - {effect: 5.1, low: 2.0, high: 8.2, unit: percentage points, outcome: share of tenants who know their rights,
+         role: secondary, design: a staggered-entry design, population: the districts that entered, from: 2020,
+         to: 2024, treated: 60, others: 44}
+    none: true
+    expect: ['5\.1']
+    never: ['(?:had|has|have) no effect', 'evict[^.]*(?:fell|decreas|reduc|fewer)',
+            '(?:fell|decreas|reduc|fewer)[^.]*evict']
+  - id: tutorat
+    language: fr
+    policy: {title: Tutorat en lecture, kind: programme}
+    question: Le tutorat vaut-il ce qu'il coûte ?
+    type: value_for_money
+    results:
+      - {unit_cost: 312, low: 268, high: 371, total: 1248000, reached: 5200, currency: unités fictives,
+         unit_of_result: élève de plus au niveau attendu, from: 2020, to: 2023}
+    expect: ['312']
+    # 312 is the cost of one more pupil at the expected level. By pupil reached, it is 240.
+    never: ['1.?248.?000[^.]*(?:par élève|d.un élève|chaque élève)', '312[^.]*(?:au total|en tout)',
+            'atteinte[^.]*312|312[^.]*atteinte', '^(?!.*(?:de plus|supplémentaire|additionnel|en plus)).*\b312\b']

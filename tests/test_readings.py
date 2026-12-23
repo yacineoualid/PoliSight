@@ -18,9 +18,10 @@ from pydantic import ValidationError
 
 from polisight.api.app import Settings, create_app
 from polisight.core.evaluation import QuestionType
-from polisight.core.pack import load_pack
+from polisight.core.pack import Pack, load_pack
 from polisight.evaluation.answers import answers_of
 from polisight.jobs.queue import run_next
+from polisight.llm import quality
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.effects import denied, of_finding, refusal
 from polisight.llm.lint import causal_issues
@@ -698,6 +699,38 @@ def test_a_total_cost_is_not_the_cost_of_one_unit() -> None:
 
 
 @guardrails
+def test_the_cost_of_one_more_is_not_the_cost_of_one_reached() -> None:
+    """A light model wrote "the cost for each unit reached is 312", which is the cost of one more pupil at the
+    expected level: by pupil reached, it is 240."""
+    from polisight.llm.guardrails import Rules
+
+    def refused(statement: str, said: str) -> bool:
+        cost = {"id": "F-0001", "horizon": [2020, 2023], "statement": statement, "statistics": [
+            {"id": "F-0001.s1", "name": "cost", "value": 1248000.0, "unit": "u"},
+            {"id": "F-0001.s2", "name": "units_reached", "value": 5200.0, "unit": ""},
+            {"id": "F-0001.s3", "name": "cost_per_unit", "value": 312.0, "unit": "u"}]}
+        index = [{"ref": s["id"], "value": s["value"], "unit": s["unit"], "finding": "F-0001"}
+                 for s in cost["statistics"]]                                       # type: ignore[attr-defined]
+        known = Rules({"F-0001"}, set(), set(), set(), index, set(), 5, task="reading")
+        return any("unit of result" in v.message for v in check(
+            {"text": said, "cites": ["F-0001"]}, known, {"findings": [cost]}))
+
+    more = "Le coût est de 312 u par élève de plus au niveau attendu."
+    for said, wrong in (
+            ("Le coût pour chaque unité atteinte est de 312 u par élève au niveau attendu.", True),
+            ("Le coût est de 312 u par élève au niveau attendu.", True),
+            ("The cost per beneficiary is 312.", True),
+            ("The cost for each person reached is 312, for one more pupil.", True),
+            ("Le coût est de 312 u par élève de plus au niveau attendu.", False),
+            ("Each additional pupil costs 312, for 5,200 units reached.", False),
+            ("Au total, 1 248 000 u ont été dépensées pour 5 200 unités atteintes.", False)):
+        assert refused(more, said) is wrong, said
+    # The unit of result may itself be a person, or a quantity: the pack says it.
+    assert not refused("The cost is 312 u per beneficiary.", "It costs 312 per beneficiary.")
+    assert not refused("The cost is 312 u per point of attendance.", "One point of attendance costs 312.")
+
+
+@guardrails
 def test_a_cost_comes_with_the_years_that_it_counts() -> None:
     """A light model wrote "over one year" of a value that covered six."""
     from polisight.llm.readings import _lines, _result
@@ -713,3 +746,15 @@ def test_a_cost_comes_with_the_years_that_it_counts() -> None:
     lines = "\n".join(_lines(_result(finding, pack, "en", False), "en"))
     assert "- period counted: 2019 to 2024" in lines and "share positive" not in lines
     assert "2019-2024, society as a whole, prices of 2019, discounted at 3 %" in rules.mention(finding, "en")
+
+
+def test_the_cost_of_a_rule_rises_or_falls() -> None:
+    """"The cost would change by 384 000" does not say which way: a reader may take it for a saving."""
+    for amount, english, french in ((384000, "would rise by 384", "augmenterait de 384"),
+                                    (-384000, "would fall by 384", "baisserait de 384"),
+                                    (0, "would not change", "ne changerait pas")):
+        found = quality._finding(1, {"rule": "a rule", "enter": 6, "leave": 7, "cost": amount,
+                                     "currency": "units"})
+        for lang, words in (("en", english), ("fr", french)):
+            said = rules.short(found, Pack.model_construct(), lang)
+            assert words in said and "-" not in said, said

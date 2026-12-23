@@ -228,3 +228,6 @@ section > h2 { margin-block-start: 1.5rem; }
 .point-note { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; margin-block-start: 0.3rem; padding-inline-start: 1.5rem; }
 .point-note > input { flex: 1 1 16rem; min-inline-size: 0; }
 .next-point > button { margin-block-end: 0.4rem; }
+progress { inline-size: min(420px, 100%); accent-color: var(--accent); }
+[data-testid="setup"] fieldset, [data-testid="setup"] .card .actions, [data-testid="private-model"] .actions, [data-testid="private-model"] .banner { margin-block-start: 0.9rem; }
+[data-testid="setup"] fieldset .check { margin-block: 0.45rem; }

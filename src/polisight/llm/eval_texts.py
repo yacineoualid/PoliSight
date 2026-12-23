@@ -80,7 +80,9 @@ def _answers(client: Client, gold: dict[str, Any], notes: list[str], step: Calla
             Row("documents: claims dropped by the checks", str(dropped))]
 
 
-def _coding(client: Client, gold: dict[str, Any], notes: list[str], step: Callable[[], None]) -> list[Row]:
+def _coding(client: Client, gold: dict[str, Any], notes: list[str], step: Callable[[], None], *,
+            twice: bool = True) -> list[Row]:
+    """`twice`: code again with the list in the opposite order, to see how much the order counts."""
     codebook = Codebook.model_validate({"codes": gold["coding"]["codebook"]})
     items = gold["coding"]["contributions"]
     first = Client(replace(client.config, temperature=0.0, max_tokens=512))
@@ -88,7 +90,8 @@ def _coding(client: Client, gold: dict[str, Any], notes: list[str], step: Callab
     again: list[list[str] | None] = []
     for item in items:
         given.append(code_text(first, codebook, item["t"]))
-        again.append(code_text(first, codebook, item["t"], reverse=True))
+        if twice:
+            again.append(code_text(first, codebook, item["t"], reverse=True))
         step()
         notes.append(f"{item['t']}\n    expected {item['c']}, given {given[-1]}")
     coded = [i for i, codes in enumerate(given) if codes is not None]
@@ -108,6 +111,8 @@ def _coding(client: Client, gold: dict[str, Any], notes: list[str], step: Callab
         value = kappa([v for a, _ in pooled for v in a], [v for _, b in pooled for v in b])
         rows.append(Row(f"coding: kappa over all codes, language {language}",
                         "-" if value is None else f"{value:.2f}"))
+    if not twice:
+        return rows
     both = [i for i in coded if again[i] is not None]
     same = sum(given[i] == again[i] for i in both)
     rows.append(Row("coding: same codes with the list in the opposite order", f"{same} of {len(both)}"))

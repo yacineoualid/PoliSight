@@ -3,12 +3,15 @@
 [Français](PERSONAL_GUIDE.fr.md)
 
 For one evaluator, on a laptop or a desktop, without a server. Your files stay on the computer, and PoliSight
-opens no connection to the internet. For an organisation with several users, see `docs/ADMIN_GUIDE.md`.
+opens no connection to the internet. Only the assistant of the language model, another program, downloads, and
+only after you say yes. For an organisation with several users, see `docs/ADMIN_GUIDE.md`.
 
 ## What you need
 
-- Windows 10 (1809 or later) or Windows 11, 64 bits. 8 GB of memory, 16 GB if you add a local language model.
+- Windows 10 (1809 or later) or Windows 11, 64 bits. 8 GB of memory.
 - About 2 GB of free disk, plus your files.
+- For a language model, which is optional: 16 GB of memory for the better one, 8 GB for the lighter one, and 6 to
+  8 GB of free disk.
 - No administrator rights, no Python, nothing else to install.
 
 On a Mac or on Linux, see the last section.
@@ -60,6 +63,38 @@ studies: on a laptop, only the encryption of the disk protects them if the compu
 PoliSight cannot check it for you. Keep a copy of your studies too, on an encrypted disk: stop PoliSight, then
 copy the whole folder that *This computer* shows.
 
+## Add a language model, if you wish
+
+PoliSight writes every text without a model. A local model, Gemma 4, words the texts of the evaluation questions,
+answers questions from your documents, and codes open answers. It works on your computer, and what you give it
+never leaves it. Each of its texts is a draft until you accept it.
+
+1. From the Start menu, open "PoliSight - language model", or in PoliSight: *This computer*, then *Install a
+   language model*. A page opens.
+2. It says what your computer is and which model suits it. With less than 8 GB of memory, it advises none.
+
+| Model | Computer | To download | By text, on four cores |
+|---|---|---|---|
+| Gemma 4 E4B | 16 GB of memory or more | 5.2 GB | about one minute |
+| Gemma 4 E2B | 8 GB of memory or more | 3.4 GB | about half a minute |
+
+3. Read what will be downloaded, from where and under which licence, then choose *Download now*. You can stop and
+   go on later. Each file is checked.
+4. Choose *Test the model*. The test takes five to fifteen minutes, on invented texts. For each use, it says
+   *good enough*, *wording only: read closely* or *not good enough on this computer*. PoliSight does not offer a
+   use that is not good enough. If the result is poor, try the other model.
+5. Choose *Close the assistant*. PoliSight now starts the model when it starts, and stops it when it stops.
+
+A sentence can pass every check and still be badly put, or say less than the result. Read each one before you
+accept it.
+
+**Without internet access.** On another computer that has PoliSight and internet access, open the assistant and
+use *Prepare a USB key for a computer without internet access*. Copy the folder to a key. On your computer, choose
+*I have it on a USB key*: no connection is opened.
+
+**To remove it**: *Delete the model*, in the assistant. Your studies are not touched. If you remove PoliSight, the
+model goes with it.
+
 ## Everyday questions
 
 - **Stop**: *This computer*, then *Stop PoliSight*, or close the window with text.
@@ -84,3 +119,10 @@ polisight personal
 ```
 
 On a Mac, FileVault encrypts the disk (System Settings, Privacy & Security).
+
+For a language model, install Ollama first, from ollama.com, then start the assistant. It starts your Ollama's
+program a second time, for PoliSight alone, with its own model, and leaves your settings and models as they are:
+
+```bash
+polisight setup
+```

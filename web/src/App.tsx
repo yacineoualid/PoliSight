@@ -6,6 +6,7 @@ import { DIRECTION, I18nContext, LANGS, makeI18n, useI18n } from "./i18n";
 import { Welcome } from "./Personal";
 import { Recommendations } from "./Recommendations";
 import { RunView } from "./RunView";
+import { Setup } from "./Setup";
 import { Studies } from "./Studies";
 
 const useRoute = (): string[] => {
@@ -107,7 +108,12 @@ export function App() {
 
   return (
     <I18nContext.Provider value={i18n}>
-      {me === undefined ? null : me === null ? (
+      {route[0] === "setup" && route[1] ? (
+        <>
+          <header className="top"><span className="brand">PoliSight</span><span className="spacer" /><LanguageSwitch lang={lang} setLang={setLang} /></header>
+          <Setup code={route[1]} />
+        </>
+      ) : me === undefined ? null : me === null ? (
         <>
           <div className="login-lang"><LanguageSwitch lang={lang} setLang={setLang} /></div>
           {route[0] === "welcome" && route[1] ? <Welcome code={route[1]} onDone={refresh} /> : <Login onDone={refresh} />}

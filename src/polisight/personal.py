@@ -20,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from polisight.engine import Keeper, assistant_running, model_home
 from polisight.llm.egress import request
 
 HOST = "127.0.0.1"
@@ -50,6 +51,7 @@ class Instance:
     port: int
     code: str = field(default_factory=lambda: secrets.token_urlsafe(24))     # of the first start, once
     stop: Callable[[], None] = lambda: None
+    keeper: Keeper | None = None                # of the private engine, once the program serves
 
     @property
     def address(self) -> str:
@@ -79,9 +81,9 @@ def already_running(home: Path) -> str | None:
     return address if _answers(address) else None
 
 
-def free_port(wanted: int | None = None) -> int:
+def free_port(wanted: int | None = None, *, any_port: bool = False) -> int:
     """The usual port, or any other when it is taken. A port that was asked for is not replaced."""
-    for port in (wanted,) if wanted else (PORT, 0):
+    for port in (wanted,) if wanted else (0,) if any_port else (PORT, 0):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             if sys.platform != "win32":       # there, it would take the port of a program that runs
                 probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -119,6 +121,7 @@ def start(home: Path, *, port: int | None = None, browser: bool = True,
     import uvicorn
 
     from polisight.api.app import Settings, create_app
+    from polisight.jobs.queue import own_server, set_private_model
     from polisight.shipped import packs_dir
     from polisight.store.db import first_start
 
@@ -139,6 +142,9 @@ def start(home: Path, *, port: int | None = None, browser: bool = True,
         server.should_exit = True
 
     instance.stop = ask_to_stop
+    root = model_home(home)
+    instance.keeper = Keeper(root, lambda url, found: set_private_model(app.state.db, url, found),
+                             lambda: own_server(app.state.db) or assistant_running(root) is not None)
     held = _hold_mutex()
     opened = instance.address + (f"/#/welcome/{instance.code}" if first_start(app.state.db) else "")
     file = home / RUNNING
@@ -153,9 +159,11 @@ def start(home: Path, *, port: int | None = None, browser: bool = True,
         say(f"First start / Premier démarrage : {opened}")
     if browser:
         threading.Thread(target=_open_when_ready, args=(instance.address, opened), daemon=True).start()
+    instance.keeper.start()
     try:
         server.run()
     finally:
+        instance.keeper.stop()
         file.unlink(missing_ok=True)
         del held
     return 0
