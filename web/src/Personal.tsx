@@ -29,7 +29,7 @@ export function Welcome({ code, onDone }: { code: string; onDone: () => void }) 
         <ul>
           <li>{t("welcomeAlone")}</li>
           <li>{t("welcomeDisk")}</li>
-          <li>{t("welcomeForgotten")} <code>polisight personal --new-password …</code></li>
+          <li>{t("welcomeForgotten")}</li>
         </ul>
         <label>{t("yourName")}<input name="username" autoComplete="username" required maxLength={64} pattern="[A-Za-z0-9._\-]+"
           title={t("nameHelp")} value={username} onChange={(e) => setUsername(e.target.value)} /></label>

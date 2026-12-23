@@ -12,6 +12,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -20,6 +21,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from polisight import personal
 from polisight.advisor.advise import write_advice
 from polisight.core.pack import load_pack
 from polisight.library.answers import ask
@@ -51,10 +53,8 @@ def _playwright_available(node: str) -> bool:
     return done.returncode == 0
 
 
-def _drive(script: str, tmp_path: Path, data: list[Path], runs: list[tuple[Path, Path]] | None = None
-           ) -> dict[str, Any]:
-    """Serve an instance on synthetic data and run a browser script against it. `runs` are runs made on
-    the command line (pack, run directory), registered in the instance before it is driven."""
+def _node() -> str:
+    """Node, when the interface is built and a browser can drive it. In CI, a skip is a failure."""
     node = shutil.which("node")
     required = os.environ.get("POLISIGHT_REQUIRE_E2E") == "1"      # set by CI: a skip there is a failure
     if node is None or not (STATIC / "index.html").is_file():
@@ -63,6 +63,14 @@ def _drive(script: str, tmp_path: Path, data: list[Path], runs: list[tuple[Path,
     if not _playwright_available(node):
         assert not required, "Playwright is not installed"
         pytest.skip("needs Playwright (npm ci in web/e2e, then npx playwright install chromium)")
+    return node
+
+
+def _drive(script: str, tmp_path: Path, data: list[Path], runs: list[tuple[Path, Path]] | None = None
+           ) -> dict[str, Any]:
+    """Serve an instance on synthetic data and run a browser script against it. `runs` are runs made on
+    the command line (pack, run directory), registered in the instance before it is driven."""
+    node = _node()
     import uvicorn
 
     from polisight.api.app import Settings, create_app
@@ -161,6 +169,34 @@ def test_the_text_of_a_question_in_the_browser(studies: dict[str, dict[str, Any]
                           checklist=yes if finding.get("impact") else None)
     sign_off(run, "reviewer")
     assert _drive("readings.cjs", tmp_path, [tmp_path], [(folder, run)])["steps"] >= 18
+
+
+def test_one_person_on_their_own_computer_in_the_browser(tmp_path: Path) -> None:
+    """The real program, from its first start to its last click."""
+    node, window = _node(), tmp_path / "window.txt"
+    with window.open("w", encoding="utf-8") as out:
+        program = subprocess.Popen(
+            [sys.executable, "-m", "polisight.cli", "personal", "--home", str(tmp_path / "home"),
+             "--no-browser"], stdout=out, stderr=subprocess.STDOUT,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"})
+        try:
+            deadline = time.monotonic() + 60
+            while personal.already_running(tmp_path / "home") is None:
+                assert program.poll() is None and time.monotonic() < deadline, window.read_text("utf-8")
+                time.sleep(0.2)
+            address = next(x for x in window.read_text("utf-8").split() if "/#/welcome/" in x)
+            done = subprocess.run(
+                [node, str(SCRIPT.parent / "personal.cjs")], cwd=SCRIPT.parent, capture_output=True,
+                text=True, timeout=600, env={**os.environ, "WELCOME_URL": address,
+                                  "SHOTS": os.environ.get("POLISIGHT_E2E_SHOTS", "")})
+            assert done.returncode == 0, done.stderr[-3000:]
+            summary = json.loads(done.stdout.strip().splitlines()[-1])
+            assert summary["ok"] and summary["steps"] >= 12
+            assert program.wait(timeout=30) == 0
+        finally:
+            if program.poll() is None:
+                program.kill()
+                program.wait(timeout=30)
 
 
 def test_a_study_is_created_and_worked_on_in_the_browser(tmp_path: Path) -> None:

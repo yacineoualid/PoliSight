@@ -266,3 +266,37 @@ the Pango library from the system packages; HTML and Word reports do not.
 | `--secure-cookies` | mark the session cookie `Secure`; required behind TLS |
 | `--data-root` | directories in which a study may name its data |
 | `--no-upload` | refuse files sent from the browser |
+
+## 13. PoliSight on a person's own computer
+
+An evaluator may use PoliSight alone on their Windows computer: see `docs/PERSONAL_GUIDE.md`. For the IT
+department:
+
+- **What the installer does.** It puts a private Python, the libraries and the application in
+  `%LOCALAPPDATA%\Programs\PoliSight`, for the user only, without administrator rights. The studies are in
+  `%LOCALAPPDATA%\PoliSight`; an upgrade or a removal never touches them. It adds no service, no scheduled task
+  and no rule to the firewall.
+- **Network.** The program listens on `127.0.0.1` only, answers to that name only, and opens no connection.
+- **Origin.** The installer is built from the public repository, by the job `windows`. The private Python and
+  each library are checked against a recorded fingerprint. It is not signed: compare its SHA-256 fingerprint
+  with the one published with it. You can sign it for your own use.
+- **Without a question**, for a deployment in the session of the user:
+
+```powershell
+.\PoliSight-<version>-windows-x64.exe /VERYSILENT /CURRENTUSER
+```
+
+- **Encryption of the disk.** The vault of a study protects names against somebody who receives the results, not
+  against somebody who holds the disk: the key is on the same disk. BitLocker has to be on. To check it, in a
+  terminal opened as an administrator:
+
+```powershell
+manage-bde -status C:
+```
+
+  "Protection On" is the expected answer. To turn it on: Control Panel, BitLocker Drive Encryption, Turn on
+  BitLocker, and keep the recovery key away from the computer.
+- **Copies.** Include `%LOCALAPPDATA%\PoliSight` in the backup of the computer, to an encrypted place. This folder
+  holds personal data as soon as a study does.
+- **One person who analyses and reviews.** Each report says so. For an evaluation that commits the organisation,
+  prefer the server, or an account for a second person on the same computer.

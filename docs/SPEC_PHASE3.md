@@ -389,3 +389,25 @@ Texts by evaluation question. No new dependency.
 ### 14.1 Claims kept on real models
 
 Being produced; added here before the pull request.
+
+---
+
+## 15. Decisions taken during milestone 17
+
+PoliSight on one computer. No new library, no change of the database.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M17-1 | One account, several roles | A role `evaluator` that holds analyst, reviewer and the administration of the computer. It can be created in personal mode only; a server refuses it everywhere (first account, administration, change of role) | Section 5.1, question P4. The separation on a server is untouched: there, an account that analyses never reviews |
+| M17-2 | "Same person" | Worked out from names, result by result: whoever started the run, ran the plan or locked it, against whoever accepted the result. Printed in the reports (HTML, Word, PDF) and on every page of the study. It covers the command line too | A colleague who accepts a result removes the mention for that result only |
+| M17-3 | First start | The address opened by the program holds a code used once. Without it, no account can be created | On a computer shared by several people, another user could otherwise create the account first |
+| M17-4 | Pages of other sites | The program answers only when it is called by its own address (`127.0.0.1` or `localhost`, with its port) | A page can make a name of its own point to the computer of its reader |
+| M17-5 | Window | A window with text, in both languages, that stops PoliSight when it is closed, and a button in the application. No icon near the clock | An icon needs one more library. The window also shows the address and the command for a forgotten password |
+| M17-6 | Private Python | The embeddable Python of python.org, checked against its fingerprint, with the locked libraries | It ignores any other Python of the computer, and needs no rights |
+| M17-7 | Removal | The program is removed, the studies are kept, and the program says where they are | Deleting personal data is a decision of the person |
+| M17-8 | Files sent from the browser | Opened as bytes on Windows too | Found while reading the code for Windows: a spreadsheet would have been corrupted there |
+| M17-9 | Data folders | On a personal computer, a study may point to a folder of the user's profile, or receive its files from the browser | A disk of the network or a USB key goes through the browser |
+| M17-10 | Tests on Windows | Everything but the comparison with the thesis scripts and the browser tests, which run on Linux | The reference files were produced there |
+
+The times of section 3 are to be measured by the author on a laptop, once the assistant of milestone 18 installs
+the model.

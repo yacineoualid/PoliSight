@@ -170,7 +170,7 @@ def test_open_source_files_are_present_and_hold_no_address() -> None:
     assert "README.fr.md" in english and "README.md" in french
 
 
-@pytest.mark.parametrize("name", ["ADMIN_GUIDE", "USER_GUIDE"])
+@pytest.mark.parametrize("name", ["ADMIN_GUIDE", "USER_GUIDE", "PERSONAL_GUIDE"])
 def test_french_guides_follow_the_english_ones(name: str) -> None:
     """Same commands, same settings, same sections: a change to one guide must reach the other."""
     english = (REPO / "docs" / f"{name}.md").read_text(encoding="utf-8")

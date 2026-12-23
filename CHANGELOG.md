@@ -6,6 +6,19 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 17: PoliSight on one computer
+
+- `polisight personal`: PoliSight for one person, on their own computer. It listens on this computer only, keeps
+  everything in the user's profile, and is stopped from the application.
+- One account that analyses and reviews, there only. Each report and the page of the study say "Analysis and
+  review by the same person". A colleague can review with an account of their own.
+- An installer for Windows, without administrator rights: private Python, locked libraries, interface, packs. It
+  is built by the workflow `windows`, then installed, used from the first start to a report, and removed.
+- The package holds the interface and the study packs: it can be installed with `pipx` on a Mac or on Linux.
+- `docs/PERSONAL_GUIDE.md`, in English and French, and a section for the IT department.
+- `polisight demo` finds the study packs from any folder.
+- No new library, no change of the database.
+
 ### Milestone 16: texts by evaluation question
 
 - Each evaluation question has a short text, with or without a model: answer in brief, what was

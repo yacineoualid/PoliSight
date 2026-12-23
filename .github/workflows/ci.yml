@@ -82,6 +82,36 @@ jobs:
           POLISIGHT_REQUIRE_E2E: "1"
         run: pytest -m e2e tests/test_e2e.py tests/test_web.py -k "browser or interface"
 
+  package:
+    name: Package for one computer, tried from the first start to a report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the interface, then the package that holds it
+        run: |
+          (cd web && npm ci && npm run build)
+          python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Install it alone, with the locked libraries
+        run: |
+          python -m venv /tmp/alone
+          /tmp/alone/bin/pip install --require-hashes -r requirements-personal.lock
+          /tmp/alone/bin/pip install --no-deps dist/polisight-*.whl
+      - name: Licences of what it holds
+        run: /tmp/alone/bin/python tools/check_licences.py requirements-personal.lock
+      - name: Use it from the first start to a report, away from the repository
+        run: python tools/smoke_personal.py --python /tmp/alone/bin/python --home /tmp/person/home
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoliSight-package
+          path: dist/polisight-*.whl
+          if-no-files-found: error
+
   packaging:
     name: Container image, Compose stack and smoke test of the demonstration
     runs-on: ubuntu-latest

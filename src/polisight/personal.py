@@ -84,6 +84,8 @@ def free_port(wanted: int | None = None) -> int:
     """The usual port, or any other when it is taken. A port that was asked for is not replaced."""
     for port in (wanted,) if wanted else (PORT, 0):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            if sys.platform != "win32":       # there, it would take the port of a program that runs
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind((HOST, port))
             except OSError:
@@ -135,7 +137,9 @@ def start(home: Path, *, port: int | None = None, browser: bool = True,
     say(f"PoliSight  {instance.address}\n"
         f"Studies / Études : {home}\n"
         "Keep this window open while you work. To stop: Ctrl+C, or close it.\n"
-        "Gardez cette fenêtre ouverte pendant votre travail. Pour arrêter : Ctrl+C, ou fermez-la.")
+        "Gardez cette fenêtre ouverte pendant votre travail. Pour arrêter : Ctrl+C, ou fermez-la.\n"
+        "Forgotten password / Mot de passe oublié :\n"
+        f"  \"{sys.executable}\" -m polisight.cli personal --new-password NAME")
     if "#" in opened:                               # the browser may not open: the address is the only way in
         say(f"First start / Premier démarrage : {opened}")
     if browser:

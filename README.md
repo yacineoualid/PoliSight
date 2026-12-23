@@ -34,6 +34,7 @@ decision-maker sees it. Everything runs on the organisation's own machines.
 - [What it does not do](#what-it-does-not-do)
 - [How a study flows](#how-a-study-flows)
 - [Features](#features)
+- [Install on your own computer](#install-on-your-own-computer)
 - [See it in two minutes](#see-it-in-two-minutes)
 - [Install on a server](#install-on-a-server)
 - [The command line, step by step](#the-command-line-step-by-step)
@@ -260,6 +261,13 @@ The README of a pack gives its commands, from synthetic data to a report.
 **Plug-ins**: a method that PoliSight does not ship can be added as a Python package.
 `docs/PLUGINS.md` explains how, with a complete example.
 
+## Install on your own computer
+
+For one evaluator, without a server: an installer for Windows, without administrator rights, or a package for a Mac
+and Linux. You analyse and review, and each report says that the same person did both. Files stay on the computer.
+[PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) gives the steps. No version is published yet: until then, the workflow
+`windows` of this repository keeps the latest installer.
+
 ## See it in two minutes
 
 With Python 3.11 to 3.13 and Node 20 or later, on synthetic data only:
@@ -402,6 +410,7 @@ Each promise is a test that runs on every change.
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
 | The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
 | Each question has its text, no draft is shown before it is accepted, and a text falls with its results | `pytest -m readings` |
+| Alone on a computer, one person analyses and reviews, and every report says so | `pytest -m personal` |
 | The history of a recommendation cannot be rewritten | `pytest tests/test_followup.py` |
 | A plug-in is found, advised and run without a change to the engine | `pytest tests/test_plugins.py` |
 | No coding without an approved codebook, agreement measured, no quotation in any export | `pytest -m qualitative` |
@@ -415,6 +424,7 @@ Each promise is a test that runs on every change.
 | | English | Français |
 |---|---|---|
 | User guide, role by role | [USER_GUIDE.md](docs/USER_GUIDE.md) | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) |
+| PoliSight on your own computer | [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) | [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) |
 | Administrator guide | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) |
 | The method | [METHOD.md](docs/METHOD.md) | |
 | Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md) | |

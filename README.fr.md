@@ -37,6 +37,7 @@ décideur.*
 - [Ce qu'il ne fait pas](#ce-quil-ne-fait-pas)
 - [Le parcours d'une étude](#le-parcours-dune-étude)
 - [Fonctionnalités](#fonctionnalités)
+- [Installer sur votre ordinateur](#installer-sur-votre-ordinateur)
 - [Le voir en deux minutes](#le-voir-en-deux-minutes)
 - [Installer sur un serveur](#installer-sur-un-serveur)
 - [La ligne de commande, pas à pas](#la-ligne-de-commande-pas-à-pas)
@@ -276,6 +277,14 @@ Le README d'un pack (en anglais) donne ses commandes, des données synthétiques
 **Les extensions** : une méthode que PoliSight ne fournit pas peut être ajoutée sous forme de paquet
 Python. `docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet.
 
+## Installer sur votre ordinateur
+
+Pour un évaluateur, sans serveur : un programme d'installation pour Windows, sans droits d'administrateur, ou un
+paquet pour Mac et Linux. Vous analysez et vous relisez, et chaque rapport dit que la même personne a fait les
+deux. Les fichiers restent sur l'ordinateur. [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) donne les étapes.
+Aucune version n'est encore publiée : en attendant, la tâche `windows` de ce dépôt conserve le dernier programme
+d'installation.
+
 ## Le voir en deux minutes
 
 Avec Python 3.11 à 3.13 et Node 20 ou plus récent, sur des données synthétiques uniquement :
@@ -422,6 +431,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
 | Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
 | Chaque question a son texte, aucun brouillon n'est montré avant d'être accepté, et un texte tombe avec ses résultats | `pytest -m readings` |
+| Sur un ordinateur personnel, une seule personne analyse et relit, et chaque rapport le dit | `pytest -m personal` |
 | L'historique d'une recommandation ne peut pas être réécrit | `pytest tests/test_followup.py` |
 | Une extension est trouvée, conseillée et exécutée sans changer le moteur | `pytest tests/test_plugins.py` |
 | Pas de codage sans grille approuvée, accord mesuré, aucune citation dans un export | `pytest -m qualitative` |
@@ -435,6 +445,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | | Français | English |
 |---|---|---|
 | Guide de l'utilisateur, rôle par rôle | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) | [USER_GUIDE.md](docs/USER_GUIDE.md) |
+| PoliSight sur votre ordinateur | [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) | [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) |
 | Guide de l'administrateur | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) |
 | La méthode | | [METHOD.md](docs/METHOD.md) |
 | Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md) |
