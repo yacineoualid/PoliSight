@@ -19,6 +19,8 @@ pytest
 
 `pytest -m personal` covers PoliSight on one computer: first start with its code, the role that exists there only, the mention "same person" in reports, the address it answers to, the program started and stopped. `python tools/smoke_personal.py --python <python>` tries an installed copy from the first start to a report; the workflow `windows` does it on the installer that it has just built and installed, and runs the tests on Windows.
 
+`pytest -m setup` covers the assistant of the language model: what it downloads, from which addresses, after which consent, the private engine, the quality test and the uses that it allows. It runs against a local copy of the sites and a stand-in engine (`tests/local_sites.py`, `tests/fake_engine.py`). The workflow `real-gemma` does it with the real ones, on Windows, by hand, before a release, and when `setup/models.yaml`, the engine or the quality test change. A new version of the engine or of a model: `python tools/record_models.py`.
+
 After a change to `requirements.lock`, regenerate `requirements-personal.lock` too (`docs/DEPENDENCIES.md`).
 
 After a change under `web/`: `cd web && npm run build` (type check and bundle), then `pytest -m e2e`.
@@ -42,7 +44,8 @@ Data
 - No secrets, credentials or personal data in the repository or its history.
 
 Product
-- No data leaves the organisation's network: no hosted model, no telemetry, no CDN, no runtime download. Model weights are never bundled.
+- No data leaves the organisation's network: no hosted model, no telemetry, no CDN. Model weights are never bundled.
+- The application never downloads. The setup assistant (`polisight/setup/`), a separate program, may fetch the engine and the model from a closed list of addresses after the user's consent. Nothing of the application imports it.
 - Minimum cell size of five on every table, chart, export and LLM input.
 - Never label, score or rank a unit, and never call one fraudulent or a failure. Segments are not administrative categories.
 - An effect is reported only as an impact finding: produced by a registered impact design, stating its estimand, design, assumptions, diagnostics and uncertainty, and accepted by a reviewer. A descriptive finding is never worded causally.

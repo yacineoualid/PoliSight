@@ -6,6 +6,20 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 18: a local language model without a command line
+
+- An assistant, `polisight setup`, in the Start menu and on the page "This computer": it says what the computer can
+  run, what it would download, from where and under which licence, then does it after a yes. A download can be
+  stopped and resumed. Every file is checked.
+- The engine and Gemma 4 for a computer without internet access: a folder prepared elsewhere, on a USB key.
+- PoliSight runs the engine itself, for itself: on this computer only, with its online models off, which its log
+  has to confirm.
+- `polisight llm test`: a short test on invented texts, with a verdict for each use. A use that fails is not
+  offered; "read closely" is written next to the drafts.
+- Smaller: 44 MB for the engine instead of 1.8 GB, and Gemma 4 without the part that reads images.
+- The application still downloads nothing. The rule and its test say what the assistant may do.
+- No new library, no change of the database.
+
 ### Milestone 17: PoliSight on one computer
 
 - `polisight personal`: PoliSight for one person, on their own computer. It listens on this computer only, keeps

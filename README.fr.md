@@ -238,6 +238,9 @@ PoliSight a été essayé avec Gemma 4 E2B et E4B, sans carte graphique.
   quelle confiance accorder à un résultat, ni ce qui ne peut pas être conclu.
 - Ce qu'il rédige reste un brouillon tant qu'un relecteur ne l'a pas accepté, et ce qu'il propose
   attend un clic.
+- Sur votre ordinateur, un assistant installe Gemma 4 après votre accord, l'y teste sur des textes inventés, et
+  dit pour quels usages il est assez bon. PoliSight ne propose que ceux-là. Le reste de PoliSight ne télécharge
+  jamais rien.
 
 Voir `docs/LLM.md` (en anglais).
 
@@ -281,7 +284,8 @@ Python. `docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet
 
 Pour un évaluateur, sans serveur : un programme d'installation pour Windows, sans droits d'administrateur, ou un
 paquet pour Mac et Linux. Vous analysez et vous relisez, et chaque rapport dit que la même personne a fait les
-deux. Les fichiers restent sur l'ordinateur. [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) donne les étapes.
+deux. Les fichiers restent sur l'ordinateur. Un modèle de langue local peut être ajouté depuis une page, avec ou
+sans accès à internet. [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) donne les étapes.
 Aucune version n'est encore publiée : en attendant, la tâche `windows` de ce dépôt conserve le dernier programme
 d'installation.
 
@@ -432,6 +436,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
 | Chaque question a son texte, aucun brouillon n'est montré avant d'être accepté, et un texte tombe avec ses résultats | `pytest -m readings` |
 | Sur un ordinateur personnel, une seule personne analyse et relit, et chaque rapport le dit | `pytest -m personal` |
+| Seul l'assistant télécharge, après un accord, depuis une liste fermée, et un modèle n'est proposé que pour les usages que son test permet | `pytest -m setup` |
 | L'historique d'une recommandation ne peut pas être réécrit | `pytest tests/test_followup.py` |
 | Une extension est trouvée, conseillée et exécutée sans changer le moteur | `pytest tests/test_plugins.py` |
 | Pas de codage sans grille approuvée, accord mesuré, aucune citation dans un export | `pytest -m qualitative` |

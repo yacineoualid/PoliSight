@@ -73,6 +73,15 @@ The installer for Windows also holds the embeddable Python of python.org (PSF li
 SHA-256 in `installer/windows/python.json`). It is compiled with Inno Setup 6, a build tool: only its
 installation and removal program is distributed, under the Inno Setup licence, which allows it.
 
+The assistant of the language model (`polisight setup`) brings two things that PoliSight does not distribute. The
+person downloads them from their publishers, after reading their licence. Versions, sizes and SHA-256 are in
+`src/polisight/setup/models.yaml`, written by `tools/record_models.py`:
+
+| What | Version | Licence | From |
+|---|---|---|---|
+| Ollama, the engine (Windows, without the parts for graphics cards) | 0.40.25 | MIT | github.com/ollama |
+| Gemma 4 E4B and E2B, instruction-tuned, 4 bits (without the part that reads images) | `gemma4:e4b-it-qat`, `gemma4:e2b-it-qat` | Apache-2.0 | registry.ollama.ai |
+
 The licence of every locked package is checked in CI:
 
 ```bash

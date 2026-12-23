@@ -457,3 +457,29 @@ PoliSight on one computer. No new library, no change of the database.
 
 The times of section 3 are to be measured by the author on a laptop, once the assistant of milestone 18 installs
 the model.
+
+---
+
+## 16. Decisions taken during milestone 18
+
+The assistant of the language model, the private engine and the quality test. No new library, no change of the
+database.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M18-1 | Size of the engine | On Windows, the assistant takes from the official archive (1.8 GB) the 32 files that a computer without a graphics card needs: 44 MB, by parts of the file. Each one is checked against a fingerprint recorded from the whole archive, itself checked against the published one (`tools/record_models.py`) | 99 % of the archive is for graphics cards. They are not used in this version, and the assistant says so; somebody who has one can declare their own server |
+| M18-2 | Size of the model | The part of Gemma 4 that reads images is not installed | PoliSight has no use for it. The model answers the same without it, with 1 GB less to download, and E2B takes 3.8 GB of memory instead of 5.2 |
+| M18-3 | Mac and Linux | The assistant downloads the model only. It starts the program of an Ollama that is already on the computer a second time, with a folder, a port and settings of its own | Section 5.2 said that an existing Ollama is not used. It is not changed, and its models and settings are not used; its program is. Bringing it would mean 1.7 GB and another format of archive |
+| M18-4 | Addresses | Two sites are asked, and each may send only to its own stores. The stores of the library end in `.r2.cloudflarestorage.com`, a name shared by the customers of that host: it is accepted only when the library itself sends there, and never asked directly | The fingerprint of each file is what protects in the end |
+| M18-5 | Consent | The list of files, sites, sizes and licences is on the page above the button. The route refuses a request that does not carry the agreement | Nothing leaves by the mere opening of the page |
+| M18-6 | Who may use the page | Its address holds a code, as at the first start of PoliSight. Without it the page shows nothing | Another user of the same computer could otherwise start a download or delete the model |
+| M18-7 | Before the test | A model that has not been tested is not used. The verdicts go with the model and the version of the engine: another model, or another version, is to be tested | The promise of section 7 is on this computer, not on a table |
+| M18-8 | Uses offered | "Good enough" and "wording only, read closely" are offered; the second is written next to each draft. "Not good enough" is not offered, by the interface nor by the routes | |
+| M18-9 | Thresholds of the uses | Table in `docs/LLM.md`. For the documents and the open answers, a third of `eval-texts` cannot apply its thresholds as they are: one error in six is a sixth. One code out of five under 0.6, or one absent answer missed out of two, gives "read closely" | |
+| M18-10 | What contradicts a case | For each case, phrases that would be false, in the YAML file of the cases | A list cannot catch every false sentence. The reviewer remains |
+| M18-11 | Proof that the engine is offline | The engine is used only once its log says that its online models are off. It is started without the proxies of the computer | The line of the doctor is now PASS or FAIL for this engine. For a server that somebody declares, it stays "not checked": PoliSight cannot read its log |
+| M18-12 | Two programs, one engine | While the assistant is open, PoliSight leaves the model to it, and takes it back when it closes. A server declared on screen always comes first | Two copies of a model do not fit in the memory of the reference computer |
+| M18-13 | Folder | Beside the studies: `PoliSight-model` on Windows. The removal of PoliSight deletes it | The folder of the studies stays light to copy, and 3 to 5 GB are not left behind |
+| M18-14 | Search by meaning | Not offered with the private engine: documents are searched by words | EmbeddingGemma is under the Gemma Terms of Use, not under Apache 2.0 |
+| M18-15 | The real engine in the integration | The workflow `real-gemma` does it all on Windows: download, engine, test, folder for another computer, removal, installation with the internet closed. By hand, and when the engine, the list of files or the test change | It is the only place where the engine for Windows runs before a person has it |
+
