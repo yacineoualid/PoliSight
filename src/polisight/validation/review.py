@@ -24,7 +24,7 @@ class ReviewError(ValueError):
     """A review decision cannot be recorded."""
 
 
-def _content(finding: dict[str, Any]) -> str:
+def content_digest(finding: dict[str, Any]) -> str:
     """What a reviewer read. A method that runs again may give the same number to another result."""
     said = {"kind": finding["kind"], "text": finding["statement"].get("text"),
             "subject": finding.get("subject")}
@@ -88,7 +88,8 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
                               f"{', '.join(missing)}")
     data = load_reviews(run_dir)
     entry: dict[str, Any] = {"finding": finding_id, "decision": decision, "reviewer": reviewer,
-                             "comment": comment.strip(), "name": name.strip(), "content": _content(finding),
+                             "comment": comment.strip(), "name": name.strip(),
+                             "content": content_digest(finding),
                              "at": (now or datetime.now(UTC)).isoformat(timespec="seconds")}
     if effect and decision != "rejected":
         entry["checklist"] = clean(checklist or {})
@@ -145,7 +146,7 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
         last[entry["finding"]] = entry
     for finding in doc["findings"]:
         entry = last.get(finding["id"])
-        if entry is not None and entry.get("content", _content(finding)) != _content(finding):
+        if entry is not None and entry.get("content", content_digest(finding)) != content_digest(finding):
             entry = None  # the decision was made on another text: it does not carry over
         finding["review"] = entry
         if entry is None or finding["status"] in NOT_REVIEWABLE:
@@ -155,9 +156,9 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
         impact = finding.get("impact")
         if impact is not None:
             needed = int(doc.get("impact_signatures", 1))
+            now_ = content_digest(finding)
             signed, refused = _signatures(
-                [e for e in data["decisions"] if e.get("content", _content(finding)) == _content(finding)],
-                finding["id"])
+                [e for e in data["decisions"] if e.get("content", now_) == now_], finding["id"])
             finding["signatures"] = {"given": signed, "needed": needed}
             if refused:
                 finding["filters"]["expert"]["status"] = "rejected"
@@ -171,7 +172,19 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
             finding["name"] = entry["name"]
     _unsupported_costs(doc["findings"])
     doc["signoff"] = data["signoff"]
+    _review_took_place(doc)
     return doc
+
+
+def _review_took_place(doc: dict[str, Any]) -> None:
+    """The limit "expert review has not taken place" stops being true of a result once somebody decided on
+    it, and of the study once the review is signed off."""
+    pending = {item["id"] for item in doc.get("limits", []) if item.get("raised_by") == "validation"}
+    for finding in doc["findings"]:
+        if finding["status"] != "candidate":
+            finding["limits"] = [name for name in finding["limits"] if name not in pending]
+    if doc["signoff"] is not None:
+        doc["limits"] = [item for item in doc.get("limits", []) if item["id"] not in pending]
 
 
 def _unsupported_costs(findings: list[dict[str, Any]]) -> None:

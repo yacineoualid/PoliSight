@@ -14,6 +14,7 @@ from polisight.core.pack import Pack
 from polisight.core.rules import describe
 from polisight.disclosure.export import ExportBundle
 from polisight.evaluation.answers import by_question
+from polisight.readings.assemble import readings as readings_of
 from polisight.reports import charts, effects, texts, value
 from polisight.reports.effects import t as effect_text
 from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
@@ -73,21 +74,22 @@ T: dict[str, tuple[str, str]] = {
     "design": ("Design used", "Plan d'évaluation utilisé"),
     "verdict": ("Verdict of the advisor", "Verdict du conseil"),
     "c_question": ("{id}: how the question was handled", "{id} : comment la question a été traitée"),
-    "h_cannot": ("What cannot be concluded", "Ce qui ne peut pas être conclu"),
+    "written": ("This text was written by PoliSight from the accepted results.",
+                "Ce texte a été rédigé par PoliSight à partir des résultats acceptés."),
+    "drafted": ("Drafted by a local language model ({model}) and accepted by {name}: {sections}. The rest "
+                "was written by PoliSight.",
+                "Rédigé par un modèle de langue local ({model}) et accepté par {name} : {sections}. Le reste "
+                "a été rédigé par PoliSight."),
+    "others": ("This text leaves out {n} other accepted results on this question.",
+               "Ce texte ne reprend pas {n} autres résultats acceptés sur cette question."),
+    "h_noted": ("Points noted by the evaluators", "Points relevés par les évaluateurs"),
+    "h_detail": ("Detailed results", "Résultats détaillés"),
     "see_reach": ("The description of the population answers this question: see “{chapter}”. {n} of its "
                   "results were accepted by a reviewer.",
                   "La description de la population répond à cette question : voir « {chapter} ». {n} de ses "
                   "résultats ont été acceptés par un relecteur."),
     "see_value": ("Details in “{chapter}”.", "Détails dans « {chapter} »."),
     "see_above": ("Given under question {id}.", "Donné à la question {id}."),
-    "outside_plan": ("{ids}: outside the locked analysis plan. To be read as exploratory.",
-                     "{ids} : hors du plan d'analyse verrouillé. À lire comme exploratoire."),
-    "undetected": ("{ids}: no effect was detected. This is not a proof that there is none.",
-                   "{ids} : aucun effet n'a été détecté. Cela ne prouve pas qu'il n'y en a pas."),
-    "broken": ("{ids}: failed a decisive check. Shown for transparency; no conclusion can rest on it.",
-               "{ids} : échec à un contrôle décisif. Montré par transparence ; aucune conclusion ne peut s'y "
-               "appuyer."),
-    "unreviewed": ("{ids}: not accepted by a reviewer yet.", "{ids} : pas encore accepté par un relecteur."),
     "F": ("feasible", "possible"), "C": ("feasible on conditions", "possible sous conditions"),
     "primary": ("primary", "principal"), "secondary": ("secondary", "secondaire"),
     # What the study says on a question.
@@ -209,14 +211,48 @@ def _matrix(report: Report, pack: Pack, answers: list[dict[str, Any]], names: di
                Table([t(k, lang) for k in heads], rows, t("c_matrix", lang)))
 
 
-def _summary(report: Report, answers: list[dict[str, Any]], lang: str) -> None:
+def _claims(section: dict[str, Any]) -> list[str]:
+    return [f"{c['text']} {c['mention']}".strip() for c in section["claims"]]
+
+
+def _text(report: Report, reading: dict[str, Any], lang: str) -> None:
+    """The text of a question, section by section, with who wrote it."""
+    sections = reading["sections"]
+    drafted = [s for s in sections if s["by"] == "model"]
+    if drafted:
+        report.add(Paragraph(t(
+            "drafted", lang, model=", ".join(dict.fromkeys(s["model"] for s in drafted)),
+            name=", ".join(dict.fromkeys(s["reviewer"] for s in drafted)),
+            sections=", ".join(f"“{s['title']}”" if lang == "en" else f"« {s['title']} »" for s in drafted)),
+            "note"))
+    elif any(s["id"] == "brief" for s in sections):
+        report.add(Paragraph(t("written", lang), "note"))
+    for section in sections:
+        if section["id"] == "certainty":
+            report.add(Heading(f"{section['title']}{' : ' if lang == 'fr' else ': '}{section['label']}", 4))
+            if section["reasons"]:
+                report.add(Bullets(section["reasons"]))
+            continue
+        report.add(Heading(section["title"], 4))
+        if section["id"] == "brief":
+            report.add(Paragraph(" ".join(_claims(section))))
+        else:
+            report.add(Bullets(section["items"] if "items" in section else _claims(section)))
+    if reading["others"]:
+        report.add(Paragraph(t("others", lang, n=reading["others"]), "note"))
+    if reading["points"]:
+        report.add(Heading(t("h_noted", lang), 4), Bullets(
+            [f"{p['text']} {p['comment']}".strip() for p in reading["points"]]))
+
+
+def _summary(report: Report, answers: list[dict[str, Any]], readings: dict[str, dict[str, Any]],
+             lang: str) -> None:
     report.add(Heading(t("h_summary", lang)), Paragraph(t("summary_note", lang), "note"))
     for a in answers:
         accepted = [f for f in a["findings"] if f["status"] == "validated"]
-        named = [f for f in accepted if f.get("questions")
-                 and (f.get("plan") or {}).get("role") != "subgroup"]
-        if named:
-            said = " ".join(f"{f['statement']['text'][lang]} [{f['id']}]" for f in named)
+        brief = next((s for s in readings[a["question"]]["sections"] if s["id"] == "brief"), None)
+        if brief is not None:
+            said = " ".join(_claims(brief))
         elif accepted:
             said = t("see_reach", lang, chapter=t("h_reach", lang), n=len(accepted))
         else:
@@ -256,31 +292,10 @@ def _findings(report: Report, bundle: ExportBundle, found: list[dict[str, Any]],
         texts.voices(report, bundle, themes, lang, level)
 
 
-def _cannot(found: list[dict[str, Any]], bundle: ExportBundle, lang: str) -> list[str]:
-    """What a reader must not take from the results of a question."""
-    def ids(chosen: list[dict[str, Any]]) -> str:
-        return ", ".join(f["id"] for f in chosen)
-
-    out = []
-    for key, chosen in (
-            ("broken", [f for f in found if f["status"] in BROKEN]),
-            ("undetected", [f for f in found if f["status"] in LIVE and f.get("impact")
-                            and not f["impact"]["detected"]]),
-            ("outside_plan", [f for f in found if f["status"] in LIVE and f.get("impact")
-                              and (f.get("plan") or {}).get("status") != "prespecified"]),
-            ("unreviewed", [f for f in found if f["status"] == "candidate"])):
-        if chosen:
-            out.append(t(key, lang, ids=ids(chosen)))
-    raised = dict.fromkeys(name for f in found if f["status"] in LIVE for name in f["limits"])
-    limits = {item["id"]: item for item in bundle.limits}
-    key = "limit_fr" if lang == "fr" else "limit"
-    out += [f"{name}: {limits[name].get(key) or limits[name]['limit']}" for name in raised if name in limits]
-    return out
-
-
 def _results(report: Report, bundle: ExportBundle, pack: Pack, answers: list[dict[str, Any]],
-             names: dict[str, Any], lang: str) -> None:
-    """Criterion by criterion, question by question. A result is given in full once."""
+             readings: dict[str, dict[str, Any]], names: dict[str, Any], lang: str) -> None:
+    """Criterion by criterion, question by question: the text, then the results. A result is given in full
+    once."""
     given: dict[str, str] = {}
     criterion = ""
     for a in answers:
@@ -302,6 +317,8 @@ def _results(report: Report, bundle: ExportBundle, pack: Pack, answers: list[dic
                 f"{_pick(d['title'], lang)}: {t(d['verdict'], lang)}. " + " ".join(
                     [_pick(d["reason"], lang), *(_pick(c["text"], lang) for c in d["conditions"])])
                 for d in shown)])
+        _text(report, readings[a["question"]], lang)
+        report.add(Heading(t("h_detail", lang), 4))
         report.add(Table([t("item", lang), t("said", lang)], rows, t("c_question", lang, id=a["question"])))
         found = [f for f in a["findings"] if f["status"] in LIVE | BROKEN and f.get("questions")]
         for f in [f for f in found if f["id"] in given]:
@@ -312,9 +329,6 @@ def _results(report: Report, bundle: ExportBundle, pack: Pack, answers: list[dic
         if a["described"] and not found:
             accepted = sum(f["status"] == "validated" for f in a["findings"])
             report.add(Paragraph(t("see_reach", lang, chapter=t("h_reach", lang), n=accepted)))
-        cannot = _cannot(found, bundle, lang)
-        if cannot:
-            report.add(Heading(t("h_cannot", lang), 4), Bullets(cannot))
     rest = [f for f in bundle.findings if f.get("family") not in (None, "descriptive", "cost")
             and f["id"] not in given and f["status"] in LIVE | BROKEN]
     if rest:
@@ -373,10 +387,12 @@ def build_by_question(builder: Any, pack: Pack, lang: str) -> Report:
     names |= {d["design"]: d["title"] for d in (advice or {}).get("designs", [])}
     report.subtitle = t("subtitle", lang)
     builder.front(kind=t("reading_questions", lang))
-    _summary(report, answers, lang)
+    texts_of = readings_of(answers, bundle.findings, bundle.limits, pack, bundle.run_dir, lang,
+                           candidates=True)
+    _summary(report, answers, texts_of, lang)
     _policy(report, pack, lang)
     _matrix(report, pack, answers, names, lang)
-    _results(report, bundle, pack, answers, names, lang)
+    _results(report, bundle, pack, answers, texts_of, names, lang)
     _unanswered(report, answers, lang)
     builder.texts()
     if pack.has_registry and any(item.name for item in bundle.tables.values()):

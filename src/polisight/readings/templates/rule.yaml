@@ -1,0 +1,14 @@
+id: rule
+version: 1
+questions: [rule_change]
+title: {en: What another rule would change, fr: Ce que changerait une autre règle}
+brief: >-
+  one or two sentences that compare the rules: how many units would enter and leave, and what it would cost
+observed: >-
+  one to three claims, one sentence each, one rule at a time: entrants, leavers, change of the cost
+max_observed: 3
+cannot:
+  always:
+    - en: The calculation says who would enter and at what cost, not what it would do for them.
+      fr: Le calcul dit qui entrerait et à quel coût, non ce que cela leur apporterait.
+  by_method: {}

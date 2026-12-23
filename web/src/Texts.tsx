@@ -1,28 +1,8 @@
 // Documents, contributions, and the names that matched nothing: the work of the analyst on the texts of a run.
 import { useState, type FormEvent } from "react";
-import { api, waitForJob, type Answered, type Code, type Job, type Lang, type LibraryState, type Me, type VoicesState } from "./api";
+import { api, type Answered, type Code, type Lang, type LibraryState, type Me, type VoicesState } from "./api";
 import { useI18n } from "./i18n";
-import { Async, Badge, JobProgress, useLoad } from "./ui";
-
-/** Start a job and follow it. Returns what to show while it runs, its error, and the starter. */
-function useJob(done: () => void): [Job | null, string, (start: () => Promise<{ job: number }>) => Promise<void>, (e: string) => void] {
-  const [job, setJob] = useState<Job | null>(null);
-  const [error, setError] = useState("");
-  const run = async (start: () => Promise<{ job: number }>) => {
-    setError("");
-    try {
-      const final = await waitForJob((await start()).job, setJob);
-      if (final.status === "failed") setError(final.error);
-    } catch (caught) { setError((caught as Error).message); }
-    setJob(null);
-    done();
-  };
-  return [job, error, run, setError];
-}
-
-function Progress({ job, error }: { job: Job | null; error: string }) {
-  return <>{job && <JobProgress job={job} />}{error && <p className="error" role="alert">{error}</p>}</>;
-}
+import { Async, Badge, Progress, useJob, useLoad } from "./ui";
 
 // ---- documents -----------------------------------------------------------------------
 

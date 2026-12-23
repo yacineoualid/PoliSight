@@ -1,0 +1,16 @@
+id: value
+version: 1
+questions: [value_for_money]
+title: {en: Costs and results, fr: Coûts et résultats}
+brief: >-
+  one or two sentences that answer the question: what one unit of result costs, or whether what is gained is
+  worth more than what is spent, over which years
+observed: >-
+  one to three claims, one sentence each: the cost of one unit of result or the net value, with its range, then
+  what would reverse the conclusion
+max_observed: 3
+cannot:
+  always:
+    - en: Only the costs and results that were declared are counted.
+      fr: Seuls les coûts et les résultats déclarés sont comptés.
+  by_method: {}

@@ -98,7 +98,7 @@ async function main() {
   await page.click('[data-testid="sign-out"]');
   await signIn(page, "decider");
   await page.click('[data-testid="run-1"] a');
-  await page.waitForSelector('[data-question="EQ1"] [data-testid="answer"]');
+  await page.waitForSelector('[data-question="EQ1"] [data-testid="reading"]');
   expect((await page.innerText('[data-question="EQ1"]')).includes("carried out by the road authority"),
     "a decision-maker opens the study on its questions");
   await shot(page, "questions-decider");

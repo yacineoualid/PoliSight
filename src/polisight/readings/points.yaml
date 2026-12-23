@@ -1,0 +1,215 @@
+# What deserves attention, by kind of policy (docs/SPEC_PHASE3.md, section 6.3). Questions for the evaluator, and
+# what a model may choose from. They say nothing of the policy under study. Order matters: the first ones that
+# fit a template are shown when nobody has chosen.
+version: 1
+any:
+  - id: absent
+    for: [reached, voices]
+    title: {en: Those who are not there, fr: Les absents}
+    text:
+      en: Who is concerned by the policy and does not appear in the data or among those who answered?
+      fr: Qui est concerné par la politique et n'apparaît ni dans les données ni parmi les réponses ?
+  - id: equity
+    for: [reached, effect, rule]
+    title: {en: Equity, fr: Équité}
+    text:
+      en: Do women and men, territories or income groups gain from it in the same way?
+      fr: Les femmes et les hommes, les territoires ou les groupes de revenu en bénéficient-ils de la même façon ?
+  - id: same_time
+    for: [effect]
+    title: {en: Other changes, fr: Autres changements}
+    text:
+      en: What else changed at the same time, for the same people or places?
+      fr: Qu'est-ce qui a changé d'autre au même moment, pour les mêmes personnes ou les mêmes lieux ?
+  - id: later
+    for: [effect, value]
+    title: {en: Later, fr: Plus tard}
+    text:
+      en: Would the result be the same a few years later, and will the data allow it to be checked?
+      fr: Le résultat serait-il le même quelques années plus tard, et les données permettront-elles de le vérifier ?
+  - id: counted
+    for: [value]
+    title: {en: What is not counted, fr: Ce qui n'est pas compté}
+    text:
+      en: Which costs or benefits are borne by others and appear in no account?
+      fr: Quels coûts ou quels avantages sont supportés par d'autres et ne figurent dans aucun compte ?
+  - id: practice
+    for: [voices]
+    title: {en: Text and practice, fr: Texte et pratique}
+    text:
+      en: Is what the text provides for done in the same way everywhere?
+      fr: Ce que le texte prévoit est-il fait de la même façon partout ?
+tax_or_transfer:
+  - id: take_up
+    for: [reached, effect, rule, voices]
+    title: {en: Take-up, fr: Recours}
+    text:
+      en: Do all those who are entitled claim it? Who does not, and why?
+      fr: Toutes les personnes qui y ont droit le demandent-elles ? Qui ne le fait pas, et pourquoi ?
+  - id: threshold
+    for: [effect, rule]
+    title: {en: Around the threshold, fr: Autour du seuil}
+    text:
+      en: Can people or firms adjust what they declare to be on the right side of the threshold?
+      fr: Les personnes ou les entreprises peuvent-elles ajuster ce qu'elles déclarent pour être du bon côté du seuil ?
+  - id: other_rights
+    for: [effect, rule]
+    title: {en: Other rights, fr: Autres droits}
+    text:
+      en: Does another benefit or tax change at the same level, so that the two cannot be told apart?
+      fr: Une autre aide ou un autre impôt change-t-il au même niveau, si bien que l'on ne peut les distinguer ?
+  - id: anyway
+    for: [effect, value]
+    title: {en: Without it, fr: Sans elle}
+    text:
+      en: Would those who receive it have done the same thing without it?
+      fr: Les bénéficiaires auraient-ils fait la même chose sans elle ?
+  - id: handling
+    for: [value, voices]
+    title: {en: Cost of handling, fr: Coût de gestion}
+    text:
+      en: What do the forms and checks cost, to the administration and to those who apply?
+      fr: Que coûtent les formalités et les contrôles, à l'administration et à celles et ceux qui demandent ?
+regulation:
+  - id: compliance
+    for: [value, effect, voices]
+    title: {en: Cost of complying, fr: Coût de la mise en conformité}
+    text:
+      en: What does the rule cost those who must follow it, and do small ones bear more of it?
+      fr: Que coûte la règle à ceux qui doivent la suivre, et pèse-t-elle davantage sur les petits ?
+  - id: announcement
+    for: [effect]
+    title: {en: Before the start, fr: Avant l'entrée en vigueur}
+    text:
+      en: What changed between the announcement and the start, when everybody already knew?
+      fr: Qu'est-ce qui a changé entre l'annonce et l'entrée en vigueur, quand tout le monde savait déjà ?
+  - id: neighbours
+    for: [effect, reached]
+    title: {en: Next door, fr: À côté}
+    text:
+      en: Did the problem move to places or activities that the rule does not cover?
+      fr: Le problème s'est-il déplacé vers des lieux ou des activités que la règle ne couvre pas ?
+  - id: control
+    for: [voices, effect]
+    title: {en: Checks, fr: Contrôles}
+    text:
+      en: Is the rule checked, and in the same way everywhere?
+      fr: La règle est-elle contrôlée, et de la même façon partout ?
+  - id: exemptions
+    for: [rule, reached, voices]
+    title: {en: Exemptions, fr: Dérogations}
+    text:
+      en: Who is exempt, and is it still justified?
+      fr: Qui bénéficie d'une dérogation, et est-elle toujours justifiée ?
+programme:
+  - id: applied
+    for: [reached, effect]
+    title: {en: Who applied, fr: Qui a candidaté}
+    text:
+      en: Who applied, who was turned down, and who left on the way?
+      fr: Qui a candidaté, qui a été refusé, et qui est parti en cours de route ?
+  - id: others_received
+    for: [effect]
+    title: {en: What the others had, fr: Ce qu'ont eu les autres}
+    text:
+      en: What did those who did not take part receive instead?
+      fr: Qu'ont reçu à la place les personnes qui n'ont pas participé ?
+  - id: delivered
+    for: [voices, effect]
+    title: {en: As planned, fr: Comme prévu}
+    text:
+      en: Was the programme delivered as planned, in every place?
+      fr: Le programme a-t-il été mis en œuvre comme prévu, partout ?
+  - id: scale
+    for: [value, rule]
+    title: {en: On a larger scale, fr: À plus grande échelle}
+    text:
+      en: Could it keep its quality with many more participants?
+      fr: Garderait-il sa qualité avec beaucoup plus de participants ?
+  - id: afterwards
+    for: [effect, value]
+    title: {en: Once it is over, fr: Une fois terminé}
+    text:
+      en: What remains when the support ends?
+      fr: Que reste-t-il lorsque l'accompagnement s'arrête ?
+investment:
+  - id: time_to_result
+    for: [effect, value]
+    title: {en: Time, fr: Le temps}
+    text:
+      en: Has enough time passed for a result to appear?
+      fr: S'est-il écoulé assez de temps pour qu'un résultat apparaisse ?
+  - id: built_anyway
+    for: [effect, value]
+    title: {en: Without public money, fr: Sans argent public}
+    text:
+      en: Would it have been built without public money, later or elsewhere?
+      fr: Aurait-il été construit sans argent public, plus tard ou ailleurs ?
+  - id: upkeep
+    for: [value, voices]
+    title: {en: Upkeep, fr: Entretien}
+    text:
+      en: Who pays for the upkeep, and is it planned?
+      fr: Qui paie l'entretien, et est-il prévu ?
+  - id: used
+    for: [reached, voices, rule]
+    title: {en: Use, fr: Usage}
+    text:
+      en: Who really uses it, and how much?
+      fr: Qui s'en sert réellement, et combien ?
+  - id: moved
+    for: [effect]
+    title: {en: Moved or new, fr: Déplacé ou nouveau}
+    text:
+      en: Is the activity new, or did it move from another place?
+      fr: L'activité est-elle nouvelle, ou s'est-elle déplacée d'un autre lieu ?
+information:
+  - id: exposure
+    for: [reached, effect, voices]
+    title: {en: Received and read, fr: Reçu et lu}
+    text:
+      en: Who really received the message, and read it?
+      fr: Qui a réellement reçu le message, et l'a lu ?
+  - id: understood
+    for: [voices, reached]
+    title: {en: Understood, fr: Compris}
+    text:
+      en: Is it understood by those who read little, or in another language?
+      fr: Est-il compris par celles et ceux qui lisent peu, ou dans une autre langue ?
+  - id: fading
+    for: [effect, value]
+    title: {en: Fading, fr: Usure}
+    text:
+      en: How long does the message act, and does a second one still act?
+      fr: Combien de temps le message agit-il, et un second agit-il encore ?
+  - id: cheaper
+    for: [value, rule]
+    title: {en: Another channel, fr: Un autre canal}
+    text:
+      en: Would another channel, or another moment, reach the same people for less?
+      fr: Un autre canal, ou un autre moment, toucherait-il les mêmes personnes à moindre coût ?
+service:
+  - id: access
+    for: [reached, effect, voices, rule]
+    title: {en: Access, fr: Accès}
+    text:
+      en: Do distance, opening hours or online forms keep some people away?
+      fr: La distance, les horaires ou les démarches en ligne éloignent-ils certaines personnes ?
+  - id: waiting
+    for: [voices, value]
+    title: {en: Waiting, fr: Attente}
+    text:
+      en: How long do people wait, and does it differ from one place to another?
+      fr: Combien de temps attend-on, et cela diffère-t-il d'un lieu à l'autre ?
+  - id: quality
+    for: [voices, effect, value]
+    title: {en: Quality, fr: Qualité}
+    text:
+      en: Is the quality of the service the same everywhere, for those who use it?
+      fr: La qualité du service est-elle la même partout, pour celles et ceux qui l'utilisent ?
+  - id: means
+    for: [rule, value, voices]
+    title: {en: Staff and means, fr: Personnel et moyens}
+    text:
+      en: Do staff and means follow when more people come?
+      fr: Le personnel et les moyens suivent-ils quand davantage de personnes viennent ?

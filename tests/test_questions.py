@@ -11,50 +11,21 @@ from typing import Any
 
 import pytest
 
-from polisight.advisor.advise import write_advice
-from polisight.analysis.pipeline import analyse
 from polisight.core.evaluation import CRITERIA
-from polisight.core.pack import load_pack
 from polisight.disclosure.scan import scan_exports
 from polisight.evaluation.answers import STATES, by_question
 from polisight.evaluation.matrix import COLUMNS, build_matrix
-from polisight.evaluation.plan import draft_plan, lock_plan, pack_entries
 from polisight.llm.lint import causal_issues
 from polisight.methods.registry import load_registry
-from polisight.methods.runner import run_methods
-from polisight.prep.pipeline import prepare
-from polisight.reports import charts, write_reports, write_reviewed_reports
+from polisight.reports import charts, write_reviewed_reports
 from polisight.reports.build import build_report
 from polisight.reports.model import Figure, Heading, Report, Table
 from polisight.reports.questions import T
-from polisight.synth import generate
 from polisight.validation.checklist import CHECKLIST
 from polisight.validation.review import record_review, reviewed_findings, sign_off
+from tests.conftest import STUDIES
 
-REPO = Path(__file__).resolve().parents[1]
 YES = {item: {"answer": "yes", "comment": ""} for item in CHECKLIST}
-STUDIES = {"training_jobseekers": 700, "reminder_letter_trial": 1200, "clean_air_regulation": 40}
-
-
-@pytest.fixture(scope="module")
-def studies(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
-    """Three packs from data to report: a register, a trial, and places without a register."""
-    out = {}
-    for name, units in STUDIES.items():
-        root, pack = tmp_path_factory.mktemp(name), load_pack(REPO / "packs" / name)
-        data = generate(name, root / "data", n_units=units, seed=42).out_dir
-        run = root / "run"
-        prepare(pack, data, run, root / "vault" if pack.has_registry else None)
-        if pack.has_registry:
-            analyse(run, pack)
-        write_advice(pack, run, data)
-        entries = pack_entries(pack)
-        lock = lock_plan(draft_plan(pack, entries), "analyst")
-        run_methods(run, pack, list(dict.fromkeys(e["method"] for e in entries)), lock=lock, data_dir=data)
-        bundle = write_reports(run, pack, formats=["html", "docx"])
-        out[name] = {"pack": pack, "run": run, "data": data, "bundle": bundle,
-                     "report": build_report(bundle, pack, "en")}
-    return out
 
 
 def headings(report: Report, level: int) -> list[str]:
@@ -94,7 +65,7 @@ def test_no_result_is_quoted_in_brief_before_a_reviewer_accepts_it(studies: dict
         texts = [getattr(b, "text", "") for b in report.blocks]
         return "\n".join(texts[texts.index("Answers in brief"):texts.index("The policy")])
 
-    assert "Results await a reviewer." in brief(study["report"]) and "[F-" not in brief(study["report"])
+    assert "Results await a reviewer." in brief(study["report"]) and "F-0" not in brief(study["report"])
     effects = [f for f in reviewed_findings(run)["findings"] if f.get("impact")]
     for f in reviewed_findings(run)["findings"]:
         if f["status"] == "candidate":
@@ -105,7 +76,7 @@ def test_no_result_is_quoted_in_brief_before_a_reviewer_accepts_it(studies: dict
     write_reviewed_reports(run, pack)
     english = (run / "reviewed" / "report_en.html").read_text("utf-8")
     summary = english[english.index(">Answers in brief<"):english.index(">The policy<")]
-    assert f"[{effects[0]['id']}]" in summary and summary.count("[F-") == 1
+    assert re.findall(r"F-\d{4}", summary) == [effects[0]["id"]]
     assert "Results not retained in review." in summary        # the other question: its results were refused
     # The answers of the checklist are in the methods annex.
     assert english.index(">Methods annex<") < english.index("Reviewer&#x27;s checklist")

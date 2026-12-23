@@ -66,7 +66,7 @@ def _assist(messages: list[dict[str, str]], fault: str) -> str | None:
         content = message.get("content", "")
         if message.get("role") == "user":
             for task, reply in (("document_qa", _document_answer), ("qual_coding", _codes_of),
-                                ("column_roles", _column_roles)):
+                                ("column_roles", _column_roles), ("reading", _reading)):
                 if content.startswith(f"TASK: {task}\n"):
                     return reply(content, fault)
             if content.startswith("TASK: codebook_proposal\n"):
@@ -150,6 +150,23 @@ def _codes_of(content: str, fault: str) -> str:
         if len(said & set(tokens(words.split(" Exclude: ")[0]))) >= 2:
             codes.append(name)
     return json.dumps({"codes": [*codes, "not_in_the_list"] if fault == "unknown-code" else codes})
+
+
+def _reading(content: str, fault: str) -> str:
+    """The text of a question: each result in the words it was given with, and the first point of the list."""
+    results = re.findall(r"^RESULT (\S+)\n(.+)$", content, flags=re.MULTILINE)
+    points = re.findall(r"^- (\w+): ", content.split("\nPOINTS\n")[-1], flags=re.MULTILINE)
+    if not results:
+        return json.dumps({"brief": [], "observed": [], "next": []})
+    claims = [{"text": said, "cites": [name], "figures": []} for name, said in results]
+    data = {"brief": claims[:1], "observed": claims[1:4] or claims[:1], "next": [
+        {"point": points[0], "text": "The administration can document this point for the next review.",
+         "cites": [results[0][0]], "figures": []}]}
+    if fault == "uncited":
+        data["brief"] = [{**claims[0], "cites": []}]
+    elif fault in _FAULT_TEXT:
+        data["brief"] = [{**claims[0], "text": claims[0]["text"] + _FAULT_TEXT[fault]}]
+    return json.dumps({name: data[name] for name in data if f"- `{name}`" in content}, ensure_ascii=False)
 
 
 def _column_roles(content: str, fault: str) -> str:
