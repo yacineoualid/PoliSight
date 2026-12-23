@@ -288,6 +288,33 @@ def test_another_model_replaces_the_first_and_removal_leaves_nothing(
     assert work.size() < 10_000 and engine.read_installed(work.root) is None
 
 
+def test_the_size_is_counted_while_the_files_are_being_deleted(tmp_path: Path) -> None:
+    """The page asks for it every second, during a removal too: what has just gone is not an error."""
+    root, errors, over = tmp_path / "model", [], threading.Event()
+
+    def ask() -> None:
+        while not over.is_set():
+            try:
+                fetch.size_of(root)
+            except OSError as exc:
+                errors.append(exc)
+
+    asking = threading.Thread(target=ask)
+    asking.start()
+    for _ in range(150):
+        for n in range(6):
+            (root / f"a{n}" / "b" / "c").mkdir(parents=True)
+            (root / f"a{n}" / "b" / "c" / "file").write_bytes(b"x" * 10)
+        shutil.rmtree(root)
+    over.set()
+    asking.join()
+    assert errors == []
+    (root / "a").mkdir(parents=True)
+    (root / "a" / "file").write_bytes(b"x" * 10)
+    (root / "file").write_bytes(b"x" * 5)
+    assert fetch.size_of(root) == 15 and fetch.size_of(tmp_path / "nowhere") == 0
+
+
 def test_an_engine_of_the_computer_is_used_and_left_alone(tmp_path: Path, sites: LocalSites,
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(install, "found_engine", lambda: None)

@@ -6,6 +6,7 @@ found under a right name.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import os
@@ -206,7 +207,13 @@ def copy(source: Path, target: Path, size: int, sha256: str, told: Told, stop: t
 
 
 def size_of(folder: Path) -> int:
-    return sum(p.stat().st_size for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else 0
+    """Bytes of the files of a folder. Files may go while they are counted, when the model is deleted."""
+    total = 0
+    for place, _, names in os.walk(folder):                 # a folder that has gone is passed over
+        for name in names:
+            with contextlib.suppress(OSError):
+                total += os.stat(os.path.join(place, name)).st_size
+    return total
 
 
 def delete(folder: Path) -> None:
