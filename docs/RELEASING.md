@@ -49,7 +49,8 @@ On GitHub: Releases, "Draft a new release".
 
 1. Tag `v0.1.0`, to be created on `main`, at the commit of step 3.
 2. Title: `PoliSight 0.1.0`.
-3. Text: `docs/RELEASE_NOTES.md`, then `docs/RELEASE_NOTES.fr.md` under it.
+3. Text: `docs/RELEASE_NOTES.md`, then `docs/RELEASE_NOTES.fr.md` under it, each without its first line and without
+   the link to the other language, which opens nothing from a release.
 4. Files: the installer, its `.sha256`, and the package.
 5. Tick "Set as a pre-release" if "Not verified yet" still holds a check of step 1.
 
