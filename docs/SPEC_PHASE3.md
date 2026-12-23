@@ -385,6 +385,35 @@ thinking switched off. The same doctor fails on the settings that failed in sect
 These are the older tasks (narration, contrasts, recommendations), whose requests are large. The texts by question
 of milestone 16 are short: about half a minute each with E2B (section 14.1).
 
+`llm eval` on E2B, on the public aggregate figures of the thesis (workflow `real-gemma`, Windows, 4 cores):
+
+| | E2B |
+|---|---|
+| Expected insights covered | 3 of 18 (17 %) |
+| Expected contrasts covered | 4 of 5 |
+| Expected implications covered | 0 of 12 |
+| Expected recommendations covered | 1 of 13 (8 %) |
+| Expected limits covered | 8 of 11 |
+| Expected questions to experts covered | 0 of 5 |
+| First answers in the right format | 32 of 33 |
+| Requests cut, the window being full | 2 |
+| Drafts kept after the checks | 165 of 185 |
+| Kept drafts: figures that are not in the evidence, causal sentences | 0, 0 |
+| Time | 50 minutes; 249 s for the longest request |
+
+A point counts as covered when its concepts and one of its findings are in a draft: a strict measure, which a
+person may correct a little. Reading the drafts confirms it: they repeat figures and rarely draw a conclusion.
+It also shows a fault that the checks let through: a true figure given to the wrong group ("from 4.7 % in S3 to
+11.7 % in S4", when these are S2 and S3). The conclusion is that these older tasks are not for a model of this
+size. The texts by question are less exposed, without being free of it: one sentence of E2B in 136, none of E4B in
+120 (section 14.1). They receive the results of one question, each with its group in words.
+
+`llm eval-texts` on E2B: 11 of 12 questions answered with the right passage, 4 of 6 absent answers recognised,
+56 contributions coded, agreement by code from 0.82 to 1.00, one wrong value proposed from the decree. As in
+section 1.3, the weak point is a question that the documents do not answer.
+
+The same measures on E4B are under way.
+
 
 ---
 

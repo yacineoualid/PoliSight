@@ -2,22 +2,30 @@
 //
 //   polisight demo --home /tmp/ps-a --port 8781                                   (first pack)
 //   polisight demo --home /tmp/ps-b --port 8782 --pack school_meals_rollout --units 300
-//   POLISIGHT_PASSWORD=<demo password> node web/e2e/screenshots.cjs docs/images
+//   polisight setup --home /tmp/ps/PoliSight --model e4b --yes                    (downloads the model, then tests it)
+//   polisight setup --home /tmp/ps/PoliSight --port 8783 --no-browser             (the page of the assistant)
+//   POLISIGHT_PASSWORD=<of the first> POLISIGHT_SECOND_PASSWORD=<of the second> POLISIGHT_MODEL_URL=http://127.0.0.1:11434/v1 POLISIGHT_MODEL=gemma4:e4b-it-qat \
+//     POLISIGHT_ASSISTANT_URL=<address that the assistant prints> node web/e2e/screenshots.cjs docs/images
 //
 // The reviewer accepts every finding of the first instance and signs off, so that the
-// decision-maker's view can be shown. Use throwaway demonstration instances.
+// decision-maker's view can be shown. Use throwaway demonstration instances. The model is a real one, on this
+// computer: the texts of the pictures are what it wrote, read before they are published. Without a model, or without
+// the assistant, their pictures are not taken.
 const { chromium } = require("playwright");
 
 const OUT = process.argv[2] || "docs/images";
 const FIRST = process.env.POLISIGHT_FIRST_URL || "http://127.0.0.1:8781";
 const SECOND = process.env.POLISIGHT_SECOND_URL || "http://127.0.0.1:8782";
 const PASSWORD = process.env.POLISIGHT_PASSWORD;
+const SECOND_PASSWORD = process.env.POLISIGHT_SECOND_PASSWORD || PASSWORD;
+const { POLISIGHT_MODEL_URL: MODEL_URL, POLISIGHT_MODEL: MODEL, POLISIGHT_ASSISTANT_URL: ASSISTANT } = process.env;
+const QUESTION = '[data-testid="question"][data-question="EQ1"]';
 const HEADERS = { "X-Requested-With": "polisight" };
 
 async function signIn(page, base, name) {
   await page.goto(`${base}/#/`);
   await page.fill('input[name="username"]', name);
-  await page.fill('input[type="password"]', PASSWORD);
+  await page.fill('input[type="password"]', base === SECOND ? SECOND_PASSWORD : PASSWORD);
   await page.click('button[type="submit"]');
   await page.waitForSelector('[data-testid="who"]');
 }
@@ -128,9 +136,36 @@ async function openRun(page, tab, selector) {
   }
   await page.request.post(`${SECOND}/api/runs/1/signoff`, { headers: HEADERS });
   await signOut(page);
+  const toQuestion = () => page.evaluate((card) => window.scrollTo(0, document.querySelector(card).getBoundingClientRect().top + window.scrollY - 76), QUESTION);
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  if (MODEL_URL && MODEL) {
+    await signIn(page, SECOND, "admin");
+    await page.request.put(`${SECOND}/api/admin/llm`, { headers: HEADERS, data: { base_url: MODEL_URL, model: MODEL, embedding_model: "" } });
+    await signOut(page);
+    await signIn(page, SECOND, "reviewer");
+    await openRun(page, "questions", '[data-testid="reading"]');
+    await page.click('[data-testid="draft-readings"]');
+    await page.waitForSelector(`${QUESTION} [data-testid="reading-draft"]`, { timeout: 1200000 });
+    await toQuestion();
+    await shot("draft");
+    console.log(`draft: ${await page.innerText(QUESTION)}`);
+    while (await page.locator('[data-testid="reading-draft"][data-state="draft"] [data-testid="accept-text"]').count()) {
+      const before = await page.locator('[data-testid="reading-draft"][data-state="draft"]').count();
+      await page.locator('[data-testid="reading-draft"][data-state="draft"] [data-testid="accept-text"]').first().click();
+      await page.waitForFunction((n) => document.querySelectorAll('[data-testid="reading-draft"][data-state="draft"]').length < n, before);
+    }
+    await signOut(page);
+  }
   await signIn(page, SECOND, "decider");
   await openRun(page, "questions", '[data-testid="reading"]');
+  await toQuestion();
   await shot("questions");
+  if (ASSISTANT) {
+    await page.goto(ASSISTANT);
+    await page.waitForSelector('[data-testid="verdicts"]');
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await shot("assistant");
+  }
   await browser.close();
   console.log(`screenshots written to ${OUT}`);
 })().catch((error) => { console.error(error); process.exit(1); });

@@ -8,10 +8,14 @@ building.**
 PoliSight is a toolbox for evaluating public policies. You describe the policy, the data at
 hand and the questions to answer. It says which questions these data can answer and with
 which method, estimates effects when that is possible, and describes who the policy reaches
-when a register of beneficiaries exists. A reviewer decides on every result before a
-decision-maker sees it. Everything runs on the organisation's own machines.
+when a register of beneficiaries exists. Each question ends with a text in plain words: the
+answer, how sure we are, and what cannot be concluded. No result reaches a decision-maker before
+a reviewer has accepted it.
 
-![A study read by a decision-maker: each evaluation question, its state and the results a reviewer accepted](docs/images/questions.png)
+It runs on **one evaluator's laptop** or on **an organisation's server**. A local language model,
+Gemma 4, can word the texts. It is optional, and nothing you give it leaves the machine.
+
+![An evaluation question as a decision-maker reads it: the answer in brief, what was observed, how sure we are, what cannot be concluded](docs/images/questions.png)
 
 *All screenshots show synthetic data produced by the generators shipped with the project.*
 
@@ -26,10 +30,24 @@ decision-maker sees it. Everything runs on the organisation's own machines.
 | Is it worth its cost? | Cost-effectiveness and cost-benefit, from costs that you declare |
 | What do the laws and past reports say? | Answers that quote the documents, with the article and the page |
 | What do people say about it? | Themes of open answers, with a measure of how far the coding can be trusted |
-| What should be done next? | A report by question, and recommendations followed up with an owner and a date |
+| What does it all mean, in plain words? | A text for each question, in English and French, with how sure we are and what cannot be concluded |
+| What should be done next? | Points to consider for this kind of policy, and recommendations followed up with an owner and a date |
+
+## Two ways to use it
+
+| | On your own computer | On a server |
+|---|---|---|
+| For | one evaluator, alone or with a colleague who reviews on the same computer | an organisation, with separate analysts, reviewers and decision-makers |
+| Installation | an installer for Windows, without administrator rights; a package for Mac and Linux | Docker Compose, with or without internet access |
+| Review | you may analyse and review; every report then says that the same person did both | the person who reviews is not the one who analysed |
+| Language model | a page installs Gemma 4 and tests it on your computer | the model server of your organisation |
+| Start here | [Install on your own computer](#install-on-your-own-computer) | [Install on a server](#install-on-a-server) |
+
+To look around first, on invented data: [See it in two minutes](#see-it-in-two-minutes).
 
 ## Contents
 
+- [Two ways to use it](#two-ways-to-use-it)
 - [Why PoliSight](#why-polisight)
 - [What it does not do](#what-it-does-not-do)
 - [How a study flows](#how-a-study-flows)
@@ -60,6 +78,8 @@ evaluation of public policies, applied to the Algerian start-up label scheme
   is locked with its hash and its time.
 - **Make every result accountable.** A result is a *finding*, with its evidence and its
   limits. Nothing reaches a decision-maker without a named reviewer's decision.
+- **Say how sure we are.** Each answer carries its place on a scale (solid, with reservations,
+  fragile), worked out from its evidence by written rules.
 - **Keep the data at home.** No hosted service, no telemetry, and no figure that rests on
   fewer than five units.
 - **Be reusable.** Everything specific to a policy lives in a study pack. A new policy needs a
@@ -75,8 +95,9 @@ evaluation of public policies, applied to the Algerian start-up label scheme
   An atypical case is a case to look at.
 - Its segments are not administrative categories and are not meant to become eligibility
   rules.
-- It does not need a language model. If one is used, it runs on the organisation's network,
-  only drafts or proposes, and never decides which method is valid.
+- It does not need a language model. If one is used, it runs on your computer or on the
+  organisation's network, only drafts or proposes, and never decides which method is valid nor how
+  sure we are.
 
 ## How a study flows
 
@@ -178,9 +199,14 @@ For a policy with a register of beneficiaries, with the method of the thesis:
 
 ![Overview of a run: units, segments, findings and the limits of the analysis](docs/images/overview.png)
 
+<details>
+<summary>Two more screens: the groups, and how entrants change</summary>
+
 ![Structure tab: segment shares, silhouette and stability](docs/images/structure.png)
 
 ![Dynamics tab: composition of entry cohorts over time](docs/images/dynamics.png)
+
+</details>
 
 ### Review before anyone relies on it
 
@@ -190,16 +216,29 @@ the assignment described what really happened, is each assumption plausible.
 
 ![Findings and review: a reviewer decides on each finding](docs/images/review.png)
 
-### Report by question, and follow up
+### Read each question in plain words
+
+Each evaluation question has its text, built from the accepted results. Five templates follow the
+type of question: the effect of a policy, who it reaches, another rule, costs and results,
+documents and voices.
+
+| Section | Written by |
+|---|---|
+| Answer in brief, what was observed, what to look at next | PoliSight, or a local model once a reviewer has accepted its words |
+| How sure we are, what cannot be concluded | PoliSight, always, from written rules |
+
+- The method and the interval follow each sentence on an effect, whoever wrote it.
+- When a result changes, the text that rests on it is no longer shown.
+- **Points to consider** go with each kind of policy: take-up, behaviour around a threshold, upkeep.
+  The evaluator ticks them, comments them, and chooses what the report shows.
+
+[TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) gives the templates, the scale and the points.
+
+### Report, and follow up
 
 - **Report by evaluation question**: answers in brief, from accepted results only; the policy
-  and its theory of change; the evaluation matrix; for each question the design, the results
-  and what cannot be concluded. In English and French, as HTML, Word and PDF.
-- **A text for each question**: the answer in brief, what was observed, how sure we are, what cannot
-  be concluded, what to look at next. PoliSight writes it from the accepted results, in English
-  and French, with no model needed.
-- **Points to consider** for each kind of policy: take-up, behaviour around a threshold, upkeep.
-  The evaluator ticks them, comments them, and chooses what the report shows.
+  and its theory of change; the evaluation matrix; for each question its text, the design and
+  the results. In English and French, as HTML, Word and PDF.
 - **Decision-maker's view**: what is answered, what awaits a reviewer, what the data cannot
   say. Accepted results and texts, and nothing else.
 - **Recommendations**: owner, due date, status, and every change with its author. PoliSight sends
@@ -207,25 +246,41 @@ the assignment described what really happened, is each assumption plausible.
 
 ![Decision-maker view, in French, after sign-off](docs/images/decision-maker-fr.png)
 
-### Use a local language model, if you wish
+### Let a local model word it, if you wish
 
-If the organisation runs a model on its own network (Ollama, llama.cpp server, vLLM), it can
-word the texts of the questions, draft insights and recommendations, answer from documents, code
-open answers, and propose values when a study is created. A server outside the network is refused.
-A light model on an ordinary computer is enough: PoliSight was tried with Gemma 4 E2B and E4B,
-without a graphics card.
+Gemma 4, on an ordinary computer without a graphics card, can word the texts of the questions,
+answer from your documents, and code open answers. On a server, any model that the organisation runs
+(Ollama, llama.cpp server, vLLM) does the same; a server outside the network is refused.
 
-- It receives accepted aggregate results, passages of documents, contributions without contact
-  details, and summaries of columns. Never a row of a file.
-- Every figure it writes is checked against the evidence and every quote against the text.
-  Wording that claims an unsupported effect or labels people is refused.
-- PoliSight writes the method and the interval after each of its sentences. It never writes how
-  sure we are, nor what cannot be concluded.
-- What it writes is a draft until a reviewer accepts it, and what it proposes waits for a click.
-- On your own computer, an assistant installs Gemma 4 after your yes, tests it there on invented texts, and says
-  for which uses it is good enough. PoliSight offers only those. The rest of PoliSight never downloads anything.
+![A draft of Gemma 4 E4B next to the sections that PoliSight writes: a reviewer accepts, edits or rejects each one](docs/images/draft.png)
 
-See `docs/LLM.md`.
+- **PoliSight builds, the model words.** The model receives accepted aggregate results, passages of
+  documents, contributions without contact details, and summaries of columns. Never a row of a file.
+- **Everything it writes is checked.** Every figure against the evidence, every quote against the
+  text. Wording that claims an unsupported effect or labels people is refused.
+- **It proposes, you decide.** A text is a draft until a reviewer accepts it.
+
+On your own computer, a page installs the model: it says what your computer can run, what it would
+download, from where and under which licence, and does it after your yes. It then tests the model on
+invented texts, and PoliSight offers it only for what it does well enough.
+
+![The assistant: what the computer can run, and what the model was found good enough for](docs/images/assistant.png)
+
+| Measured on four cores, 16 GB of memory, no graphics card | Gemma 4 E2B | Gemma 4 E4B |
+|---|---|---|
+| To download | 3.4 GB | 5.2 GB |
+| One text | about 30 seconds | about one minute |
+| Texts of the questions | good enough | good enough |
+| Answers from documents | read closely | good enough |
+| Coding of open answers | good enough | good enough |
+
+These verdicts come from six invented questions and a few invented texts. They are a safeguard, not a
+guarantee: a sentence can pass every check and still be badly put.
+
+Drafting insights and recommendations for a whole study is another matter. PoliSight offers it, but keep it
+for a larger model on a server: E2B missed most of what an expert expected, and gave some figures to the
+wrong group. `docs/LLM.md` explains the checks and
+their limits, and `docs/SPEC_PHASE3.md` (sections 13.1, 14.1 and 16.1) gives every measure.
 
 ### Control who sees what
 
@@ -235,6 +290,7 @@ See `docs/LLM.md`.
 | analyst | studies, plans, runs, aggregate results, preparation journal, documents, contributions, reports |
 | reviewer | names, accepts, amends or rejects each finding, signs off, accepts or rejects drafted texts |
 | decision-maker | validated findings, accepted texts and reports of signed-off runs |
+| evaluator, on a personal computer only | analyst, reviewer and administrator at once; every report says so |
 
 - Identifiers are replaced by pseudonyms. The correspondence is encrypted and kept in a vault
   apart from the analysis.
@@ -265,11 +321,19 @@ The README of a pack gives its commands, from synthetic data to a report.
 
 ## Install on your own computer
 
-For one evaluator, without a server: an installer for Windows, without administrator rights, or a package for a Mac
-and Linux. You analyse and review, and each report says that the same person did both. Files stay on the computer.
-A local language model can be added from a page, with or without internet access.
-[PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) gives the steps. No version is published yet: until then, the workflow
-`windows` of this repository keeps the latest installer.
+Windows 10 or 11, 8 GB of memory, 2 GB of free disk. No administrator rights, no Python.
+
+1. Get the installer. No version is published yet: until then, open the latest green run of the
+   [workflow `windows`](https://github.com/yacineoualid/PoliSight/actions/workflows/windows.yml) and
+   take the file `PoliSight-windows` at the bottom of its page (a GitHub account is needed).
+2. Open it. Windows may warn that it does not know the publisher: the guide says how to check the file
+   first.
+3. Start PoliSight from the menu, choose your name and a password, and add a demonstration.
+4. If you wish, open "PoliSight - language model" from the menu to add Gemma 4. For a computer without
+   internet access, prepare a USB key on another one.
+
+Your files stay on the computer. [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) gives every step, the
+protection of the disk, and the installation on a Mac or on Linux.
 
 ## See it in two minutes
 
@@ -441,12 +505,15 @@ Each promise is a test that runs on every change.
 
 ## Status
 
-Everything described here is built and tested, on synthetic data. No version is released yet
-(the code is at `0.1.0.dev0`). Two checks are still to come before a first release:
+The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
+question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
+on Windows. No version is released yet (the code is at `0.1.0.dev0`). Three checks are still to come
+before a first release:
 
 - the replication on the real data of the thesis, which only its author can run;
-- the language layer with a large model on a server: so far it was tried with two light ones
-  (`docs/SPEC_PHASE3.md` gives the measures).
+- the installer and the assistant in the hands of a person, on their own computer: so far only
+  automatic tests have used them;
+- the language layer with a large model on a server: so far it was tried with two light ones.
 
 `docs/PROGRESS.md` says where the work stands. The three specifications are `docs/SPEC.md`,
 `docs/SPEC_PHASE2.md` and `docs/SPEC_PHASE3.md`.
@@ -457,8 +524,8 @@ See `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`. Never attach real data to an
 issue. Security reports are private (`SECURITY.md`). To cite the software:
 `CITATION.cff`.
 
-The screenshots are regenerated with `web/e2e/screenshots.cjs` from two
-demonstration instances; the header of the script gives the commands.
+The screenshots are regenerated with `web/e2e/screenshots.cjs` from two demonstration instances, a
+local model and the assistant; the header of the script gives the commands.
 
 ## Licence
 
