@@ -9,6 +9,7 @@ of a section that holds none.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,8 @@ GIVEN = {
              "benefit_cost_ratio"),
     "qualitative": ("share of contributions",)}
 # Of a description: what belongs to the method and not to the population.
+# Identifiers written in a sentence: they are in `cites`, and PoliSight writes them after the sentence.
+_IDENTIFIERS = re.compile(r"\s*[(\[]\s*F-\d+(?:\s*(?:[,;]|and|et)\s*F-\d+)*\s*[)\]]")
 TECHNICAL = ("stability_", "borderline", "mean_silhouette", "atypical_cases_at_rate")
 
 
@@ -102,7 +105,18 @@ def supply(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str, context
             "language": lang, "policy_context": {}, "variables": [], "limits": [],
             "rules": {"min_cell": min_cell, "citation": "required"},
             "disclosure": {"checked": True, "min_cell": min_cell}, "question": answer["question"]}
-    return complete(body, kept, {"min_cell": float(min_cell)}), "\n".join(lines).strip()
+    evidence = complete(body, kept, {"min_cell": float(min_cell)})
+    evidence["numeric_index"] += [entry for finding in kept for entry in _in_words(finding, lang)]
+    return evidence, "\n".join(lines).strip()
+
+
+def _in_words(finding: dict[str, Any], lang: str) -> list[dict[str, Any]]:
+    """Numbers that belong to the name of an outcome or to the population: PM10, "the 6 treated places"."""
+    about = finding.get("estimand") or {}
+    said = " ".join([finding["statement"].split("”")[0].split("»")[0],
+                     written.pick(about.get("population"), lang)]) if about else ""
+    return [{"ref": f"{finding['id']}#text", "value": float(n), "unit": "", "finding": finding["id"]}
+            for n in dict.fromkeys(re.findall(r"\d+", said))]
 
 
 def answer_format(evidence: dict[str, Any], template: Template, points: list[Point],
@@ -157,7 +171,7 @@ def _read(raw: str, wanted: tuple[str, ...], points: set[str]) -> dict[str, list
                     or (name == "next" and item.get("point") not in points):
                 continue
             out.setdefault(name, []).append({
-                "text": " ".join(said.split()),
+                "text": " ".join(_IDENTIFIERS.sub("", said).split()),
                 "cites": [str(c) for c in dict.fromkeys(item["cites"])],
                 **({"point": item["point"]} if name == "next" else {})})
     return out

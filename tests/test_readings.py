@@ -351,6 +351,26 @@ def test_a_model_is_not_given_what_a_real_one_misused(reviewed: dict[str, dict[s
             assert all(f"for whom: {f['estimand']['population']['en']}" in asked for f in effects)
 
 
+@guardrails
+def test_numbers_of_a_name_or_a_population_are_no_false_alarms(reviewed: dict[str, dict[str, Any]]) -> None:
+    from polisight.llm.generate import rules_of
+    from polisight.llm.readings import _read
+
+    study = reviewed[AIR]
+    evidence, text = supply(answer_of(study, "EQ2"), study["pack"], study["min_cell"], "en", 8192) or ({}, "")
+    known = rules_of(evidence, study["pack"])
+    synthetic = next(f["id"] for f in evidence["findings"]
+                     if "6 treated places" in f["estimand"]["population"]["en"])
+    assert "PM10" in text
+    for said, passes in (("The yearly mean of particulate matter 10 fell in the 6 treated places.", True),
+                         ("The yearly mean of particulate matter 25 fell in the 6 treated places.", False),
+                         ("The yearly mean of particulate matter 10 fell in the 7 treated places.", False)):
+        assert (check({"text": said, "cites": [synthetic]}, known) == []) is passes, said
+    raw = json.dumps({"brief": [{"text": "It fell (F-0001, F-0002) in the places covered [F-0001].",
+                                 "cites": ["F-0001"]}]})
+    assert _read(raw, ("brief",), set())["brief"][0]["text"] == "It fell in the places covered."
+
+
 # ------------------------------------------------------------------ with a model
 
 
