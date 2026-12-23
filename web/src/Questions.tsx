@@ -1,15 +1,18 @@
 // What the study says on each evaluation question, and the policy as the evaluators declared it.
-import { api, type Answer, type Me, type PolicyIntake, type Theory } from "./api";
+import { useState } from "react";
+import { api, type Answer, type Me, type PolicyIntake, type Reading, type Theory } from "./api";
 import { TheoryChart } from "./charts";
 import { useI18n } from "./i18n";
-import { Async, Badge, useLoad } from "./ui";
+import { ReadingText } from "./Readings";
+import { Async, Badge, Progress, useJob, useLoad } from "./ui";
 
 const TONE: Record<Answer["state"], string> = {
   answered: "validated", awaiting: "candidate", not_credible: "rejected", not_retained: "rejected",
   unanswerable: "rejected", no_method: "rejected", pending_method: "candidate", can_be_run: "candidate",
   planned: "candidate", not_planned: "candidate" };
 
-function AnswerCard({ answer, run }: { answer: Answer; run: number }) {
+function AnswerCard({ answer, run, me, reading, onChange }:
+  { answer: Answer; run: number; me: Me; reading?: Reading; onChange: () => void }) {
   const { t, tk, pick } = useI18n();
   const shown = answer.findings.filter((finding) => finding.named);
   const described = answer.findings.length - shown.length;
@@ -19,14 +22,19 @@ function AnswerCard({ answer, run }: { answer: Answer; run: number }) {
         <div><p className="eyebrow">{answer.question} · {tk("crit_", answer.criterion)}</p><h2>{pick(answer.text)}</h2></div>
         <Badge tone={TONE[answer.state]}>{t(`state_${answer.state}`)}</Badge>
       </header>
-      {shown.map((finding) => (
-        <div key={finding.id} className={`answer answer-${finding.status}`} data-testid="answer" data-status={finding.status}>
-          <p>{pick(finding.statement)}</p>
-          <p className="muted small"><a href={`#/runs/${run}/findings`}>{finding.id}</a> · {tk("st_", finding.status)}</p>
-        </div>))}
+      {reading && <ReadingText reading={reading} run={run} me={me} onChange={onChange} />}
+      {shown.length > 0 && (
+        <details open={me.role !== "decision_maker"}>
+          <summary>{t("resultsInDetail")} ({shown.length})</summary>
+          {shown.map((finding) => (
+            <div key={finding.id} className={`answer answer-${finding.status}`} data-testid="answer" data-status={finding.status}>
+              <p>{pick(finding.statement)}</p>
+              <p className="muted small"><a href={`#/runs/${run}/findings`}>{finding.id}</a> · {tk("st_", finding.status)}</p>
+            </div>))}
+        </details>)}
       {answer.described && described > 0 && <p>{t("describedBy", { n: described })}</p>}
       {(answer.outcomes.length > 0 || answer.planned.length > 0 || answer.possible.length > 0 || answer.blocked.length > 0) && (
-        <details>
+        <details data-testid="handled">
           <summary>{t("howHandled")}</summary>
           <dl>
             {answer.outcomes.length > 0 && <><dt>{t("outcomeLabel")}</dt>
@@ -44,16 +52,38 @@ function AnswerCard({ answer, run }: { answer: Answer; run: number }) {
   );
 }
 
+/** The local model words the texts, one short request by question; nothing is shown before a reviewer accepts it. */
+function AskModel({ run, waiting, onDone }: { run: number; waiting: boolean; onDone: () => void }) {
+  const { t, lang } = useI18n();
+  const [mayWait, setMayWait] = useState(false);
+  const [job, error, start] = useJob(onDone);
+  return (
+    <section className="card" data-testid="ask-model">
+      <p>{t("askModelNote")}</p>
+      {waiting && <label className="check"><input type="checkbox" checked={mayWait} onChange={(e) => setMayWait(e.target.checked)} />{t("alsoWaiting")}</label>}
+      <Progress job={job} error={error} />
+      <div className="actions"><button type="button" disabled={job !== null} data-testid="draft-readings"
+        onClick={() => void start(() => api.draftReadings(run, lang, null, mayWait))}>{t("askModel")}</button></div>
+    </section>
+  );
+}
+
 export function QuestionsTab({ run, me }: { run: number; me: Me }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [value] = useLoad(() => api.questions(run), [run]);
+  const [texts, reload] = useLoad(() => api.readings(run, lang), [run, lang]);
+  const readings = texts.state === "ready" ? texts.data.readings : {};
   return (
     <Async value={value}>{(data) => {
       const open = data.questions.filter((q) => q.state === "unanswerable" || q.state === "no_method");
       return (
         <>
           <p className="note">{t(me.role === "decision_maker" ? "questionsNoteDecider" : "questionsNote")}</p>
-          {data.questions.map((answer) => <AnswerCard key={answer.question} answer={answer} run={run} />)}
+          {me.role !== "decision_maker" && texts.state === "ready" && texts.data.model &&
+            data.questions.some((q) => q.state === "answered" || (q.described && q.state === "awaiting")) &&
+            <AskModel run={run} waiting={data.questions.some((q) => q.described && q.state === "awaiting")} onDone={reload} />}
+          {data.questions.map((answer) => <AnswerCard key={answer.question} answer={answer} run={run} me={me}
+                                                      reading={readings[answer.question]} onChange={reload} />)}
           <p className="muted" data-testid="unanswered">{open.length === 0 ? t("allAnswerable")
             : t("unanswered", { n: open.length, list: open.map((q) => q.question).join(", ") })}</p>
         </>

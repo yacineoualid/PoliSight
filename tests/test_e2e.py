@@ -34,6 +34,8 @@ from polisight.qualitative.coding import code_corpus
 from polisight.reports import write_reports
 from polisight.synth import generate
 from polisight.synth.dz_startup_label import SyntheticStudy
+from polisight.validation.checklist import CHECKLIST
+from polisight.validation.review import record_review, reviewed_findings, sign_off
 from tests.conftest import PACK_DIR, REPO
 from tests.test_qualitative import fill
 
@@ -146,6 +148,19 @@ def test_texts_in_the_browser(tmp_path: Path) -> None:
     write_advice(load_pack(air), runs[0][1])
     write_reports(runs[0][1], load_pack(air), formats=["html"])
     assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 19
+
+
+def test_the_text_of_a_question_in_the_browser(studies: dict[str, dict[str, Any]], tmp_path: Path) -> None:
+    """Written by PoliSight, drafted by the model, decided on by a reviewer, read by a decision-maker."""
+    folder, run = PACK_DIR.parent / "reminder_letter_trial", tmp_path / "run"
+    shutil.copytree(studies[folder.name]["run"], run)
+    for finding in reviewed_findings(run)["findings"]:
+        if finding["status"] == "candidate":
+            yes = {item: {"answer": "yes", "comment": ""} for item in CHECKLIST}
+            record_review(run, finding["id"], "accepted", "reviewer",
+                          checklist=yes if finding.get("impact") else None)
+    sign_off(run, "reviewer")
+    assert _drive("readings.cjs", tmp_path, [tmp_path], [(folder, run)])["steps"] >= 18
 
 
 def test_a_study_is_created_and_worked_on_in_the_browser(tmp_path: Path) -> None:

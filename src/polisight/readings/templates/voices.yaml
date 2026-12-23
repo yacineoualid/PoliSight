@@ -1,0 +1,19 @@
+id: voices
+version: 1
+questions: [perception_and_experience, implementation, consistency_with_rules]
+title: {en: What documents and people say, fr: Ce que disent les documents et les gens}
+brief: >-
+  one or two sentences that answer the question from what the documents state and from what the contributions
+  raise
+observed: >-
+  one to three claims, one sentence each: a statement of a document, or a theme and the share of contributions
+  that raise it
+max_observed: 3
+cannot:
+  always:
+    - en: What documents state and what people say does not measure an effect.
+      fr: Ce qu'énoncent les documents et ce que disent les gens ne mesure pas un effet.
+  by_method:
+    qualitative.themes:
+      - en: A subject raised often is not always the one that matters most to those concerned.
+        fr: Un sujet souvent évoqué n'est pas toujours celui qui compte le plus pour les personnes concernées.

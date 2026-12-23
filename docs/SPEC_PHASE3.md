@@ -268,7 +268,7 @@ The full harnesses remain, for whoever chooses a model for an organisation. The 
 
 New dependency: none for `readings/`. `setup/` uses the standard library and the web libraries already present. The installer for Windows uses Inno Setup in the continuous integration; it is a build tool and is not distributed.
 
-Database: one table for the texts by question and their decisions, one for the side list. Schema version 4.
+Database: one table for the texts by question and their decisions, one for the side list. Schema version 4. (Done otherwise: M16-1.)
 
 ---
 
@@ -358,3 +358,34 @@ A language layer that works with a real Gemma. No new dependency, no change of t
 
 Being produced; added here before the pull request.
 
+
+---
+
+## 14. Decisions taken during milestone 16
+
+Texts by evaluation question. No new dependency.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M16-1 | Where texts are kept: **departs from section 8** | In files next to the run (`readings/texts.json`, `readings/points.json`), as the decisions on results and the drafts already are. No table, and the database stays at version 3 | The command line and the reports work without a database, and the texts belong to a run. Two people who write at once do not lose each other's work: a lock, and a file replaced whole |
+| M16-2 | When a text falls | A text keeps the identity of the results it was written from: their number and the hash of their content, as for review decisions. When one of them changes, or another is accepted for the same question, PoliSight's own sentences come back and the text has to be drafted again | Section 6.5 |
+| M16-3 | Sentences in files | Templates, points and every sentence that PoliSight writes are YAML files in `src/polisight/readings/`, in both languages. `docs/TEXTS_BY_QUESTION.md` is built from them, and a test checks that it is up to date | The author can read and correct them without reading code |
+| M16-4 | The scale | Solid, with reservations, fragile. The lowest step of the reasons found. **Submitted to the author**, as section 12 says | Never higher than "with reservations": a simulation (nobody changes behaviour in it), a cost with entered figures, a document (it says what is provided for), contributions (those who answer are not everybody), an effect that was not detected |
+| M16-5 | One sentence added by the template | By method when it has its own, otherwise a general one. Dropped where the method already states it among its limits | Near a threshold, the limit and the sentence said the same thing twice |
+| M16-6 | What the model receives: **added after reading real drafts** | The effect and the number of units; not the smallest detectable effect, the parts of a time series, nor the bounds, which PoliSight writes. The estimate only when an effect was detected. What the effect is, for whom and when, in lines of their own. The years that a cost counts. The title of the policy, not its description | With E2B, sentences passed every check and misled: the detectable effect was given as the estimate (1.1 for 4), the change of slope as a result, the estimate of an undetected effect as the answer, "over one year" for a cost over six, and a fact of the description was attributed to a decree |
+| M16-7 | A single result | "What was observed" is not asked for: it could only repeat the answer | Seen in the same drafts |
+| M16-8 | Mention after a suggestion | Identifiers alone when the sentence passes the checks without the mention; the full mention otherwise | "Document who received the letter" does not need an interval |
+| M16-9 | Draft before the results are accepted | For descriptive results only, on request. The draft cannot be accepted before the results. An effect is never worded before it is accepted | Section 6.1, and the rule on effects |
+| M16-10 | Figures | Rounded in one place: one decimal from 1, none from 100, two significant figures below 1, the same decimals for both bounds. The detailed results keep three decimals | Section 6.2 |
+| M16-11 | Decision-maker's page | The text first; the detailed results are folded, with their number | They repeated the text line by line |
+| M16-12 | Limit "expert review has not taken place" | Removed from a result once somebody decided on it, and from the study once the review is signed off: screens, reports, material of the model | It was still printed in the reports after review, where it was false. Older than this milestone |
+| M16-13 | Points kept from one run to the next | A new run of the study starts with the notes of the one before it | Section 6.5: "they stay with the study" |
+| M16-14 | The group of an effect | Written in words, also after the sentence: `rural_school=0` is "not “rural school”" (0 and 1 are read as without and with) | E2B wrote "rural schools" for the schools that are not: right figure, opposite meaning. "Rural school: no" was still misread once. The reader sees the group next to the sentence |
+| M16-15 | False alarms | Numbers that belong to the name of an outcome ("PM10") or to a population ("the 6 treated places") may be written. Identifiers written inside a sentence are removed: they are in the citation, and PoliSight writes them | Three correct sentences out of the first ten were refused |
+| M16-16 | "No effect" | A sentence that says that there is no effect is refused in every generated text, and in what a reviewer edits, whatever it cites: "had no effect", "n'a eu aucun effet", "without effect". "No effect was detected" is the form asked for | E2B wrote it twice in French after a right sentence. The older checks let negated forms pass, by design |
+| M16-17 | Names of figures | In words, with the direction of an effect. A total cost cited as the cost of one unit is refused | E2B gave 4.8 million as the cost of one more student; E4B wrote "lowered by -4.3" |
+| M16-18 | A suggestion may ask | "Examine whether they would have done the same without it" is accepted in "What to look at next" only | It is a point of PoliSight's own list, and was refused as an unsupported claim |
+
+### 14.1 Claims kept on real models
+
+Being produced; added here before the pull request.

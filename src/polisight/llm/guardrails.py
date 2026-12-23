@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from polisight.llm.effects import refusal
+from polisight.llm.effects import denied, refusal
 from polisight.llm.evidence import MUST_SAY
 from polisight.llm.lint import causal_issues, labelling_issues
 from polisight.llm.numbers import Number, extract, mask_identifiers, matches
@@ -156,8 +156,10 @@ def figure_violations(text: str, cites: Sequence[str], rules: Rules) -> list[Vio
     return out
 
 
-def check_item(item: _Item, rules: Rules, position: int | None = None) -> list[Violation]:
-    """Checks 2 to 7 on one validated item."""
+def check_item(item: _Item, rules: Rules, position: int | None = None, *,
+               mentioned: bool = False) -> list[Violation]:
+    """Checks 2 to 7 on one validated item. `mentioned`: PoliSight writes after each claim what has to be
+    read with the result that it cites (`readings/rules.py`)."""
     found: list[Violation] = []
     citeable = rules.finding_ids | (rules.limit_ids if rules.task == "limits" else set())
     refs = {e["ref"]: e["finding"] for e in rules.index}
@@ -191,7 +193,7 @@ def check_item(item: _Item, rules: Rules, position: int | None = None) -> list[V
                                                f"exploratory effect or a scenario cannot support a "
                                                f"recommendation: {artefacts}"))
 
-    for claim in item.claims_list():
+    for claim in [] if mentioned else item.claims_list():
         for phrase in sorted({rules.must_say[c] for c in claim.cites if c in rules.must_say}):
             if not any(words in claim.text.lower() for words in MUST_SAY[phrase]):
                 found.append(Violation("condition", f"the claim cites a {MUST_SAY[phrase][0]} and does not "
@@ -199,10 +201,13 @@ def check_item(item: _Item, rules: Rules, position: int | None = None) -> list[V
 
     for text, cites in item.units():                                            # 3-6
         found.extend(figure_violations(text, cites, rules))
+        absent = denied(text)
+        if absent:
+            found.append(Violation("causal", absent))
         causal = causal_issues(text, rules.policy_terms)
         if causal and rules.effects:
             figures = [ref for claim in item.claims_list() if claim.text == text for ref in claim.figures]
-            why = refusal(text, cites, figures, rules.effects)
+            why = refusal(text, cites, figures, rules.effects, mentioned=mentioned)
             causal = [] if why is None else [replace(i, detail=why) for i in causal]
         found.extend(Violation(i.rule, f"{i.detail}: \"{i.excerpt}\"")
                      for i in causal + labelling_issues(text))

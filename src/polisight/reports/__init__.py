@@ -63,7 +63,7 @@ def write_reviewed_reports(run_dir: Path, pack: Pack, languages: list[str] | Non
     if doc["signoff"] is None:
         raise ReportError("the review of this run is not signed off")
     bundle = build_exports(run_dir, pack, write=False)      # same protected tables, nothing rewritten
-    bundle.findings, bundle.signoff = doc["findings"], doc["signoff"]
+    bundle.findings, bundle.signoff, bundle.limits = doc["findings"], doc["signoff"], doc["limits"]
     bundle.accepted_texts = list(accepted_texts or [])
     folder = run_dir / REVIEWED_DIR
     files: dict[str, str] = {}

@@ -22,6 +22,7 @@ from polisight.core.evaluation import EvaluationSpec
 from polisight.core.migrate import upgrade_pack
 from polisight.core.policy import PolicySpec
 from polisight.core.registry import sha256_files
+from polisight.readings.template import ReadingSpec
 
 SCHEMA_VERSION = 2  # version 1 files are upgraded in memory (core/migrate.py)
 MIN_CELL_FLOOR = 5
@@ -369,6 +370,7 @@ class Pack(_Model):
     counterfactual: CounterfactualSpec = CounterfactualSpec()
     economics: EconomicsSpec = EconomicsSpec()
     review: ReviewSpec = ReviewSpec()
+    readings: ReadingSpec = ReadingSpec()
 
     # Set by `load_pack`.
     root: Path = Field(default=Path("."), exclude=True)

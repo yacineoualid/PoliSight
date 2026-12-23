@@ -14,8 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from polisight.core.pack import Pack
-from polisight.evaluation.answers import by_question
-from polisight.evaluation.matrix import build_matrix
+from polisight.evaluation.answers import answers_of
 from polisight.llm.client import LLMConfig
 from polisight.llm.generate import released_drafts
 from polisight.methods.registry import load_registry
@@ -57,6 +56,7 @@ class Tools:
     home: Path
     uploads: bool                                   # whether files can be sent from the browser
     model: Callable[[], LLMConfig | None]           # the model server, when one is configured
+    refresh: Callable[[Run], None]                  # writes the reports after review again, once signed off
 
     @staticmethod
     def seed_of(run: Run) -> int:
@@ -83,12 +83,8 @@ def add_study_views(app: FastAPI, tools: Tools) -> None:
         theory = pack.evaluation.theory_of_change.model_dump(mode="json")
         if not pack.evaluation.questions:
             return {"policy": policy, "theory": theory, "questions": []}
-        path = directory / "evaluation" / "advice.json"
-        advice = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-        methods = load_registry()
-        doc = reviewed_findings(directory)
-        answers = by_question(pack, build_matrix(pack, methods, directory), doc["findings"], advice)
-        titles = {spec.id: dict(spec.title) for spec in methods.specs()}
+        answers, _ = answers_of(pack, directory)
+        titles = {spec.id: dict(spec.title) for spec in load_registry().specs()}
         # A decision-maker sees accepted results; the state of a question says when others await a decision.
         only = {"validated"} if user.role == "decision_maker" else {"validated", "candidate", "not_credible"}
         for answer in answers:

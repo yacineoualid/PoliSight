@@ -36,6 +36,21 @@ _WIDER = re.compile(
     r"|\ball (?:citizens|people|units)\b|\bthe country\b"
     r"|\btoute la population\b|\bensemble de la population\b|\btout le pays\b"
     r"|\btous les (?:citoyens|habitants)\b", _I)
+# An effect said to be absent. Nothing here can prove that: a study detects an effect, or does not detect one.
+_SEEN = r"(?:detected|found|observed|measured|established|shown)"
+_VU = r"(?:détecté|observé|mesuré|établi|constaté|trouvé)"
+_ABSENT = re.compile(
+    r"\b(?:had|has|have|having|with|shows?|showed|produce[sd]?|is|was|are|were) no (?:\w+ )?"
+    r"(?:effect|impact)s?\b"
+    rf"(?! (?:(?:was|were|is|has been|have been|could be|that could be) )?{_SEEN}\b)"
+    r"|\b(?:did|does|do) not (?:have|produce|show) (?:an?|any) (?:\w+ )?(?:effect|impact)s?\b"
+    r"|\bwithout (?:an?|any) (?:effect|impact)s?\b|\b(?:is|was|were|proved) ineffective\b"
+    r"|\bn['’](?:y )?(?:a|ont|avait|avaient|aura)(?: eu)? (?:pas|aucun|aucune)(?: eu)? (?:d['’])?"
+    rf"(?:effet|impact|incidence)s?\b(?! {_VU})"
+    r"|\bsans (?:aucun )?(?:effet|impact)\b|\b(?:est|était|sont|été) inefficaces?\b", _I)
+_NOT_PROOF = re.compile(
+    r"\bnot (?:mean|prove|imply|show|a proof)\b|\bcannot (?:conclude|say|prove)\b|\bwhether\b"
+    r"|\bne (?:signifie|prouve|veut|montre|permet) pas\b|\bne prouve\b|\bsi\b", _I)
 _YEAR = re.compile(r"(?<![\d.,])(?:19|20)\d{2}(?![\d.,]\d)")
 
 
@@ -63,34 +78,51 @@ def _states(value: float | None, text: str) -> bool:
                for number in extract(text) for reading in number.readings)
 
 
-def refusal(text: str, cites: Sequence[str], figures: Sequence[str], effects: dict[str, dict[str, Any]]
-            ) -> str | None:
-    """Why causal wording is not allowed in this claim, or None when it is."""
+def denied(text: str) -> str | None:
+    """Why a sentence may not say that there is no effect, or None when it does not say so."""
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        found = _ABSENT.search(sentence)
+        if found and not _NOT_PROOF.search(sentence[:found.start()]):
+            return (f"\"{found.group(0)}\": nothing here proves that there is no effect. Write that no "
+                    "effect was detected")
+    return None
+
+
+def refusal(text: str, cites: Sequence[str], figures: Sequence[str], effects: dict[str, dict[str, Any]],
+            *, mentioned: bool = False) -> str | None:
+    """Why causal wording is not allowed in this claim, or None when it is.
+
+    `mentioned`: PoliSight writes the design, the interval and "no effect detected" after the claim, from the
+    result that it cites (docs/SPEC_PHASE3.md, section 6.2). The claim as displayed then holds them; what the
+    model wrote is still judged on its direction, its population and its period.
+    """
     cited = [effects[c] for c in cites if c in effects]
     if not cited:
         return "an effect may be stated only in a claim that cites a validated impact finding"
     reasons = []
     for e in cited:
-        reason = _against(text, figures, e)
+        reason = _against(text, figures, e, mentioned)
         if reason is None:
             return None
         reasons.append(reason)
     return reasons[0]
 
 
-def _against(text: str, figures: Sequence[str], e: dict[str, Any]) -> str | None:
+def _against(text: str, figures: Sequence[str], e: dict[str, Any], mentioned: bool = False) -> str | None:
     if not e["validated"]:
         return "the impact finding cited has not been validated"
     # "the randomised experiment" names "a randomised experiment".
-    if not any(label and _ARTICLE.sub("", label).lower() in text.lower() for label in e["design"].values()):
+    if not mentioned and not any(
+            label and _ARTICLE.sub("", label).lower() in text.lower() for label in e["design"].values()):
         return "the claim does not name the design of the finding, in its own words"
-    if not all(ref in figures or _states(value, text)
-               for ref, value in zip(e["interval_refs"], e["interval"], strict=True)):
+    if not mentioned and not all(
+            ref in figures or _states(value, text)
+            for ref, value in zip(e["interval_refs"], e["interval"], strict=True)):
         return "the claim does not give both bounds of the interval"
     words = _NEUTRAL.sub(" ", text)
     up, down = bool(_UP.search(words)), bool(_DOWN.search(words))
     if not e["detected"]:
-        if not NOT_DETECTED.search(text) or up or down:
+        if (not mentioned and not NOT_DETECTED.search(text)) or up or down:
             return "no effect was detected: the claim must say so, and give no direction"
     elif e["estimate"] is not None and up != down and up != (e["estimate"] > 0):
         return "the direction stated is not that of the estimate"

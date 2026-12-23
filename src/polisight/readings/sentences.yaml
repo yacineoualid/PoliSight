@@ -1,0 +1,217 @@
+# Sentences that PoliSight writes itself in the texts by question. Words in braces are filled in.
+
+# The answer in brief, when no model words it
+detected:
+  en: 'An effect was detected on “{outcome}”{group}: {value}.'
+  fr: 'Un effet a été détecté sur « {outcome} »{group} : {value}.'
+undetected:
+  en: No effect was detected on “{outcome}”{group}.
+  fr: Aucun effet n'a été détecté sur « {outcome} »{group}.
+moves:
+  en: With the rule “{rule}”, {enter} units would enter and {leave} would leave.
+  fr: Avec la règle « {rule} », {enter} unités entreraient et {leave} sortiraient.
+groups:
+  en: 'The population divides into {n} groups. The largest, {largest}, holds {most} % of the units; the smallest,
+    {smallest}, {least} %.'
+  fr: 'La population se divise en {n} groupes. Le plus grand, {largest}, réunit {most} % des unités ; le plus petit,
+    {smallest}, {least} %.'
+profile:
+  en: 'Group {group} holds {size} % of the units. Most frequent in it: {what}, for {share} % of them.'
+  fr: 'Le groupe {group} réunit {size} % des unités. Le plus fréquent dans ce groupe : {what}, pour {share} % d''entre
+    elles.'
+atypical:
+  en: '{n} units ({share} %) differ markedly from those of their group. They deserve a case-by-case look; being
+    atypical is neither a fault nor a failure.'
+  fr: '{n} unités ({share} %) diffèrent nettement de celles de leur groupe. Elles méritent un examen au cas par cas ;
+    être atypique n''est ni une faute ni un échec.'
+costs_more:
+  en: ' The cost would change by {value} {currency}.'
+  fr: ' Le coût varierait de {value} {currency}.'
+per_unit:
+  en: 'The cost is {value} {currency} per {unit} (range {low} to {high}).'
+  fr: 'Le coût est de {value} {currency} par {unit} (de {low} à {high}).'
+no_per_unit:
+  en: 'No cost per {unit} can be given: the effect it would rest on does not allow one. In total, {value} {currency}
+    were spent.'
+  fr: 'Aucun coût par {unit} ne peut être donné : l''effet sur lequel il reposerait ne le permet pas. Au total, {value}
+    {currency} ont été dépensés.'
+threshold:
+  en: ' The threshold declared is {value}.'
+  fr: ' Le seuil déclaré est de {value}.'
+net:
+  en: 'The net value is {value} {currency} (range {low} to {high}): {ratio} is gained for 1 spent.'
+  fr: 'La valeur nette est de {value} {currency} (de {low} à {high}) : {ratio} est gagné pour 1 dépensé.'
+theme:
+  en: '“{name}” is raised in {share} % of the contributions.'
+  fr: '« {name} » est évoqué dans {share} % des contributions.'
+themes:
+  en: 'The subjects raised most are: {list}.'
+  fr: 'Les sujets les plus évoqués sont : {list}.'
+
+# Mentions written after a claim, by rules or by a model
+with:
+  en: '“{name}”'
+  fr: '« {name} »'
+without:
+  en: 'not “{name}”'
+  fr: 'hors « {name} »'
+interval:
+  en: 95 % interval {low} to {high}{unit}
+  fr: 'intervalle à 95 % : {low} à {high}{unit}'
+none:
+  en: no effect detected
+  fr: aucun effet détecté
+static:
+  en: static simulation
+  fr: simulation statique
+scenario:
+  en: 'scenario: the effect is an assumption'
+  fr: 'scénario : l''effet est une hypothèse'
+frame:
+  en: '{years}, {who}, prices of {price_year}, discounted at {rate} %'
+  fr: '{years}, {who}, prix de {price_year}, actualisation à {rate} %'
+public_budget:
+  en: public budget
+  fr: budget public
+society:
+  en: society as a whole
+  fr: ensemble de la société
+contributions:
+  en: share of the contributions, not of the population
+  fr: part des contributions, non de la population
+
+# How sure we are
+design_F:
+  en: 'Method: {design}. The way the policy is assigned allows it.'
+  fr: 'Méthode : {design}. Le mode d''attribution de la politique le permet.'
+design_C:
+  en: 'Method: {design}. It rests on assumptions that the data cannot prove.'
+  fr: 'Méthode : {design}. Elle repose sur des hypothèses que les données ne peuvent pas prouver.'
+sample:
+  en: '{treated} units covered are compared with {others}.'
+  fr: '{treated} unités couvertes sont comparées à {others}.'
+whom:
+  en: 'For whom: {population}.'
+  fr: 'Pour qui : {population}.'
+could:
+  en: An effect of at least {value} would probably have been detected.
+  fr: Un effet d'au moins {value} aurait probablement été détecté.
+undecided:
+  en: 'The interval contains zero: the data do not tell whether the effect is positive or negative.'
+  fr: 'L''intervalle contient zéro : les données ne disent pas si l''effet est positif ou négatif.'
+checks:
+  en: '{good} of {all} checks passed.'
+  fr: '{good} contrôles sur {all} sont satisfaits.'
+notice:
+  en: 'To keep in mind: {list}.'
+  fr: 'À garder à l''esprit : {list}.'
+planned:
+  en: The analysis was planned before the results were seen.
+  fr: L'analyse était prévue avant de voir les résultats.
+unplanned:
+  en: 'The analysis was not planned in advance: it is exploratory.'
+  fr: 'L''analyse n''était pas prévue à l''avance : elle est exploratoire.'
+agree:
+  en: Several methods were used, and their intervals overlap.
+  fr: Plusieurs méthodes ont été utilisées, et leurs intervalles se recoupent.
+disagree:
+  en: 'Several methods were used, and they do not agree: at least one assumption fails.'
+  fr: 'Plusieurs méthodes ont été utilisées, et elles ne concordent pas : une hypothèse au moins n''est pas
+    tenable.'
+stable:
+  en: The groups are found again when the data are resampled.
+  fr: Les groupes se retrouvent quand on rééchantillonne les données.
+overlap:
+  en: 'The groups overlap: some units are between two of them.'
+  fr: 'Les groupes se chevauchent : certaines unités sont entre deux.'
+no_groups:
+  en: No stable division into groups was found.
+  fr: Aucune division stable en groupes n'a été trouvée.
+counted:
+  en: Entrants and leavers are counted in the data, not estimated.
+  fr: Les entrées et les sorties sont comptées dans les données, non estimées.
+behaviour:
+  en: The calculation supposes that nobody changes what they do, which cannot be checked.
+  fr: Le calcul suppose que personne ne change ce qu'il fait, ce qui ne peut pas être vérifié.
+sampled:
+  en: The counts come from a survey, and have its sampling error.
+  fr: Les effectifs viennent d'une enquête, et en ont l'erreur d'échantillonnage.
+assumed_take_up:
+  en: The share of those entitled who would take part is an assumption.
+  fr: La part des ayants droit qui participeraient est une hypothèse.
+narrow:
+  en: 'The data hold only those who benefit now: who else would enter is not known.'
+  fr: 'Les données ne contiennent que les bénéficiaires actuels : on ne sait pas qui d''autre entrerait.'
+from_effect:
+  en: It rests on an effect that a reviewer accepted, and cannot be surer than that effect.
+  fr: Il repose sur un effet qu'un relecteur a accepté, et ne peut pas être plus sûr que cet effet.
+from_assumption:
+  en: 'The effect was entered by hand: this is a scenario.'
+  fr: 'L''effet a été saisi à la main : c''est un scénario.'
+entered:
+  en: '{n} figures were entered by hand, each with its source.'
+  fr: '{n} chiffres ont été saisis à la main, chacun avec sa source.'
+quoted:
+  en: Each statement quotes the document, and the quotation was checked.
+  fr: Chaque énoncé cite le document, et la citation a été vérifiée.
+provided:
+  en: A document says what is provided for. What is done was not observed.
+  fr: Un document dit ce qui est prévu. Ce qui est fait n'a pas été observé.
+answered_only:
+  en: Only those who answered are heard.
+  fr: Seules les personnes qui ont répondu sont entendues.
+kappa:
+  en: A person and the model coded the same contributions; their agreement (kappa) goes from {low} to {high}.
+  fr: Une personne et le modèle ont codé les mêmes contributions ; leur accord (kappa) va de {low} à {high}.
+no_credible:
+  en: No credible result
+  fr: Aucun résultat crédible
+failed:
+  en: 'Failed: {list}.'
+  fr: 'Échec : {list}.'
+
+# Questions without an answer
+state_unanswerable:
+  en: The data declared do not allow an answer.
+  fr: Les données déclarées ne permettent pas de répondre.
+state_no_method:
+  en: No method of this version answers this type of question.
+  fr: Aucune méthode de cette version ne répond à ce type de question.
+state_pending_method:
+  en: A method would fit, and is not installed.
+  fr: Une méthode conviendrait, et n'est pas installée.
+state_can_be_run:
+  en: The question has not been worked on yet.
+  fr: La question n'a pas encore été traitée.
+state_planned:
+  en: The analysis is planned and has not been run yet.
+  fr: L'analyse est prévue et n'a pas encore été exécutée.
+state_not_planned:
+  en: No analysis is planned for this question.
+  fr: Aucune analyse n'est prévue pour cette question.
+state_awaiting:
+  en: Results await the decision of a reviewer.
+  fr: Des résultats attendent la décision d'un relecteur.
+state_not_credible:
+  en: No result is credible enough to answer.
+  fr: Aucun résultat n'est assez crédible pour répondre.
+state_not_retained:
+  en: The reviewer did not retain the results.
+  fr: Le relecteur n'a pas retenu les résultats.
+remedy:
+  en: 'What would allow it:'
+  fr: 'Ce qui le permettrait :'
+
+# What cannot be concluded
+broken:
+  en: '{ids}: failed a decisive check. Shown for transparency; no conclusion can rest on it.'
+  fr: '{ids} : échec à un contrôle décisif. Montré par transparence ; aucune conclusion ne peut s''y appuyer.'
+undetected_not_none:
+  en: '{ids}: no effect was detected. This is not a proof that there is none.'
+  fr: '{ids} : aucun effet n''a été détecté. Cela ne prouve pas qu''il n''y en a pas.'
+outside_plan:
+  en: '{ids}: outside the locked analysis plan. To be read as exploratory.'
+  fr: '{ids} : hors du plan d''analyse verrouillé. À lire comme exploratoire.'
+unreviewed:
+  en: '{ids}: not accepted by a reviewer yet.'
+  fr: '{ids} : pas encore accepté par un relecteur.'

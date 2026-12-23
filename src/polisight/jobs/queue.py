@@ -19,21 +19,24 @@ from sqlalchemy import select
 from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
+from polisight.evaluation.answers import answers_of
 from polisight.evaluation.plan import run_lock
 from polisight.library.answers import ask
 from polisight.library.store import Library
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.generate import draft_tasks
+from polisight.llm.readings import draft_readings
 from polisight.methods.runner import run_methods, start_findings
 from polisight.prep.pipeline import prepare
 from polisight.prep.privacy import KEY_FILE, Vault
 from polisight.prep.review import read_decisions
 from polisight.qualitative.coding import code_corpus, propose
+from polisight.readings.store import carry_points
 from polisight.reports import REVIEWED_DIR, write_reports
 from polisight.store.db import Database, Job, Run, Setting, Study, now
 
 LLM_SETTING = "llm"
-STOPPABLE = ("draft", "texts")      # work made of requests to the model, saved one by one
+STOPPABLE = ("draft", "texts", "readings")      # work made of requests to the model, saved one by one
 
 
 def enqueue(db: Database, kind: str, run_pk: int, actor: str, **params: Any) -> int:
@@ -111,6 +114,16 @@ def _decisions(db: Database, run: Run) -> dict[str, dict[str, str]]:
     return {}
 
 
+def _keep_notes(db: Database, run: Run) -> None:
+    """The evaluator's notes on the points of each question stay with the study, from one run to the next."""
+    with db.session() as session:
+        before = session.scalar(select(Run).where(
+            Run.study_id == run.study_id, Run.id < run.id,
+            Run.status == "done").order_by(Run.id.desc()).limit(1))
+    if before is not None:
+        carry_points(Path(before.directory), Path(run.directory))
+
+
 def _texts(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
     """Work on documents and contributions: questions, codebook, coding, and the findings they give."""
     run_dir, action = Path(run.directory), params["action"]
@@ -141,6 +154,7 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
     _set(db, job_id, step="prepare")
     prepared = prepare(pack, Path(study.data_dir), run_dir, vault, mode="product",
                        seed=params.get("seed"), decisions=_decisions(db, run) if pack.linkage else None)
+    _keep_notes(db, run)
     analysed: dict[str, Any] = {}
     if pack.has_registry:
         _set(db, job_id, step="analyse")
@@ -193,6 +207,22 @@ def _draft(db: Database, job_id: int, run: Run, study: Study, params: dict[str, 
             "fallbacks": sum(g.outcome == "fallback" for g in generations)}
 
 
+def _readings(db: Database, job_id: int, run: Run, study: Study, params: dict[str, Any]) -> dict[str, Any]:
+    """Texts by evaluation question: one short request by question that has results to rest on."""
+    config = llm_config(db)
+    if config is None:
+        raise RuntimeError("no model server is configured (administration, language model)")
+    pack, run_dir = load_pack(study.pack_path), Path(run.directory)
+    _set(db, job_id, step="readings")
+    min_cell = json.loads((run_dir / "exports" / "manifest.json").read_text(encoding="utf-8"))["min_cell"]
+    done = draft_readings(run_dir, pack, Client(config), answers_of(pack, run_dir)[0], int(min_cell),
+                          params.get("language", "en"), params.get("questions"),
+                          may_wait=bool(params.get("may_wait")), progress=_reporter(db, job_id, "readings"))
+    return {"questions": len(done), "sections": sum(len(d["drafts"]) for d in done),
+            "refused": sum(d["refused_first"] for d in done),
+            "errors": [d["error"] for d in done if d["error"]]}
+
+
 def run_next(db: Database) -> bool:
     """Claim and run the oldest queued job. Returns False when the queue is empty."""
     with db.session() as session:
@@ -208,7 +238,8 @@ def run_next(db: Database) -> bool:
         if kind == "run":
             run.status = "running"
     try:
-        work = {"run": _run_study, "impact": _impact, "texts": _texts}.get(kind, _draft)
+        work = {"run": _run_study, "impact": _impact, "texts": _texts,
+                "readings": _readings}.get(kind, _draft)
         result = work(db, job_id, run, study, params)
         status, error = "done", ""
     except JobStopped:

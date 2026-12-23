@@ -33,6 +33,7 @@ from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
 from polisight.api.drafts import add_drafts
 from polisight.api.plans import add_plans
+from polisight.api.readings import add_readings
 from polisight.api.study_views import Tools, add_study_views
 from polisight.api.texts import add_texts
 from polisight.core.pack import Pack, PackError, load_pack
@@ -744,8 +745,9 @@ def create_app(settings: Settings) -> FastAPI:
 
     tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
                   study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
-                  model=lambda: llm_config(db))
+                  model=lambda: llm_config(db), refresh=refresh_reviewed_reports)
     add_study_views(app, tools)
+    add_readings(app, tools)
     add_drafts(app, tools)
     add_texts(app, tools)
     add_plans(app, tools)

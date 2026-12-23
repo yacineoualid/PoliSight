@@ -118,7 +118,8 @@ The fourth filter of the method is yours: no finding is validated without you.
 4. If texts were drafted by the local model, read each draft next to its
    evidence and accept or reject it. Automatic checks have already compared
    every figure with the findings and refused causal wording, but a draft
-   stays a draft until you accept it.
+   stays a draft until you accept it. The texts of the evaluation questions are decided on
+   in the tab *Questions*: see "The text of a question" below.
 
 An effect (a finding that names an evaluation design) is reviewed with more care. Read its
 interval, its diagnostics and its assumptions, then answer the seven questions of the
@@ -262,6 +263,50 @@ reviewer. *How the question was handled* gives the design, the verdict of the ad
 no answer is possible, the data that would allow one. The tab *Policy* shows what the
 evaluators declared, with the theory of change: hypotheses, not results.
 
+### The text of a question
+
+Under each question that has an accepted answer, the application gives a short text in five sections:
+
+| Section | Written by |
+|---|---|
+| Answer in brief | PoliSight, or the local model once a reviewer accepted its text |
+| What was observed | the same |
+| How sure we are | PoliSight, always |
+| What cannot be concluded | PoliSight, always |
+| What to look at next | PoliSight, or the local model once a reviewer accepted its text |
+
+These texts exist without any model. In small print after each sentence, PoliSight writes the method, the
+interval and the identifier of the result. It does so for the sentences of the model too: a sentence never
+travels without them.
+
+**How sure we are** has three steps. They speak of the evidence, never of the policy:
+
+- **Solid**: an effect was detected by a method that the way of assigning the policy allows, every check
+  passed, and the analysis was planned; or the groups found in a population are stable and distinct.
+- **With reservations**: the method rests on assumptions that the data cannot prove, a check gave a warning,
+  or no effect was detected. A simulation, a cost, a document or a consultation is never higher than this.
+- **Fragile**: the analysis was not planned, several methods disagree, or the effect is an assumption.
+
+The reasons are listed under the step. `docs/TEXTS_BY_QUESTION.md` gives the whole scale.
+
+**With a local model**, an analyst or a reviewer presses *Draft the texts with the local model*. The model
+receives the accepted results of one question at a time. Then a reviewer decides on each section:
+
+- **Accept**: the text replaces PoliSight's, in the application and in the reports.
+- **Edit**: change the sentences, then save. They go through the same checks as those of the model.
+- **Reject**, or *Withdraw this text* later: PoliSight's own sentences come back.
+
+When a result that a text rests on changes, the text is no longer shown and has to be drafted again. Texts are
+drafted in the language of the screen; the other language keeps PoliSight's sentences until a text is accepted
+in it.
+
+**Points to consider** are questions that this kind of policy calls for: take-up, behaviour around a threshold,
+upkeep of what was built. Tick those you looked at and add a comment. They stay with the study from one run to
+the next, and enter the report only when you tick *Put it in the report*. Under "What to look at next", a
+reviewer can turn a point into a recommendation: its results are attached.
+
+### Recommendations
+
 **Recommendations** are followed up on a page of their own, in the top menu:
 
 - an analyst or a reviewer presses **Follow up** on a recommendation of the local model that a
@@ -278,7 +323,8 @@ When a result is no longer accepted, the recommendations that rested on it say s
 ## Reports
 
 When the study declares evaluation questions, the report follows them, and its first chapter
-gives the answers in brief, from accepted results only.
+gives the answers in brief, from accepted results only. Under each question comes its text, with who wrote it,
+then the results in detail.
 
 Each run produces a report in English and French, as a self-contained web
 page, a Word document and, where the server has the PDF library, a PDF. The

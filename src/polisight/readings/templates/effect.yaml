@@ -1,0 +1,42 @@
+id: effect
+version: 1
+questions: [effect_on_outcome, effect_heterogeneity, persistence]
+title: {en: Effect of the policy, fr: Effet de la politique}
+brief: >-
+  one or two sentences that answer the question: whether an effect was detected on the main outcome, in which
+  direction, and its size in the unit of the outcome
+observed: >-
+  one to three claims, one sentence each: the main result, then the other outcomes or groups when they add
+  something
+max_observed: 3
+# `cannot`: one sentence by method, or the general one. What a method already states among its limits is not
+# repeated here.
+cannot:
+  always:
+    - en: An effect on the outcomes that were measured says nothing of the others.
+      fr: Un effet sur les résultats mesurés ne dit rien des autres.
+  by_method:
+    impact.experiment:
+      - en: The result holds for the units that were drawn, in the conditions of the trial.
+        fr: Le résultat vaut pour les unités tirées au sort, dans les conditions de l'essai.
+    impact.matching:
+      - en: Units are compared on what the files record. A difference that no file records can explain part of
+          the result.
+        fr: Les unités sont comparées sur ce que les fichiers enregistrent. Une différence qu'aucun fichier
+          n'enregistre peut expliquer une partie du résultat.
+    impact.did:
+      - en: Nobody can observe how the units covered would have evolved without the policy. The comparison takes
+          the place of that evolution.
+        fr: Personne ne peut observer comment les unités couvertes auraient évolué sans la politique. La
+          comparaison tient lieu de cette évolution.
+    impact.staggered:
+      - en: Nobody can observe how the units covered would have evolved without the policy. Those not covered
+          yet take the place of that evolution.
+        fr: Personne ne peut observer comment les unités couvertes auraient évolué sans la politique. Celles
+          qui ne sont pas encore couvertes tiennent lieu de cette évolution.
+    impact.synthetic_control:
+      - en: The result holds for the places studied. It cannot be extended to others.
+        fr: Le résultat vaut pour les lieux étudiés. Il ne peut pas être étendu à d'autres.
+    impact.its:
+      - en: Anything else that changed at the same date is mixed with the policy.
+        fr: Tout ce qui a changé à la même date se confond avec la politique.

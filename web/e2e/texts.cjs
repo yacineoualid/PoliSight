@@ -80,7 +80,7 @@ async function main() {
   await page.waitForSelector('[data-question="EQ1"][data-state="answered"]');
   const blocked = page.locator('[data-question="EQ3"]');
   expect(await blocked.getAttribute("data-state") === "unanswerable", "a question without a possible answer says so");
-  await blocked.locator("summary").click();
+  await blocked.locator('[data-testid="handled"] summary').click();
   expect((await blocked.innerText()).includes("What would allow it"), "and what would allow one");
   await page.click('[data-testid="tab-policy"]');
   await page.waitForSelector('[data-testid="theory"] svg');
@@ -98,7 +98,7 @@ async function main() {
   await page.click('[data-testid="sign-out"]');
   await signIn(page, "decider");
   await page.click('[data-testid="run-1"] a');
-  await page.waitForSelector('[data-question="EQ1"] [data-testid="answer"]');
+  await page.waitForSelector('[data-question="EQ1"] [data-testid="reading"]');
   expect((await page.innerText('[data-question="EQ1"]')).includes("carried out by the road authority"),
     "a decision-maker opens the study on its questions");
   await shot(page, "questions-decider");

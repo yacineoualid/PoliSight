@@ -172,6 +172,18 @@ export interface Answer {
   possible: { design: string; title: Localised; verdict: "F" | "C"; reason: Localised; conditions: { row: string; text: Localised }[] }[];
   blocked: { design: string; title: Localised; reason: Localised; remedy: Localised }[];
 }
+/** The text of a question, by section, with who wrote each one. */
+export interface ReadingClaim { text: string; cites: string[]; mention: string; point?: string }
+export interface ReadingDraft { claims: ReadingClaim[]; model: string; state: string; reviewer: string; stands: boolean; waiting: boolean }
+export interface ReadingSection {
+  id: string; title: string; by: "rules" | "model"; claims?: ReadingClaim[]; items?: string[]; reasons?: string[];
+  step?: string; label?: string; model?: string; reviewer?: string; state?: string; draft?: ReadingDraft;
+}
+export interface ReadingPoint { id: string; title: string; text: string; done: boolean; comment: string; in_report: boolean; by: string }
+export interface Reading {
+  question: string; template: string; language: string; title: string; state: AnswerState; sections: ReadingSection[];
+  others: number; points: ReadingPoint[];
+}
 export interface PolicyIntake {
   title: Localised; summary: Localised; kind: string; jurisdiction: string | null;
   applies_to: { level: string; entity: { label?: Localised }; eligibility: { text: Localised } } | null;
@@ -292,6 +304,14 @@ export const api = {
   reviewDraft: (run: number, draft: string, state: string) =>
     call<Draft>("POST", `/api/runs/${run}/drafts/${draft}/review`, { state }),
   questions: (run: number) => call<{ policy: PolicyIntake; theory: Theory; questions: Answer[] }>("GET", `/api/runs/${run}/questions`),
+  readings: (run: number, lang: Lang) =>
+    call<{ model: boolean; readings: Record<string, Reading> }>("GET", `/api/runs/${run}/readings?lang=${lang}`),
+  draftReadings: (run: number, language: Lang, questions: string[] | null, may_wait: boolean) =>
+    call<{ job: number }>("POST", `/api/runs/${run}/readings/generate`, { language, questions, may_wait }),
+  reviewReading: (run: number, question: string, section: string, body: { state: string; language: Lang; claims?: ReadingClaim[] }) =>
+    call<{ ok: boolean }>("POST", `/api/runs/${run}/readings/${question}/${section}/review`, body),
+  notePoint: (run: number, question: string, point: string, body: { done: boolean; comment: string; in_report: boolean }) =>
+    call<unknown>("PUT", `/api/runs/${run}/readings/${question}/points/${point}`, body),
   recommendations: () => call<{ statuses: string[]; recommendations: Followed[] }>("GET", "/api/recommendations"),
   follow: (run: number, body: { draft?: string; title?: string; text?: string; rests_on?: string[]; language?: string }) =>
     call<{ id: number }>("POST", `/api/runs/${run}/recommendations`, body),

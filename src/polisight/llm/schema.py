@@ -144,7 +144,7 @@ def answer_format(task: str, evidence: dict[str, Any]) -> dict[str, Any]:
     findings = [f["id"] for f in evidence["findings"]]
     limits = [limit["id"] for limit in evidence["limits"]]
     figures = [s["id"] for f in evidence["findings"] for s in f["statistics"] if not s.get("withheld")]
-    allowed = {"cites": limits if task == "limits" else findings + limits, "figures": figures,
+    allowed = {"cites": limits if task == "limits" else findings, "figures": figures,
                "rests_on": findings, "segment": evidence.get("segments", []), "limit_id": limits}
 
     def visit(node: Any) -> None:

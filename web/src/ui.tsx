@@ -1,6 +1,6 @@
 // Small shared pieces: data loading, tables, badges.
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type Cell, type Job, type Row, type Table } from "./api";
+import { api, waitForJob, type Cell, type Job, type Row, type Table } from "./api";
 import { useI18n } from "./i18n";
 
 export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -42,6 +42,26 @@ export function JobProgress({ job }: { job: Job }) {
       }}>{t("stopJob")}</button>}
     </div>
   );
+}
+
+/** Start a job and follow it. Returns what to show while it runs, its error, and the starter. */
+export function useJob(done: () => void): [Job | null, string, (start: () => Promise<{ job: number }>) => Promise<void>, (e: string) => void] {
+  const [job, setJob] = useState<Job | null>(null);
+  const [error, setError] = useState("");
+  const run = async (start: () => Promise<{ job: number }>) => {
+    setError("");
+    try {
+      const final = await waitForJob((await start()).job, setJob);
+      if (final.status === "failed") setError(final.error);
+    } catch (caught) { setError((caught as Error).message); }
+    setJob(null);
+    done();
+  };
+  return [job, error, run, setError];
+}
+
+export function Progress({ job, error }: { job: Job | null; error: string }) {
+  return <>{job && <JobProgress job={job} />}{error && <p className="error" role="alert">{error}</p>}</>;
 }
 
 export function Badge({ tone, children }: { tone: string; children: ReactNode }) {

@@ -23,6 +23,7 @@ from polisight.core.pack import PackError, load_pack
 from polisight.core.registry import library_versions
 from polisight.disclosure.export import DisclosureError
 from polisight.disclosure.scan import scan_exports
+from polisight.evaluation.answers import answers_of
 from polisight.evaluation.matrix import unanswerable, without_method
 from polisight.evaluation.plan import (
     PlanError,
@@ -46,6 +47,7 @@ from polisight.llm.eval import format_table as format_eval_table
 from polisight.llm.eval_texts import evaluate_texts
 from polisight.llm.evidence import EvidenceError
 from polisight.llm.generate import DraftError, draft_tasks, load_drafts, review
+from polisight.llm.readings import draft_readings
 from polisight.llm.schema import TASKS
 from polisight.methods.context import MethodError
 from polisight.methods.registry import RegistryError, applicable, load_registry
@@ -458,6 +460,23 @@ def _cmd_llm_draft(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_llm_readings(args: argparse.Namespace) -> int:
+    """Draft the texts by question. Counts only: they are read in the review step, never printed here."""
+    pack, run = load_pack(args.pack), Path(args.run)
+    min_cell = int(json.loads((run / "exports" / "manifest.json").read_text(encoding="utf-8"))["min_cell"])
+    done = draft_readings(run, pack, Client(_llm_config(args)), answers_of(pack, run)[0], min_cell, args.lang,
+                          args.question, may_wait=args.include_candidates, progress=_progress)
+    if not done:
+        print("no question has an accepted result to write from; the reports hold PoliSight's own sentences")
+        return 0
+    print(f"{'question':<10} {'sentences':>9} {'refused':>8} {'sections kept':>14} {'seconds':>8}")
+    for d in done:
+        print(f"{d['question']:<10} {d['proposed']:>9} {d['refused_first']:>8} "
+              f"{len(d['drafts']):>10} of 3 {d['seconds']:>8.0f}" + (f"  {d['error']}" if d["error"] else ""))
+    print("a section that keeps no sentence is written by PoliSight; the others await a reviewer")
+    return 0
+
+
 def _cmd_review(args: argparse.Namespace) -> int:
     """List the findings that a run has released, or record a reviewer's decision on one."""
     run = Path(args.run)
@@ -563,6 +582,16 @@ def _add_llm_commands(commands: Any) -> None:
     draft.add_argument("--include-candidates", action="store_true",
                        help="also draft from findings not yet validated by an expert (for review)")
     draft.set_defaults(run_command=_cmd_llm_draft)
+
+    words = actions.add_parser("readings", help="draft the texts of the evaluation questions")
+    _server(words)
+    words.add_argument("--pack", required=True)
+    words.add_argument("--run", required=True, help="run directory after `polisight report`")
+    words.add_argument("--question", nargs="+", default=None, help="questions to write, all by default")
+    words.add_argument("--lang", choices=LANGUAGES, default="en")
+    words.add_argument("--include-candidates", action="store_true",
+                       help="also draft from descriptive results that no reviewer accepted yet")
+    words.set_defaults(run_command=_cmd_llm_readings)
 
     rev = actions.add_parser("review", help="list drafts, accept or reject them (identifiers only)")
     rev.add_argument("--pack", required=True)

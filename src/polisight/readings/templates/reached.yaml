@@ -1,0 +1,15 @@
+id: reached
+version: 1
+questions: [reach_and_structure, targeting]
+title: {en: Who the policy reaches, fr: Qui la politique atteint}
+brief: >-
+  one or two sentences that say who the policy reaches: how the population divides, and what stands out
+observed: >-
+  one to three claims, one sentence each: the main groups and what sets them apart, the atypical cases, what
+  changes from one entry cohort to the next
+max_observed: 3
+cannot:
+  always:
+    - en: A description of those who were reached says nothing of an effect.
+      fr: Décrire qui a été atteint ne dit rien d'un effet.
+  by_method: {}

@@ -6,6 +6,8 @@ Derived from the evaluation matrix, the advice and the findings; nothing is anal
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from polisight.core.pack import Pack
@@ -15,6 +17,7 @@ from polisight.evaluation.matrix import (
     PENDING,
     UNANSWERABLE,
 )
+from polisight.validation.review import reviewed_findings
 
 # Questions that the description of the population answers as a whole.
 DESCRIBED = frozenset({"reach_and_structure", "targeting"})
@@ -60,3 +63,14 @@ def by_question(pack: Pack, rows: list[dict[str, Any]], findings: list[dict[str,
             "outcomes": [{"id": r["indicator"], "role": r["role"], "dataset": r["dataset"]}
                          for r in mine if r["indicator"]]})
     return out
+
+
+def answers_of(pack: Pack, run_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The answers of a run as they stand after the decisions of its reviewers, and its findings."""
+    from polisight.evaluation.matrix import build_matrix
+    from polisight.methods.registry import load_registry
+
+    doc = reviewed_findings(run_dir)
+    path = run_dir / "evaluation" / "advice.json"
+    advice = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return by_question(pack, build_matrix(pack, load_registry(), run_dir), doc["findings"], advice), doc

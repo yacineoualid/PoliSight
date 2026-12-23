@@ -43,7 +43,7 @@ polisight = "polisight.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-polisight = ["llm/prompts/*.md", "api/static/*", "api/static/assets/*"]
+polisight = ["llm/prompts/*.md", "readings/*.yaml", "readings/templates/*.yaml", "api/static/*", "api/static/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -70,6 +70,7 @@ markers = [
     "simulation: rules as data; who would enter and leave under another rule; surveys",
     "economics: costs, discounting, cost-effectiveness and cost-benefit against figures worked out apart",
     "qualitative: codebook approval, closed codes, agreement, themes; no quotation leaves zone A",
+    "readings: texts by evaluation question: templates, sections by rules, sections worded by a model",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]
 
