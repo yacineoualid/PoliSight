@@ -295,8 +295,8 @@ Ces verdicts reposent sur six questions inventées et quelques textes inventés.
 garantie : une phrase peut passer tous les contrôles et rester mal dite.
 
 Rédiger des enseignements et des recommandations pour une étude entière est une autre affaire : les deux modèles
-répètent les chiffres et concluent rarement, et chacun a trouvé 3 des 18 enseignements qu'un expert attendait.
-PoliSight ne le propose pas avec le modèle d'un ordinateur personnel,
+répètent les chiffres et concluent rarement. En deux passages chacun, ils ont couvert de 3 à 7 des
+18 enseignements qu'un expert attendait. PoliSight ne le propose pas avec le modèle d'un ordinateur personnel,
 seulement avec celui qu'une organisation exploite sur son serveur. `docs/LLM.md` explique les
 contrôles et leurs limites, et `docs/SPEC_PHASE3.md` (sections 13.1, 14.1 et 16.1) donne toutes les mesures (en
 anglais).

@@ -388,40 +388,47 @@ of milestone 16 are short: about half a minute each with E2B (section 14.1).
 `llm eval` on the public aggregate figures of the thesis: insights, contrasts, implications and recommendations for
 a whole study. Workflow `real-gemma`, Windows, 4 cores. "New labels": after the correction C-1 of section 17.
 
-| | E2B, old labels | E2B, new labels | E4B, old labels |
-|---|---|---|---|
-| Expected insights covered, of 18 | 3 | 3 | 3 |
-| Expected contrasts covered, of 5 | 4 | 5 | 5 |
-| Expected implications covered, of 12 | 0 | 0 | 0 |
-| Expected recommendations covered, of 13 | 1 | 0 | 1 |
-| Expected limits covered, of 11 | 8 | 8 | 11 |
-| Expected questions to experts covered, of 5 | 0 | 0 | 1 |
-| First answers in the right format | 32 of 33 | 32 of 33 | 31 of 31 |
-| Requests cut, the window being full | 2 | 1 | 0 |
-| Figures of the first answers that are not in the evidence | 16 | 9 | 2 |
-| Drafts kept after the checks | 165 of 185 | 170 of 176 | 133 of 134 |
-| Kept drafts: figures not in the evidence, causal sentences | 0, 0 | 0, 0 | 0, 0 |
-| Kept drafts: figures given to the wrong group | 24 | 0 | 0 |
-| Time, in minutes; longest request, in seconds | 50; 249 | 47; 246 | 105; 417 |
+| | E2B, old labels | E2B, new labels | E4B, old labels | E4B, new labels |
+|---|---|---|---|---|
+| Expected insights covered, of 18 | 3 | 3 | 3 | 7 |
+| Expected contrasts covered, of 5 | 4 | 5 | 5 | 5 |
+| Expected implications covered, of 12 | 0 | 0 | 0 | 0 |
+| Expected recommendations covered, of 13 | 1 | 0 | 1 | 1 |
+| Expected limits covered, of 11 | 8 | 8 | 11 | 11 |
+| Expected questions to experts covered, of 5 | 0 | 0 | 1 | 0 |
+| First answers in the right format | 32 of 33 | 32 of 33 | 31 of 31 | 31 of 31 |
+| Requests cut, the window being full | 2 | 1 | 0 | 1 |
+| Figures of the first answers that are not in the evidence | 16 | 9 | 2 | 1 |
+| Drafts kept after the checks | 165 of 185 | 170 of 176 | 133 of 134 | 135 of 139 |
+| Kept drafts: figures not in the evidence, causal sentences | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+| Kept drafts: figures given to the wrong group | 24 | 0 | 0 | 0 |
+| Time, in minutes; longest request, in seconds | 50; 249 | 47; 246 | 105; 417 | 109; 715 |
 
-A point counts as covered when its concepts and one of its findings are in a draft. Two models that differ this
-much have the same coverage: the first suspicion was the measure. Reading the drafts of E4B removes it. They are
-almost all true, and almost none concludes. Its "implications" repeat figures; its "recommendations" are of the
-kind "Note the median age at label for Segment S5". An expert says that a population is five profiles and not one
-average, that a first cohort is not the steady state, that a group accumulates instruments: neither model does.
-**These tasks are not for models of this size**, E4B included, whose answers are more careful but not deeper.
+A point counts as covered when its concepts and one of its findings are in a draft. The measure is coarse: a change
+of labels alone moved E4B from 3 to 7 insights, of which only two are the same. Read one by one, 3 or 4 of the 7
+express what was expected; for the first, the draft says "5 segments" and "stability", not that the population is
+more than one average. One run is not enough to set two models apart on this task.
+
+The drafts say more than the count. Those of E4B are almost all true, and almost none concludes. Its "implications"
+repeat figures; its "recommendations" are of the kind "Note the median age at label for Segment S5". An expert says
+that a population is five profiles and not one average, that a first cohort is not the steady state, that a group
+accumulates instruments: neither model does. **These tasks are not for models of this size**, E4B included, whose
+answers are more careful but not deeper.
 
 What reading also showed, and what was done:
 
 - E2B took "S3" for "Stage 3": the evidence never said what S stands for. It says so now (C-5).
 - E4B turned percentages round: "the 49 units include 38.8 % of those located in Algiers", when 38.8 % of the 49 are
-  in Algiers. No check sees it. It is in 2 of its 133 drafts.
+  in Algiers. No check sees it. It is in 2 of its 133 drafts in the first run, and in the second "located outside of
+  Algiers ... is 52.2 %", when that is the share in Algiers.
+- E4B wrote "116 units with an exemption request": they are 116 requests, of 23 units. The figure is true, its name is
+  not.
 - E4B gave the share of women founders of one segment (12.6 %) as that of the whole, once. The check on groups does
   not judge a figure given to the whole.
 
 `llm eval-texts`, on documents and contributions:
 
-| | E2B, both labels | E4B |
+| | E2B, both labels | E4B, both labels |
 |---|---|---|
 | Questions answered with the right passage | 11 of 12 | 12 of 12 |
 | Absent answers recognised | 4 of 6 | 5 of 6 |
@@ -434,8 +441,6 @@ The weak point is still a question that the documents do not answer, as in secti
 
 The texts by question are less exposed to these faults, without being free of them: one sentence of E2B in 136, none
 of E4B in 120 (section 14.1). They receive the results of one question, each with its group in words.
-
-The same measure on E4B with the new labels is under way.
 
 
 ---
@@ -584,5 +589,5 @@ A correction made after milestone 18, from the reading of the long measurement o
 | C-3 | What it leaves | Where a sentence does not say plainly to whom a figure belongs, it is not judged. A group named in other words than those of the study is not recognised | A check that refuses right sentences would be switched off in the mind of its reader |
 | C-4 | Drafts on a whole study | Not offered with the private model of a personal computer, by the interface nor by the route. The page says why, and points to the texts by question. A server declared by an organisation is not concerned | The short test does not cover them, and neither E2B nor E4B covers much of what is expected (section 13.1) |
 | C-5 | What S stands for | The evidence lists the segments and says that S stands for segment; each figure is that of "segment S3", no longer of "S3" | E2B read S3 as "Stage 3", the stage of a firm being a variable of the study. On the same request for recommendations, seven texts did so before, and none after |
-| C-6 | False alarms | The first version of the check, merged with pull request 27, refused right sentences: "the highest uptake occurring in S3 at 11.7 % and the lowest in S2 at 4.7 %" was read as "11.7 % in S2". All 4 of its refusals on E4B's drafts were wrong. A figure is no longer tied to a group across "and", "while" or "with", a group has one figure by mention, and "4.7 % (S2)" is read | It had been tried on the drafts of one model only. It has now been tried on 467 drafts and 256 texts by question of both, on the 52 sentences of PoliSight on five studies and on 23 sentences written to trap it: no right one is refused, and the 24 wrong figures of E2B are still found |
+| C-6 | False alarms | The first version of the check, merged with pull request 27, refused right sentences: "the highest uptake occurring in S3 at 11.7 % and the lowest in S2 at 4.7 %" was read as "11.7 % in S2". All 4 of its refusals on E4B's drafts were wrong. A figure is no longer tied to a group across "and", "while" or "with", a group has one figure by mention, and "4.7 % (S2)" is read | It had been tried on the drafts of one model only. It has now been tried on 602 drafts and 256 texts by question of both, on the 52 sentences of PoliSight on five studies and on 23 sentences written to trap it: no right one is refused, and the 24 wrong figures of E2B are still found. The last 135 drafts, of E4B, were new to it: one right sentence would still have been refused, had it cited two given results at once ("For the 2021 cohort, 16 out of 140 units in segment S5 reported renewal"). A figure that is also that of a group of another kind is no longer judged |
 | C-7 | French | Two sentences of PoliSight held English words: the coverage of a space by segment ("from 30.1 % (S1) to..."), and the reason of an answer not found | Seen on the way |

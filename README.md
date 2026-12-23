@@ -279,7 +279,7 @@ These verdicts come from six invented questions and a few invented texts. They a
 guarantee: a sentence can pass every check and still be badly put.
 
 Drafting insights and recommendations for a whole study is another matter: both models repeat the figures and
-rarely conclude, and each found 3 of the 18 insights that an expert expected. PoliSight does not offer it with the model of a personal computer, only with the one that an
+rarely conclude. In two runs each, they covered 3 to 7 of the 18 insights that an expert expected. PoliSight does not offer it with the model of a personal computer, only with the one that an
 organisation runs on its server. `docs/LLM.md` explains the checks and
 their limits, and `docs/SPEC_PHASE3.md` (sections 13.1, 14.1 and 16.1) gives every measure.
 
