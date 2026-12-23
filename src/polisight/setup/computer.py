@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from polisight.setup.catalogue import ModelInfo, catalogue
@@ -22,6 +23,7 @@ class Computer:
     card: str                               # name of an NVIDIA card, or empty. This version does not use it
 
 
+@lru_cache(maxsize=1)
 def _memory() -> float | None:
     """Memory of the computer, in GB (10^9 bytes)."""
     try:
@@ -48,6 +50,7 @@ def _memory() -> float | None:
         return None
 
 
+@lru_cache(maxsize=1)                       # the page asks every second while something is in progress
 def _card() -> str:
     program = shutil.which("nvidia-smi")
     if program is None:

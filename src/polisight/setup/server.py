@@ -180,9 +180,13 @@ def create_setup_app(setup: Setup, code: str, hosts: tuple[str, ...], close: Cal
         work.begin("download", lambda: void(setup.download(model, work.progress())))
         return {"ok": True}
 
+    def folder_of(body: FolderBody) -> Path:
+        """As a person writes it, or copies it from their system, with its quotation marks."""
+        return Path(body.folder.strip().strip('"')).expanduser()
+
     @app.post("/api/setup/from")
     def from_folder(body: FolderBody) -> dict[str, bool]:
-        folder = Path(body.folder).expanduser()
+        folder = folder_of(body)
         if not folder.is_dir():
             raise HTTPException(400, "this folder does not exist")
         work.begin("copy", lambda: void(setup.install_from(folder, work.progress())))
@@ -190,7 +194,7 @@ def create_setup_app(setup: Setup, code: str, hosts: tuple[str, ...], close: Cal
 
     @app.post("/api/setup/prepare")
     def prepare(body: FolderBody) -> dict[str, bool]:
-        folder, model = Path(body.folder).expanduser(), model_of(body.model)
+        folder, model = folder_of(body), model_of(body.model)
         if not folder.is_absolute():
             raise HTTPException(400, "give the whole path of the folder")
         work.begin("prepare", lambda: setup.prepare(folder, model, work.progress()))

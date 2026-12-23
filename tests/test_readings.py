@@ -18,9 +18,10 @@ from pydantic import ValidationError
 
 from polisight.api.app import Settings, create_app
 from polisight.core.evaluation import QuestionType
-from polisight.core.pack import load_pack
+from polisight.core.pack import Pack, load_pack
 from polisight.evaluation.answers import answers_of
 from polisight.jobs.queue import run_next
+from polisight.llm import quality
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.effects import denied, of_finding, refusal
 from polisight.llm.lint import causal_issues
@@ -713,3 +714,15 @@ def test_a_cost_comes_with_the_years_that_it_counts() -> None:
     lines = "\n".join(_lines(_result(finding, pack, "en", False), "en"))
     assert "- period counted: 2019 to 2024" in lines and "share positive" not in lines
     assert "2019-2024, society as a whole, prices of 2019, discounted at 3 %" in rules.mention(finding, "en")
+
+
+def test_the_cost_of_a_rule_rises_or_falls() -> None:
+    """"The cost would change by 384 000" does not say which way: a reader may take it for a saving."""
+    for amount, english, french in ((384000, "would rise by 384", "augmenterait de 384"),
+                                    (-384000, "would fall by 384", "baisserait de 384"),
+                                    (0, "would not change", "ne changerait pas")):
+        found = quality._finding(1, {"rule": "a rule", "enter": 6, "leave": 7, "cost": amount,
+                                     "currency": "units"})
+        for lang, words in (("en", english), ("fr", french)):
+            said = rules.short(found, Pack.model_construct(), lang)
+            assert words in said and "-" not in said, said

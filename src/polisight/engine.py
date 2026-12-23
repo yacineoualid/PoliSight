@@ -285,7 +285,10 @@ class Keeper:
 
     def _loop(self) -> None:
         while not self._stop.is_set():
-            self.refresh()
+            try:
+                self.refresh()
+            except Exception as exc:                # said on the page; tried again at the next turn
+                self.problem, self._seen = str(exc), None
             self._stop.wait(2.0)
 
     def start(self) -> None:
@@ -295,3 +298,4 @@ class Keeper:
         self._stop.set()
         self._thread.join(timeout=START_SECONDS)
         self.engine.stop()
+        self.tell(None, None)                       # the next start does not begin with a dead address

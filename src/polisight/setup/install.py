@@ -104,6 +104,12 @@ class Setup:
         items.append(Item(model.name, "registry.ollama.ai", model.size, model.licence, model.licence_url))
         return items
 
+    @staticmethod
+    def _there(model: ModelInfo, blobs: Path) -> int:
+        """Bytes of a model that an earlier attempt has already brought."""
+        files = [blobs / (blob.filename + end) for blob in model.parts for end in ("", ".part")]
+        return sum(file.stat().st_size for file in files if file.is_file())
+
     def _room(self, needed: int, folder: Path) -> None:
         place = next(p for p in (folder, *folder.parents) if p.exists())
         free = shutil.disk_usage(place).free
@@ -129,7 +135,8 @@ class Setup:
         self.stop.clear()
         archive = catalogue().engine.windows
         with_engine = self.windows and not self.given_engine
-        self._room(model.size + (sum(p.size for p in archive.parts) if with_engine else 0), self.root)
+        self._room(model.size - self._there(model, self._blobs)
+                   + (sum(p.size for p in archive.parts) if with_engine else 0), self.root)
         if with_engine:
             told = self._counter(catalogue().engine.name, sum(p.size for p in archive.parts), progress)
             fetch.unpack(self.sites, archive, self.engine_folder, told, self.stop)
@@ -145,7 +152,7 @@ class Setup:
         self.stop.clear()
         chosen = model or self.in_folder(folder)
         archive = catalogue().engine.windows
-        self._room(chosen.size, self.root)
+        self._room(chosen.size - self._there(chosen, self._blobs), self.root)
         if self.windows and not self.given_engine:
             told = self._counter(catalogue().engine.name, sum(p.size for p in archive.parts), progress)
             for part in archive.parts:
@@ -170,7 +177,8 @@ class Setup:
         """Write a folder for a Windows computer without internet access: engine, model, licences."""
         self.stop.clear()
         archive = catalogue().engine.windows
-        self._room(model.size + sum(p.size for p in archive.parts), folder)
+        self._room(model.size - self._there(model, folder / "blobs")
+                   + sum(p.size for p in archive.parts), folder)
         folder.mkdir(parents=True, exist_ok=True)
         told = self._counter(catalogue().engine.name, sum(p.size for p in archive.parts), progress)
         fetch.unpack(self.sites, archive, folder / "engine", told, self.stop)
@@ -213,6 +221,9 @@ class Setup:
             if other.name.removesuffix(".part") not in wanted:
                 other.unlink()
         downloaded = self.windows and not self.given_engine
+        for other in (self.root / "engine").iterdir() if downloaded else ():
+            if other != self.engine_folder:                         # of an earlier version of PoliSight
+                fetch.delete(other)
         version = catalogue().engine.version if downloaded else _version_of(program)
         installed = Installed(model=model.full_tag, name=model.name, model_id=model.id, program=program,
                               engine_version=version, origin="downloaded" if downloaded else "found")

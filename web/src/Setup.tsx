@@ -44,6 +44,7 @@ function Working({ state, stop }: { state: SetupState; stop: () => void }) {
   return (
     <div role="status" data-testid="working">
       <p><strong>{tk("doing_", work.doing)}</strong> {test ? `${work.done} / ${work.total}` : work.item && `${work.item}: ${num(work.done / 1e9, 2)} / ${num(work.total / 1e9, 2)} ${t("gb")}`}
+        {!test && share === 100 && <> {t("checkingFiles")}</>}
         {left > 0 && `, ${t("timeLeft", { n: left })}`}</p>
       <progress max={100} value={share} aria-label={tk("doing_", work.doing)} />
       {work.doing === "test" && <p className="muted">{t("testMinutes")}</p>}

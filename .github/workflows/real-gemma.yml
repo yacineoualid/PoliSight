@@ -3,14 +3,15 @@ name: real-gemma
 # The assistant of the language model with the real engine and the real model, on Windows (docs/SPEC_PHASE3.md,
 # sections 5.2 and 7): the only job that downloads them, on invented texts. By hand, before a release, and when what
 # is installed or how it is started changes. It publishes counts, never a text of a study.
+#
+# With `measure`, or `[measure]` in the message of the last commit, the two long harnesses run too (an hour or more).
 on:
   workflow_dispatch:
     inputs:
-      model:
-        description: "Model"
-        type: choice
-        options: [e2b, e4b]
-        default: e2b
+      measure:
+        description: "Run the two long harnesses too"
+        type: boolean
+        default: false
   push:
     branches: ["claude/**"]
     paths:
@@ -29,12 +30,16 @@ concurrency:
 
 jobs:
   assistant:
-    name: From an empty folder to a verdict, with the real Gemma on Windows
+    name: From an empty folder to a verdict on Windows (Gemma 4 ${{ matrix.model }})
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [e2b, e4b]
     env:
       PYTHONUTF8: "1"
-      MODEL: ${{ inputs.model || 'e2b' }}
+      MODEL: ${{ matrix.model }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -71,3 +76,12 @@ jobs:
           New-NetFirewallRule -DisplayName "no-internet" -Direction Outbound -Program $python -RemoteAddress Internet -Action Block | Out-Null
           python -c "import json,sys; from pathlib import Path; from polisight.setup.install import Setup; s=Setup(Path(sys.argv[1])); d=s.install_from(Path(sys.argv[2]), lambda *a: None); print('installed from the folder:', d.name, d.engine_version)" "$env:RUNNER_TEMP\PoliSight-model" "$env:RUNNER_TEMP\key"
           if ($LASTEXITCODE -ne 0) { throw "the folder did not install" }
+      - name: The two long harnesses
+        if: ${{ inputs.measure || contains(github.event.head_commit.message, '[measure]') }}
+        shell: pwsh
+        run: python tools/measure_model.py --home "$env:RUNNER_TEMP\PoliSight" --out "$env:RUNNER_TEMP\texts" 2>$null
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.measure || contains(github.event.head_commit.message, '[measure]') }}
+        with:
+          name: texts-${{ matrix.model }}
+          path: ${{ runner.temp }}/texts

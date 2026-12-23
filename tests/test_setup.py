@@ -228,6 +228,25 @@ def test_too_little_disk_is_said_before_anything_is_brought(tmp_path: Path, site
     assert sites.asked == []
 
 
+def test_what_is_there_already_is_not_counted_again(tmp_path: Path, sites: LocalSites,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """A download that goes on needs the room of what is left, on a disk that is nearly full."""
+    work = assistant(tmp_path, sites)
+    blobs = work.root / "models" / "blobs"
+    blobs.mkdir(parents=True)
+    (blobs / (model().parts[1].filename + ".part")).write_bytes((b"e2b" * 1_000_000)[:2_500_000])
+    left = model().size - 2_500_000 + sum(p.size for p in listed_files.catalogue().engine.windows.parts)
+    room = [left - 1]
+    monkeypatch.setattr(install.shutil, "disk_usage", lambda place: type("Disk", (), {"free": room[0]}))
+    with pytest.raises(install.InstallError, match="free disk"):
+        work.download(model(), quiet)
+    room[0] = left
+    old = work.root / "engine" / "0.0.1"
+    old.mkdir(parents=True)
+    work.download(model(), quiet)
+    assert [p.name for p in (work.root / "engine").iterdir()] == ["9.9.9"]        # and the old engine is gone
+
+
 def test_a_folder_prepared_elsewhere_installs_without_a_connection(
         tmp_path: Path, sites: LocalSites, monkeypatch: pytest.MonkeyPatch) -> None:
     key = tmp_path / "key"
@@ -588,6 +607,9 @@ def test_the_page_answers_only_to_the_browser_of_the_person(page: dict[str, Any]
     for path in ("/api/setup/from", "/api/setup/prepare"):
         body = {"folder": "not/a/folder", "model": "e2b"}
         assert page["client"].post(path, json=body).status_code == 400
+    quoted = {"folder": f'"{page["setup"].root.parent}"'}                         # as Windows copies a path
+    assert page["client"].post("/api/setup/from", json=quoted).is_success
+    assert "not a folder prepared" in finished(page["client"])["work"]["error"]
     # What fails is said on the page.
     page["client"].post("/api/setup/test")
     assert "no model is installed" in finished(page["client"])["work"]["error"]

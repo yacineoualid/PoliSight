@@ -829,9 +829,10 @@ def _cmd_setup(args: argparse.Namespace) -> int:
     best = recommended(look(setup.root))
     try:
         model = catalogue().model(args.model) if args.model else best or catalogue().models[-1]
-        if args.prepare:
+        if args.prepare or args.yes:
             for item in setup.consent(model):
-                print(f"{item.name}: {item.size / 1e9:.2f} GB, {item.licence}, from {item.site}")
+                print(f"{item.name}: {item.size / 1e9:.2f} GB, {item.licence}, from {item.site}", flush=True)
+        if args.prepare:
             setup.prepare(Path(args.prepare).expanduser().resolve(), model, _bytes_told)
             print(f"folder ready: {args.prepare}")
             return 0
