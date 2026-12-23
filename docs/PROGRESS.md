@@ -272,7 +272,7 @@ Milestone 18 (assistant of the language model)
 - `src/polisight/llm/quality.py`, `quality.yaml`, `quality_texts.yaml`: the short test, `polisight llm test`.
 - `web/src/Setup.tsx`; card "Language model" on the page "This computer"; "read closely" next to the drafts.
 - Installer: entry in the menu, offer at the end, model deleted with the program. Workflow `real-gemma`.
-- Tests: 606 (`tests/test_setup.py` is new). The thesis study gives the same results: 57 files, 51 identical, the others differ by code version, run and date.
+- Tests: 606 at the merge (`tests/test_setup.py` is new). The thesis study gives the same results: 57 files, 51 identical, the others differ by code version, run and date.
 - Decisions and measures: `docs/SPEC_PHASE3.md` section 16.
 - The README was rewritten in both languages around its two uses (one computer, a server), the texts by question and the local model as it was measured, with new screenshots (`web/e2e/screenshots.cjs`).
 
