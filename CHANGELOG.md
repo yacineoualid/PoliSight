@@ -12,6 +12,9 @@ tagged. Until then everything is under "Unreleased".
   figures to the wrong segment. The labels have changed.
 - A sentence that gives a figure to a group that is not its own is refused, in every text that a model writes.
 - With the model of a personal computer, drafts on a whole study are no longer offered: the texts by question are.
+- Fixed: this check refused some right sentences, when a figure was followed by another thought on another group.
+- The evidence says what a segment is: a light model took "S3" for "Stage 3".
+- Fixed: two sentences in French held English words.
 
 ### Milestone 18: a local language model without a command line
 

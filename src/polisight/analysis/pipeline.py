@@ -504,15 +504,17 @@ def analyse(run_dir: Path, pack: Pack, *, with_umap: bool = False) -> AnalysisRe
         shown_rows = [(s.value, s.group) for s in stats.items if s.value is not None]
         covered = stats.add("coverage", 100 * inside / n, unit="%", group="all",
                             numerator_n=inside, denominator_n=n, digits=1)
-        spread = (f"from {_pct(min(shown_rows)[0])} ({min(shown_rows)[1]}) to "
-                  f"{_pct(max(shown_rows)[0])} ({max(shown_rows)[1]})") if len(shown_rows) >= 2 else ""
+        ends = (_pct(min(shown_rows)[0]), min(shown_rows)[1], _pct(max(shown_rows)[0]), max(shown_rows)[1]) \
+            if len(shown_rows) >= 2 else None
+        en = ": from {} ({}) to {} ({})".format(*ends) if ends else ""
+        fr = " : de {} ({}) à {} ({})".format(*ends) if ends else ""
         factory.add(
             "selection_contrast", ["accountability"],
             f"The space `{other_name}` covers {inside} of {n} units ({_pct(100 * inside / n)}). "
-            f"Its coverage differs by segment{': ' + spread if spread else ''}. What is "
+            f"Its coverage differs by segment{en}. What is "
             "observed there describes these units, not the population.",
             f"L'espace `{other_name}` couvre {inside} unités sur {n} ({_pct(100 * inside / n)}). "
-            f"Sa couverture diffère selon les segments{' : ' + spread if spread else ''}. Ce qui "
+            f"Sa couverture diffère selon les segments{fr}. Ce qui "
             "y est observé décrit ces unités, non la population.",
             stats, descriptive_filters(n=inside, min_cell=min_cell),
             subject={"structure": "selection", "space": other_name},

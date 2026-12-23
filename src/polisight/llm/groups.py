@@ -17,19 +17,24 @@ from typing import Any
 from polisight.llm.numbers import Number, extract, matches
 
 _SEGMENT = re.compile(r"(?<![\w.-])S\d+(?![\w.-]*\d)")
+_NUMBERED = re.compile(r"(?<!\w)(?:segments?|groupe?)\s+(\d{1,2})(?![\w.,]*\d|\s*%)", re.I)   # "Segment 3"
 _COHORT = re.compile(
     r"(?<!\w)(?:(?P<a>(?:19|20)\d{2})\s+(?:entry\s+)?cohort|cohorte?\s+(?:of\s+|de\s+|d['’]entrée\s+(?:de\s+)?)?"
     r"(?P<b>(?:19|20)\d{2}))(?!\w)", re.I)
 _SENTENCE = re.compile(r"(?<=[.;!?])\s+|\n")
-# "7.9 % in S1", "317 units of the segment S1": a preposition ties the group to the figure before it.
+# "7.9 % in S1", "317 units of the segment S1": a preposition ties the group to the figure before it. Not
+# across another thought: in "11.7 % and the lowest in S2", 11.7 is not the figure of S2.
 _FOLLOWS = re.compile(
-    r"[\s%٪]*(?:[^\W\d][\w'’-]*\s+){0,6}?(?:in|of|for|among|within|inside|dans|de|du|des|pour|parmi|chez|en)\s+"
+    r"[\s%٪]*(?:(?!(?:and|et|or|ou|but|mais|while|whereas|tandis|alors|with|avec|against|contre|than|que|then|"
+    r"puis|versus|vs)\b)[^\W\d][\w'’-]*\s+){0,6}?(?:in|of|for|among|within|inside|dans|de|du|des|pour|parmi|chez|en)\s+"
     r"(?:the\s+|le\s+|la\s+|les\s+|l['’])?(?:segment\s+|group\s+|groupe\s+)?", re.I)
+_BRACKET = re.compile(r"\s*[%٪]?\s*\(\s*(?:segment\s+|group\s+|groupe\s+)?", re.I)      # "4.7 % (S2)"
 # Words after which a figure is no longer that of the group named before it.
 _ELSEWHERE = re.compile(
     r"\b(?:against|contre|versus|vs|than|que|while|whereas|tandis|alors|compared|comparé\w*|rest|reste|others?|"
     r"autres?|population|overall|average|moyenne|ensemble|total|whole|all|toute?s?|tous|elsewhere|ailleurs|"
-    r"outside|hors|except|sauf|but|mais)\b|;", re.I)
+    r"outside|hors|except|sauf|but|mais|differ\w*|diff[ée]r\w*|higher|lower|more|less|above|below|beyond|"
+    r"sup[ée]rieur\w*|inf[ée]rieur\w*|plus|moins|au-del[àa]|au-dessous|from|instead)\b|;", re.I)
 _LIST = re.compile(r"\s*(?:,|and|et|or|ou|to|à|-|–|/|&)\s*(?:the\s+|segment\s+)?", re.I)
 
 
@@ -53,6 +58,7 @@ def _named(names: Iterable[str]) -> re.Pattern[str] | None:
 def mentions(text: str, names: Iterable[str] = ()) -> list[Mention]:
     known = {n.lower(): n for n in names}
     found = [Mention(m.group(0), m.start(), m.end()) for m in _SEGMENT.finditer(text)]
+    found += [Mention(f"S{m.group(1)}", m.start(), m.end()) for m in _NUMBERED.finditer(text)]
     found += [Mention(f"cohort={m.group('a') or m.group('b')}", m.start(), m.end())
               for m in _COHORT.finditer(text)]
     pattern = _named(names)
@@ -74,12 +80,15 @@ def given(text: str, names: Iterable[str] = ()) -> Iterator[tuple[Number, str]]:
         numbers = [n for n in extract(sentence) if not any(a <= n.start < b for a, b in years)]
         for kind in ("segment", "cohort", "name"):
             groups = [m for m in every if _kind(m.group) == kind]
-            taken: set[int] = set()              # groups that already have their figure: "44.3 % in S5"
+            # A group has one figure by mention. What comes after may be that of the others: "S5 shows a
+            # median of 5 years, which is different from the 1 year of the other segments".
+            taken: set[int] = set()
             for i, number in enumerate(numbers):
                 later = next((m for m in groups if m.start >= number.end), None)
                 following = numbers[i + 1].start if i + 1 < len(numbers) else len(sentence)
-                if later and later.start <= following \
-                        and _FOLLOWS.fullmatch(sentence, number.end, later.start):
+                if later and later.start <= following and (
+                        _FOLLOWS.fullmatch(sentence, number.end, later.start)
+                        or _BRACKET.fullmatch(sentence, number.end, later.start)):
                     taken.add(later.start)
                     yield number, later.group
                     continue
@@ -89,6 +98,7 @@ def given(text: str, names: Iterable[str] = ()) -> Iterator[tuple[Number, str]]:
                     continue
                 if len(before) > 1 and _LIST.fullmatch(sentence, before[-2].end, before[-1].start):
                     continue                                    # "S1 and S3 hold 7.9 % and 11.7 %"
+                taken.add(before[-1].start)
                 yield number, before[-1].group
 
 

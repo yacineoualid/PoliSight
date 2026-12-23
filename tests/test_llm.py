@@ -903,6 +903,19 @@ def _take_up() -> tuple[list[dict[str, Any]], dict[str, str]]:
     ("S4 is 23.3 % of the 2021 cohort and 10.2 % of the 2022 cohort.", []),
     ("Teachers mention the meals in 25 % of their contributions, parents in 55 %.", []),
     ("Take-up is 7.6 %, and the segment S1 is described elsewhere.", []),
+    # What the real E4B wrote, all right: a first version of the check refused these sentences.
+    ("Take-up varies across segments, with the highest uptake occurring in S3 at 11.7 % and the lowest in S2 "
+     "at 4.7 %.", []),
+    ("S4 shows a share of 23.3 %, which is different from the 10.2 % observed in the other segments.", []),
+    ("S2 is lowest at 4.7 %, while the share in S1 is 7.9 % and in S4 is 7.2 %.", []),
+    ("From 4.7 % (S2) to 11.7 % (S3), the gap is wide.", []),
+    ("S2 (4.7 %) is below the 7.6 % of the population and the 11.7 % seen in S3.", []),
+    ("Unlike S2 at 4.7 %, take-up stands at 11.7 % in S3.", []),
+    ("S3 est en tête avec 11,7 %, suivi de S1 avec 7,9 %.", []),
+    ("La part de S1 est de 7,9 %, celle de S4 de 7,2 %.", []),
+    ("Segment 3 has a take-up of 11.7 %.", []),
+    ("Segment 3 has a take-up of 4.7 %.", [("4.7", "S3", "S2")]),
+    ("Take-up is 7.2 % (segment S3).", [("7.2", "S3", "S4")]),
 ])
 def test_a_true_figure_is_refused_when_it_is_given_to_another_group(
         said: str, wrong: list[tuple[str, str, str]]) -> None:
@@ -940,3 +953,16 @@ def test_the_label_of_a_figure_cannot_be_taken_for_a_group(gold_doc: dict[str, A
     assert not problems and items[0].claims_list()[0].figures == [ref]
     assert items[0].claims_list()[0].text == f"A sentence ({ref})." and as_known(shown(ref)) == ref
     assert ref not in repair_message([Violation("figure_existence", f"`{ref}`")], [])
+
+
+@guardrails
+def test_a_model_is_told_what_a_segment_is(gold_doc: dict[str, Any], pack: Pack) -> None:
+    """E2B read "S3" as "Stage 3": the evidence never said what S stands for."""
+    evidence = build_evidence(gold_doc, pack, "narration", "en", include_candidates=True,
+                              context_tokens=10**6)[0]
+    said = render(evidence)
+    assert "S1, S2, S3, S4, S5: groups of similar units" in said and "S stands for segment" in said
+    assert "fund_take_up, segment S3 = 11.7 %" in said and "segment S5, cohort=2021" in said
+    assert not re.search(r"^  F-[^=]*, S\d", said, re.M)
+    none = {**evidence, "findings": [f for f in evidence["findings"] if f["id"] == "F-AI"]}
+    assert "SEGMENTS" not in render(none)                              # nothing to explain
