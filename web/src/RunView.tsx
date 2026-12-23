@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  api, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Me, type Overview,
+  api, can, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
 } from "./api";
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
@@ -29,8 +29,8 @@ const groupOf = (name: string): Tab => {
 const tabsFor = (me: Me, overview: Overview): Tab[] => {
   const has = (tab: Tab) => overview.tables.some((name) => groupOf(name) === tab);
   const tabs: Tab[] = overview.questions > 0 ? ["overview", "questions", "policy"] : ["overview"];
-  if (me.role === "analyst") tabs.push("quality");
-  if (me.role === "analyst" && overview.linkage) tabs.push("linkage");
+  if (can(me, "analyst")) tabs.push("quality");
+  if (can(me, "analyst") && overview.linkage) tabs.push("linkage");
   if (me.role !== "decision_maker") {
     tabs.push("advisor");
     if (overview.questions > 0) tabs.push("plan");
@@ -574,7 +574,7 @@ function PlanCard({ run, me, onChange }: { run: number; me: Me; onChange: () => 
     <Async value={plan}>{(data) => (
       <section className="card" data-testid="plan-card" data-locked={data.lock !== null}>
         <h2>{t("planTitle")}</h2>
-        {(data.lock || me.role !== "analyst") && <ul>{data.entries.map((entry, index) => (
+        {(data.lock || !can(me, "analyst")) && <ul>{data.entries.map((entry, index) => (
           <li key={index}>
             {data.questions[entry.question]?.[lang] ?? data.questions[entry.question]?.en ?? entry.question}{" — "}
             {data.methods[entry.method]?.[lang] ?? entry.method};{" "}
@@ -582,17 +582,17 @@ function PlanCard({ run, me, onChange }: { run: number; me: Me; onChange: () => 
           </li>))}</ul>}
         {data.lock
           ? <p className="muted">{t("planLocked", { who: data.lock.by, when: date(data.lock.at) })} <code>{data.lock.hash.slice(0, 16)}</code></p>
-          : <p className="muted">{me.role === "analyst" ? t("planEditHelp") : ""} {t("planHelp")}</p>}
+          : <p className="muted">{can(me, "analyst") ? t("planEditHelp") : ""} {t("planHelp")}</p>}
         {data.deviations.map((d) => <p key={d.id} className="muted">{d.id}: {d.what}. {d.why}</p>)}
         {error && !data.stopped && <p className="error" role="alert">{error}</p>}
         {data.stopped && <div data-testid="plan-stopped"><p className="error" role="alert">{t("planStopped")} {data.stopped}</p>
-          {me.role === "analyst" && <button type="button" disabled={busy} onClick={() => void start(() => api.continuePlan(run))}>{t(busy ? "planRunning" : "planAgain")}</button>}</div>}
-        {me.role === "analyst" && !data.lock &&
+          {can(me, "analyst") && <button type="button" disabled={busy} onClick={() => void start(() => api.continuePlan(run))}>{t(busy ? "planRunning" : "planAgain")}</button>}</div>}
+        {can(me, "analyst") && !data.lock &&
           <PlanEditor run={run} proposed={data.entries} busy={busy} onLock={(body) => void start(() => api.lockPlan(run, body))} />}
         {data.lock && data.waiting.length > 0 && (
           <div data-testid="waiting">
             <p className="muted">{t("planWaiting")} {data.waiting.map((id) => data.methods[id]?.[lang] ?? id).join(", ")}.</p>
-            {me.role === "analyst" && <button type="button" className="primary" disabled={busy} onClick={() => void start(() => api.continuePlan(run))}
+            {can(me, "analyst") && <button type="button" className="primary" disabled={busy} onClick={() => void start(() => api.continuePlan(run))}
               data-testid="continue-plan">{t(busy ? "planRunning" : "planContinue")}</button>}
           </div>)}
       </section>)}</Async>
@@ -621,10 +621,10 @@ function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () 
               <strong data-testid="pending">{data.signoff
                 ? t("signedOffBy", { who: data.signoff.reviewer, when: date(data.signoff.at) })
                 : pending > 0 ? t("awaiting", { n: pending }) : t("reviewComplete")}</strong>
-              {me.role === "reviewer" && <p className="muted">{t("signOffHelp")}</p>}
+              {can(me, "reviewer") && <p className="muted">{t("signOffHelp")}</p>}
               {error && <p className="error" role="alert">{error}</p>}
             </div>
-            {me.role === "reviewer" && !data.signoff &&
+            {can(me, "reviewer") && !data.signoff &&
               <button type="button" className="primary" disabled={pending > 0} onClick={sign}
                       data-testid="sign-off">{t("signOff")}</button>}
           </section>
@@ -640,7 +640,7 @@ function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () 
           <div className="findings">
             {shown.map((finding) => (
               <FindingCard key={`${finding.id}:${finding.review?.at ?? ""}`} finding={finding} run={run}
-                           canReview={me.role === "reviewer"} onChange={changed} questions={data.checklist} />
+                           canReview={can(me, "reviewer")} onChange={changed} questions={data.checklist} />
             ))}
           </div>
         </>
@@ -728,7 +728,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
   return (
     <>
       <p className="banner" data-testid="draft-banner">{t(me.role === "decision_maker" ? "acceptedBanner" : "draftBanner")}</p>
-      {me.role === "analyst" && (me.llm_configured ? (
+      {can(me, "analyst") && (me.llm_configured ? (
         <section className="card form">
           <fieldset>
             <legend>{t("tasks")}</legend>
@@ -752,7 +752,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
           </div>
         </section>
       ) : <p className="note">{t("noLlm")}</p>)}
-      {me.role === "reviewer" && findings.state === "ready" && <WriteRecommendation run={run} findings={findings.data.findings} />}
+      {can(me, "reviewer") && findings.state === "ready" && <WriteRecommendation run={run} findings={findings.data.findings} />}
       <Async value={drafts}>{(list) => {
         if (list.length === 0) return <p className="empty" data-testid="no-drafts">{t("noDrafts")}</p>;
         const kinds = [...new Set(list.map((draft) => draft.kind))];
@@ -760,7 +760,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
           <>{kinds.map((kind) => {
             const ofKind = list.filter((draft) => draft.kind === kind);
             const card = (draft: Draft) =>
-              <DraftCard key={draft.id} draft={draft} run={run} canReview={me.role === "reviewer"} onChange={reload}
+              <DraftCard key={draft.id} draft={draft} run={run} canReview={can(me, "reviewer")} onChange={reload}
                          followed={kind === "recommendations" && me.role !== "decision_maker" ? followed.has(draft.id) : undefined} />;
             return (
               <section key={kind}>
@@ -793,6 +793,7 @@ function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
       <Note>{t("reportsNote")}</Note>
       <section className="card" data-testid="reviewed-reports">
         <h2>{t("reportsAfterReview")}</h2>
+        {![...overview.reports, ...overview.reviewed_reports].some((name) => name.endsWith(".pdf")) && <p className="muted" data-testid="pdf-note">{t("pdfNote")}</p>}
         {overview.reviewed_reports.length === 0 ? <p className="muted">{t("reportsAfterReviewNone")}</p> : (
           <ul className="plain reports">
             {overview.reviewed_reports.map((name) => (
@@ -1014,6 +1015,9 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
                  data-testid={`tab-${name}`}>{t(`tab_${name}`)}</a>
             ))}
           </nav>
+          {data.same_person && <p className="banner" data-testid="same-person">{t(
+            data.same_person.findings.length === data.same_person.accepted ? "samePersonAll" : "samePersonSome",
+            { name: data.same_person.people.join(", "), n: data.same_person.findings.length, total: data.same_person.accepted })}</p>}
           {current === "overview" && <OverviewTab run={run} overview={data} />}
           {current === "questions" && <QuestionsTab run={run} me={me} />}
           {current === "policy" && <PolicyTab run={run} />}

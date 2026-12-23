@@ -34,6 +34,7 @@ from polisight.qualitative.coding import code_corpus, propose
 from polisight.readings.store import carry_points
 from polisight.reports import REVIEWED_DIR, write_reports
 from polisight.store.db import Database, Job, Run, Setting, Study, now
+from polisight.validation.review import add_analyst
 
 LLM_SETTING = "llm"
 STOPPABLE = ("draft", "texts", "readings")      # work made of requests to the model, saved one by one
@@ -129,6 +130,7 @@ def _texts(db: Database, job_id: int, run: Run, study: Study, params: dict[str, 
     run_dir, action = Path(run.directory), params["action"]
     _set(db, job_id, step=action)
     if action == "findings":
+        add_analyst(run_dir, str(params["by"]))
         records = run_methods(run_dir, load_pack(study.pack_path), [params["method"]], by=params["by"])
         write_reports(run_dir, load_pack(study.pack_path))
         shutil.rmtree(run_dir / REVIEWED_DIR, ignore_errors=True)   # the review is open again
@@ -155,6 +157,7 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
     prepared = prepare(pack, Path(study.data_dir), run_dir, vault, mode="product",
                        seed=params.get("seed"), decisions=_decisions(db, run) if pack.linkage else None)
     _keep_notes(db, run)
+    add_analyst(run_dir, run.created_by)
     analysed: dict[str, Any] = {}
     if pack.has_registry:
         _set(db, job_id, step="analyse")
@@ -184,6 +187,7 @@ def _impact(db: Database, job_id: int, run: Run, study: Study, params: dict[str,
     if lock is None:
         raise RuntimeError("the run has no locked analysis plan")
     _set(db, job_id, step="impact")
+    add_analyst(run_dir, str(params.get("by", "")))
     methods = params.get("methods") or list(dict.fromkeys(entry.method for entry in lock.plan.entries))
     records = run_methods(run_dir, pack, methods, by=params.get("by", ""), data_dir=Path(study.data_dir),
                           may_wait=True)

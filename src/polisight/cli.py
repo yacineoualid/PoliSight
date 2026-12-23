@@ -61,6 +61,7 @@ from polisight.qualitative.corpus import QualitativeError
 from polisight.replicate import format_table, mask, replication_rows
 from polisight.reports import FORMATS, ReportError, write_reports
 from polisight.reports.strings import LANGUAGES
+from polisight.shipped import packs_dir
 from polisight.synth import generate as generate_synthetic
 from polisight.synth import generators, registry_packs
 from polisight.validation.checklist import CHECKLIST
@@ -752,6 +753,47 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_personal(args: argparse.Namespace) -> int:
+    """PoliSight for one person, on their own computer."""
+    try:
+        from polisight import personal
+        from polisight.store.db import Database, User, close_logins_of, hash_password
+    except ImportError:
+        return _web_missing()
+    home = (Path(args.home) if args.home else personal.default_home()).expanduser().resolve()
+    if args.new_password:
+        # Whoever holds this session of the computer holds its files: no old password is asked.
+        from sqlalchemy import select
+
+        from polisight.store.db import check_password_rules
+
+        if not (home / "polisight.db").is_file():
+            print("error: PoliSight has not been started on this computer yet", file=sys.stderr)
+            return 2
+        password = os.environ.get("POLISIGHT_PASSWORD") or getpass.getpass("New password (12 or more): ")
+        db = Database(f"sqlite:///{home / 'polisight.db'}")
+        try:
+            check_password_rules(password)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        with db.session() as session:
+            user = session.scalar(select(User).where(User.username == args.new_password))
+            if user is None:
+                print("error: no such account", file=sys.stderr)
+                return 2
+            user.password, number = hash_password(password), user.id
+        close_logins_of(db, number)
+        db.audit("command line", "system", "user_changed", target=args.new_password, password_reset=True)
+        print(f"password changed: {args.new_password}")
+        return 0
+    try:
+        return personal.start(home, port=args.port, browser=not args.no_browser)
+    except personal.PersonalError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
 def _cmd_create_user(args: argparse.Namespace) -> int:
     try:
         from polisight.store.db import Database, create_user
@@ -787,11 +829,21 @@ def _add_web_commands(commands: Any) -> None:
                        help="refuse files sent from the browser: sources are read from the data roots only")
     serve.set_defaults(run_command=_cmd_serve)
 
+    alone = commands.add_parser(
+        "personal", help="PoliSight for one person, on their own computer (needs the `web` extra)")
+    alone.add_argument("--home", default=None, help="folder of the studies (default: in your profile)")
+    alone.add_argument("--port", type=int, default=None, help="port on this computer (default: 8790, or any "
+                                                              "free one)")
+    alone.add_argument("--no-browser", action="store_true", help="print the address and open nothing")
+    alone.add_argument("--new-password", metavar="NAME", default=None,
+                       help="set a new password for this account, and stop there")
+    alone.set_defaults(run_command=_cmd_personal)
+
     demo = commands.add_parser(
         "demo", help="single-machine demonstration on synthetic data (needs the `web` extra)")
     demo.add_argument("--home", default="~/.polisight-demo",
                       help="directory of the demonstration (default: ~/.polisight-demo)")
-    demo.add_argument("--packs", default="packs", help="directory that holds the study packs")
+    demo.add_argument("--packs", default=str(packs_dir()), help="directory that holds the study packs")
     demo.add_argument("--pack", default=registry_packs()[0], choices=sorted(generators()),
                       help="pack of the first study (default: the first shipped pack)")
     demo.add_argument("--units", type=int, default=1000, help="synthetic units per pack")

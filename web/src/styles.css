@@ -74,6 +74,7 @@ fieldset { border: 0; padding: 0; margin: 0; } legend { font-weight: 600; font-s
 
 .login { min-block-size: 100vh; display: grid; place-items: center; padding: 1rem; }
 .login form { inline-size: min(380px, 100%); display: grid; gap: 0.9rem; }
+.login.wide form { inline-size: min(620px, 100%); max-inline-size: none; }
 .login h1 { font-size: 1.8rem; }
 .login-lang { position: absolute; inset-block-start: 1rem; inset-inline-end: 1rem; }
 

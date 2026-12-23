@@ -44,6 +44,14 @@ STRINGS: dict[str, tuple[str, str]] = {
         "{total} results were accepted; rejected results are not shown.",
         "Statut : examen expert terminé et signé par {reviewer} le {date}. {validated} résultats "
         "sur {total} ont été acceptés ; les résultats rejetés ne sont pas présentés."),
+    "same_person_all": (
+        "Analysis and review by the same person: {name}. Nobody else has checked these results.",
+        "Analyse et relecture par la même personne : {name}. Personne d'autre n'a vérifié ces résultats."),
+    "same_person_some": (
+        "Analysis and review by the same person ({name}) for {n} of the {total} accepted results. Nobody "
+        "else has checked these: {ids}.",
+        "Analyse et relecture par la même personne ({name}) pour {n} des {total} résultats acceptés. "
+        "Personne d'autre n'a vérifié ceux-ci : {ids}."),
     "h_texts": ("Texts accepted in review", "Textes acceptés lors de l'examen"),
     "texts_note": (
         "These texts were drafted by a language model running inside the organisation's network, "

@@ -7,13 +7,14 @@ only. A name is made safe, a type is checked on the content, and nothing is open
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from polisight.core.files import create_private
 
 TABLES, TEXTS = {".csv", ".xlsx"}, {".pdf", ".docx", ".html", ".htm", ".txt"}
 MAX_BYTES = 200_000_000
@@ -55,7 +56,7 @@ def store(folder: Path, name: str, chunks: Iterable[bytes], *, limit: int = MAX_
         raise UploadError(f"a study holds at most {MAX_FILES} files")
     partial, digest, size, start = target.with_suffix(".part"), hashlib.sha256(), 0, b""
     try:
-        with os.fdopen(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+        with create_private(partial) as out:
             for chunk in chunks:
                 size += len(chunk)
                 if size > limit:

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Admin } from "./Admin";
 import { Builder } from "./Builder";
-import { api, ApiError, type Lang, type Me } from "./api";
+import { api, ApiError, can, type Lang, type Me } from "./api";
 import { DIRECTION, I18nContext, LANGS, makeI18n, useI18n } from "./i18n";
+import { Welcome } from "./Personal";
 import { Recommendations } from "./Recommendations";
 import { RunView } from "./RunView";
 import { Studies } from "./Studies";
@@ -97,9 +98,9 @@ export function App() {
 
   let page = null;
   if (me) {
-    if (me.role === "administrator") page = <Admin tab={route[1] ?? "users"} />;
+    if (me.role === "administrator" || (route[0] === "admin" && can(me, "administrator"))) page = <Admin me={me} tab={route[1] ?? ""} />;
     else if (route[0] === "runs" && route[1]) page = <RunView me={me} run={Number(route[1])} tab={route[2] ?? ""} />;
-    else if (route[0] === "drafts" && route[1] && me.role === "analyst") page = <Builder key={route[1]} draft={Number(route[1])} />;
+    else if (route[0] === "drafts" && route[1] && can(me, "analyst")) page = <Builder key={route[1]} draft={Number(route[1])} />;
     else if (route[0] === "recommendations") page = <Recommendations />;
     else page = <Studies me={me} />;
   }
@@ -109,7 +110,7 @@ export function App() {
       {me === undefined ? null : me === null ? (
         <>
           <div className="login-lang"><LanguageSwitch lang={lang} setLang={setLang} /></div>
-          <Login onDone={refresh} />
+          {route[0] === "welcome" && route[1] ? <Welcome code={route[1]} onDone={refresh} /> : <Login onDone={refresh} />}
         </>
       ) : (
         <>
@@ -121,7 +122,9 @@ export function App() {
                 : <>
                     <a href="#/" aria-current={route.length === 0 ? "page" : undefined}>{i18n.t("studies")}</a>
                     <a href="#/recommendations" data-testid="nav-recommendations"
-                       aria-current={route[0] === "recommendations" ? "page" : undefined}>{i18n.t("recommendations")}</a></>}
+                       aria-current={route[0] === "recommendations" ? "page" : undefined}>{i18n.t("recommendations")}</a>
+                    {can(me, "administrator") && <a href="#/admin/computer" data-testid="nav-computer"
+                       aria-current={route[0] === "admin" ? "page" : undefined}>{i18n.t("thisComputer")}</a>}</>}
             </nav>
             <span className="spacer" />
             <LanguageSwitch lang={lang} setLang={setLang} />
@@ -129,7 +132,7 @@ export function App() {
             <button type="button" onClick={signOut} data-testid="sign-out">{i18n.t("signOut")}</button>
           </header>
           <main className="page">{page}</main>
-          <footer className="foot">PoliSight {me.version} · {i18n.t("onPremise")}</footer>
+          <footer className="foot">PoliSight {me.version} · {i18n.t(me.personal ? "onComputer" : "onPremise")}</footer>
         </>
       )}
     </I18nContext.Provider>

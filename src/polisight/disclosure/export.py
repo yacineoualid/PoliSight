@@ -178,6 +178,7 @@ class ExportBundle:
     tables: dict[str, ExportedTable] = field(default_factory=dict)
     findings: list[dict[str, Any]] = field(default_factory=list)
     limits: list[dict[str, Any]] = field(default_factory=list)
+    same_person: dict[str, Any] | None = None       # accepted results that only their analyst reviewed
     journal_steps: dict[str, int] = field(default_factory=dict)
     files: dict[str, str] = field(default_factory=dict)  # relative path -> sha256
     structure_retained: bool = True

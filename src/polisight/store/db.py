@@ -15,6 +15,19 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 ROLES = ("administrator", "analyst", "reviewer", "decision_maker")
+# One person on their own computer (docs/SPEC_PHASE3.md, section 5.1). Exists in personal mode only: on a
+# server, an account that analyses never reviews.
+EVALUATOR = "evaluator"
+_HOLDS = {EVALUATOR: frozenset({EVALUATOR, "analyst", "reviewer", "administrator"})}
+
+
+def holds(role: str, wanted: str) -> bool:
+    """Whether an account of this role may do what `wanted` may do."""
+    return wanted in _HOLDS.get(role, frozenset({role}))
+
+
+def roles_of(role: str) -> list[str]:
+    return sorted(_HOLDS.get(role, frozenset({role})))
 SESSION_HOURS = 8
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
 
@@ -253,9 +266,10 @@ def check_password_rules(password: str) -> None:
         raise ValueError("a password has at least 12 characters")
 
 
-def create_user(db: Database, username: str, role: str, password: str) -> User:
-    if role not in ROLES:
-        raise ValueError(f"role must be one of {ROLES}")
+def create_user(db: Database, username: str, role: str, password: str, *, personal: bool = False) -> User:
+    allowed = (*ROLES, EVALUATOR) if personal else ROLES
+    if role not in allowed:
+        raise ValueError(f"role must be one of {allowed}")
     username = username.strip()
     if not username or len(username) > 64 or not username.replace("-", "").replace("_", "") \
             .replace(".", "").isalnum():
@@ -267,6 +281,12 @@ def create_user(db: Database, username: str, role: str, password: str) -> User:
         user = User(username=username, role=role, password=hash_password(password))
         session.add(user)
     return user
+
+
+def first_start(db: Database) -> bool:
+    """Whether nobody has an account yet."""
+    with db.session() as session:
+        return session.scalar(select(User).limit(1)) is None
 
 
 def _token_hash(token: str) -> str:

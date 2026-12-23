@@ -19,6 +19,8 @@ import numpy as np
 import pandas as pd
 from cryptography.fernet import Fernet
 
+from polisight.core.files import create_private
+
 KEY_FILE = "vault.key"
 
 
@@ -39,8 +41,7 @@ class Vault:
         self.path.mkdir(parents=True, exist_ok=True)
         key_path = self.path / KEY_FILE
         if not key_path.exists():
-            fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "wb") as fh:
+            with create_private(key_path) as fh:
                 fh.write(Fernet.generate_key())
         elif os.name == "posix" and stat.S_IMODE(key_path.stat().st_mode) & 0o077:
             raise VaultError("the vault key is readable by other users; restrict it to its owner")

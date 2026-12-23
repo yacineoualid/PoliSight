@@ -145,8 +145,14 @@ class _Builder:
         reading = [kind, cells]
         if self.pack.has_registry:
             reading = [kind, self.t("read_segments"), self.t("read_atypical"), cells, self.t("read_text")]
+        self.report.add(Paragraph(status, "lead"))
+        same = self.bundle.same_person
+        if same:
+            whole = len(same["findings"]) == same["accepted"]
+            self.report.add(Paragraph(self.t(
+                "same_person_all" if whole else "same_person_some", name=", ".join(same["people"]),
+                n=len(same["findings"]), total=same["accepted"], ids=", ".join(same["findings"])), "lead"))
         self.report.add(
-            Paragraph(status, "lead"),
             Heading(self.t("h_identity")),
             Table([self.t("item"), self.t("value")], rows),
             Heading(self.t("h_reading")),
