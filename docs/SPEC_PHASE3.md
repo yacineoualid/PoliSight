@@ -55,7 +55,25 @@ This is a small trial: three questions, in which no effect was detected or a rul
 
 `polisight llm eval-texts` with thinking off (18 questions on two invented documents, 56 invented contributions in three languages):
 
-Running at the time of this commit; both tables are added here before the pull request.
+`llm eval-texts` with thinking off, seed 42, EmbeddingGemma to search the documents. All texts are invented.
+
+| Measure | E2B | E4B | Expected |
+|---|---|---|---|
+| Values found in a decree | 2 of 3 | 1 of 3 | |
+| Wrong values proposed | 1 | 1 | 0: **not met** |
+| Questions answered with the right passage | 11 of 12 | 12 of 12 | |
+| Absent answers recognised | 5 of 6 | 4 of 6 | 6: **not met** |
+| Quotes that are not in the document | 0 | 0 | 0 |
+| Contributions left without a code by the model | 0 of 56 | 0 of 56 | 0 |
+| Agreement with a person (kappa), lowest code | 0.82 | 0.94 | 0.60 |
+| Agreement by language: Arabic, English, French | 1.00, 0.91, 0.91 | 1.00, 0.97, 0.97 | |
+| Same codes when the list is reversed | 50 of 56 | 56 of 56 | |
+| Time, other work running beside it | 18 min | 34 min | |
+
+What it means. Coding with a closed list works on both models, better with E4B. Quotes are always real, but one or
+two times in six a light model answers a question that the documents do not answer: a person has to read the passage
+quoted, as the application asks. The values proposed from a policy text save some typing and are sometimes wrong:
+each one waits for a click, next to the words that support it.
 
 ### 1.4 Checked elsewhere, on 23 December 2026
 
@@ -356,7 +374,16 @@ A language layer that works with a real Gemma. No new dependency, no change of t
 
 ### 13.1 Tables on real models
 
-Being produced; added here before the pull request.
+`llm doctor`, window of 8,192 tokens, no graphics card: PASS on both models, with the request of real size and
+thinking switched off. The same doctor fails on the settings that failed in section 1.1.
+
+| | E2B | E4B |
+|---|---|---|
+| Request of real size (5,585 tokens read) | 148 s | 375 s, with tests running beside it |
+| Minutes that the doctor announces for every text of a large study | 49 to 98 | 125 to 250 |
+
+These are the older tasks (narration, contrasts, recommendations), whose requests are large. The texts by question
+of milestone 16 are short: about half a minute each with E2B (section 14.1).
 
 
 ---

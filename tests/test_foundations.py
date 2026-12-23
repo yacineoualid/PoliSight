@@ -217,7 +217,8 @@ def test_oracle_baseline_files_are_untouched() -> None:
     for name, digest in ORACLE_FILES.items():
         assert _sha(REPO / name) == digest, f"{name} changed: the regression baseline of phase 2"
     package = hashlib.sha256()
-    for path in sorted((REPO / "reference" / "replication_package").rglob("*")):
+    # By the parts of the path: Windows would sort paths without regard to capitals.
+    for path in sorted((REPO / "reference" / "replication_package").rglob("*"), key=lambda p: p.parts):
         if path.is_file():
             package.update(f"{_sha(path)}  {path.relative_to(REPO).as_posix()}\n".encode())
     assert package.hexdigest() == REPLICATION_PACKAGE

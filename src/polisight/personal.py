@@ -14,12 +14,12 @@ import secrets
 import socket
 import sys
 import threading
-import urllib.error
-import urllib.request
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from polisight.llm.egress import request
 
 HOST = "127.0.0.1"
 PORT = 8790                         # another free port is taken when this one is in use
@@ -60,14 +60,12 @@ class Instance:
 
 
 def _answers(address: str) -> bool:
-    """Whether PoliSight answers at this address of this computer. No proxy is asked."""
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    """Whether PoliSight answers at this address of this computer, asked through the egress guard."""
     try:
-        with opener.open(f"{address}/api/personal", timeout=3) as response:
-            found = json.loads(response.read())
-    except (urllib.error.URLError, OSError, ValueError):
+        found = json.loads(request("GET", f"{address}/api/personal", timeout=3).body)
+    except Exception:                       # another program, or nothing: this is not PoliSight
         return False
-    return bool(found.get("personal"))
+    return isinstance(found, dict) and bool(found.get("personal"))
 
 
 def already_running(home: Path) -> str | None:
