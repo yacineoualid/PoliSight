@@ -192,7 +192,8 @@ def short(finding: dict[str, Any], pack: Pack, lang: str) -> str:
         impact, estimate = finding["impact"], value_of(finding, "effect")
         unit = impact["estimand"].get("unit_of_effect", "")
         name, group = _outcome(finding, pack, lang), str(finding.get("subject", {}).get("subgroup") or "")
-        group = f" ({group.replace('=', ' : ' if lang == 'fr' else ': ')})" if group else ""
+        group = group.replace("_", " ").replace("=", " : " if lang == "fr" else ": ")
+        group = f" ({group})" if group else ""
         if impact["detected"] and estimate is not None:
             return say("detected", lang, outcome=name, group=group,
                        value=_with_unit(estimate, unit, lang))

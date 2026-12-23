@@ -349,6 +349,7 @@ def test_a_model_is_not_given_what_a_real_one_misused(reviewed: dict[str, dict[s
             assert all({s["name"] for s in f["statistics"]} <= {"effect", "treated_units", "comparison_units"}
                        for f in effects)
             assert all(f"for whom: {f['estimand']['population']['en']}" in asked for f in effects)
+            assert not re.search(r"\b(19|20)\d\d-\d\d\b", asked)        # a month copied is not a figure
 
 
 @guardrails

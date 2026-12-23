@@ -71,7 +71,8 @@ def _lines(finding: dict[str, Any], lang: str) -> list[str]:
         out += [f"- {name}: {text}" for name, text in (
             ("what it is", written.pick(about.get("text"), lang)),
             ("for whom", written.pick(about.get("population"), lang)),
-            ("period", " to ".join(v for v in dict.fromkeys(about.get("period", {}).values()) if v))) if text]
+            ("period", " to ".join(dict.fromkeys(re.findall(r"\d{4}", " ".join(
+                str(v) for v in about.get("period", {}).values())))))) if text]
     if finding.get("must_say"):
         out.append(f"- nature: {MUST_SAY[finding['must_say']][0]}")
     return [*out, ""]

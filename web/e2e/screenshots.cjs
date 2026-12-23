@@ -129,7 +129,7 @@ async function openRun(page, tab, selector) {
   await page.request.post(`${SECOND}/api/runs/1/signoff`, { headers: HEADERS });
   await signOut(page);
   await signIn(page, SECOND, "decider");
-  await openRun(page, "questions", '[data-testid="question"]');
+  await openRun(page, "questions", '[data-testid="reading"]');
   await shot("questions");
   await browser.close();
   console.log(`screenshots written to ${OUT}`);
