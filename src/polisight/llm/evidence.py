@@ -156,6 +156,11 @@ def render(pack: dict[str, Any]) -> str:
     lines += [f"- actor: {a}" for a in context.get("actors", [])]
     lines += ["", "VARIABLES"]
     lines += [f"- `{v['name']}` (block {v['block']}): {v['meaning']}" for v in pack["variables"]]
+    named = sorted({m for f in pack["findings"] for s in f["statistics"]
+                    for m in re.findall(r"^S\d+\b", str(s.get("group") or ""))}, key=lambda x: int(x[1:]))
+    if named:
+        lines += ["", "SEGMENTS", f"- {', '.join(named)}: groups of similar units, formed by the analysis. "
+                  "S stands for segment and for nothing else: write \"segment S1\"."]
     lines += ["", "FINDINGS"]
     for f in pack["findings"]:
         lines.append(f"FINDING {f['id']} [{f['kind']}; {f['status']}; functions: "
@@ -165,7 +170,8 @@ def render(pack: dict[str, Any]) -> str:
         if subject:
             lines.append(f"subject: {json.dumps(subject, ensure_ascii=False, sort_keys=True)}")
         for s in f["statistics"]:
-            label = s["name"] + (f", {s['group']}" if s["group"] else "")
+            whose = re.sub(r"^S(?=\d+\b)", "segment S", str(s["group"]))      # "S3" alone: a stage?
+            label = s["name"] + (f", {whose}" if whose else "")
             if s.get("withheld"):
                 lines.append(f"  {s['id']} {label}: withheld (minimum cell)")
                 continue

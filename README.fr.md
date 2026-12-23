@@ -294,8 +294,9 @@ le modèle sur des textes inventés, et PoliSight ne le propose que pour ce qu'i
 Ces verdicts reposent sur six questions inventées et quelques textes inventés. C'est un garde-fou, pas une
 garantie : une phrase peut passer tous les contrôles et rester mal dite.
 
-Rédiger des enseignements et des recommandations pour une étude entière est une autre affaire : E2B a manqué
-l'essentiel de ce qu'un expert attendait. PoliSight ne le propose pas avec le modèle d'un ordinateur personnel,
+Rédiger des enseignements et des recommandations pour une étude entière est une autre affaire : les deux modèles
+répètent les chiffres et concluent rarement, et chacun a trouvé 3 des 18 enseignements qu'un expert attendait.
+PoliSight ne le propose pas avec le modèle d'un ordinateur personnel,
 seulement avec celui qu'une organisation exploite sur son serveur. `docs/LLM.md` explique les
 contrôles et leurs limites, et `docs/SPEC_PHASE3.md` (sections 13.1, 14.1 et 16.1) donne toutes les mesures (en
 anglais).

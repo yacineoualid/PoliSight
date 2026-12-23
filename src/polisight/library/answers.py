@@ -24,6 +24,17 @@ from polisight.llm.numbers import Number, extract, matches
 
 PROMPT_VERSION = "document_qa.v1"
 NOT_FOUND = {"en": "Not found in the documents.", "fr": "Non trouvé dans les documents."}
+# Why, in the language of the question.
+REASONS = {
+    "silent": {"en": "no passage speaks of the question", "fr": "aucun passage ne parle de la question"},
+    "words": {"en": "; without an embedding model only words are compared: try those of the documents",
+              "fr": " ; sans modèle d'indexation, seuls les mots sont comparés : essayez ceux des documents"},
+    "refused": {"en": "the answer of the model did not pass the checks",
+                "fr": "la réponse du modèle n'a pas passé les contrôles"},
+    "absent": {"en": "the passages do not answer the question",
+               "fr": "les passages ne répondent pas à la question"},
+    "server": {"en": "the model server did not answer: ", "fr": "le serveur du modèle n'a pas répondu : "},
+}
 TOP, NEAREST = 8, 3
 WHOLE = 40  # passages: a library no larger than this, and that fits in the window, is supplied whole
 MIN_QUOTE_WORDS = 3
@@ -189,9 +200,7 @@ def ask(library: Library, client: Client, question: str, *, language: str = "en"
     problems: list[str] = []
     reason = ""
     if not supplied or not (whole or any(h.relevant for h in hits)):
-        reason = "no passage speaks of the question" + (
-            "" if model else "; without an embedding model only words are compared: try those of the "
-                             "documents")
+        reason = REASONS["silent"][language] + ("" if model else REASONS["words"][language])
     else:
         messages = _messages(question, supplied, titles, language)
         try:
@@ -211,10 +220,9 @@ def ask(library: Library, client: Client, question: str, *, language: str = "en"
                         "Answer again with the complete JSON object. Copy the quotes letter by letter, or "
                         "answer that nothing was found."}]
             if not claims:
-                reason = ("the answer of the model did not pass the checks" if data is None or found
-                          else "the passages do not answer the question")
+                reason = REASONS["refused" if data is None or found else "absent"][language]
         except LLMError as exc:
-            reason = f"the model server did not answer: {exc}"
+            reason = f"{REASONS['server'][language]}{exc}"
     return library.record({
         "question": question, "question_id": question_id, "language": language, "found": bool(claims),
         "claims": claims, "text": "" if claims else NOT_FOUND[language], "reason": reason,

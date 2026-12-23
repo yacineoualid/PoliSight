@@ -202,6 +202,9 @@ def test_survival_signal_by_cohort(pack: Pack, product_run: Run,
 
 def test_selection_contrast_finding(product_analysis: AnalysisResult) -> None:
     finding = next(f for f in product_analysis.findings if f.kind == "selection_contrast")
+    said = finding.statement
+    french = said["text"]["fr"] if "text" in said else said["fr"]
+    assert not re.search(r"\b(?:from|to)\b", french), french
     assert finding.subject["space"] == "documented"
     assert "accountability" in finding.functions and "L-selection" in finding.limits
     assert len(finding.statistics) == product_analysis.k + 1  # one per segment, and the whole

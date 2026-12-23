@@ -266,7 +266,7 @@ def test_an_answer_quotes_the_documents_or_says_that_nothing_was_found(
     assert answer["search"] == ("words and meaning" if embeddings else "words")
     absent = ask(found, model, "Which vaccination schedule applies to infants?", language="fr")
     assert (absent["found"], absent["text"], absent["claims"]) == (False, NOT_FOUND["fr"], [])
-    assert absent["reason"] == "the passages do not answer the question"
+    assert absent["reason"] == "les passages ne répondent pas à la question"
     assert [a["id"] for a in found.answers] == ["A-0001", "A-0002"]    # both are kept on record
     for bad in ("", " <> "):
         with pytest.raises(DocumentError):
