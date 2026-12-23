@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { api, findingCount, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
+import { api, can, findingCount, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
 import { useI18n } from "./i18n";
+import { Demonstration } from "./Personal";
 import { Async, Badge, useLoad } from "./ui";
 
 function NewStudy({ onDone }: { onDone: () => void }) {
@@ -78,7 +79,7 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
     <section className="card" data-testid={`study-${study.id}`}>
       <header className="card-head">
         <div><h2>{study.title}</h2><p className="muted">{study.pack} · {study.created_by}</p></div>
-        {me.role === "analyst" && (
+        {can(me, "analyst") && (
           <div className="actions">
             <input aria-label={t("seed")} placeholder={t("seed")} inputMode="numeric" value={seed} size={12}
                    onChange={(e) => setSeed(e.target.value.replace(/\D/g, ""))} />
@@ -150,13 +151,14 @@ export function Studies({ me }: { me: Me }) {
     <>
       <div className="page-head">
         <h1>{t("studies")}</h1>
-        {me.role === "analyst" && !creating &&
+        {can(me, "analyst") && !creating &&
           <button type="button" className="primary" onClick={() => setCreating(true)} data-testid="new-study-button">{t("newStudy")}</button>}
       </div>
       {creating && <div className="horizons"><GuidedStudy /><NewStudy onDone={() => { setCreating(false); reload(); }} /></div>}
-      {me.role === "analyst" && <Drafts />}
+      {can(me, "analyst") && <Drafts />}
       <Async value={studies}>{(list) => list.length === 0
-        ? <p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p>
+        ? <><p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p>
+            {me.role === "evaluator" && <Demonstration onDone={reload} />}</>
         : <>{list.map((study) => <StudyCard key={study.id} study={study} me={me} reload={reload} />)}</>}
       </Async>
     </>

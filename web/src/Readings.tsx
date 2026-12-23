@@ -1,6 +1,6 @@
 // The text of an evaluation question: PoliSight's own sentences, or those of a local model that a reviewer accepted.
 import { useRef, useState, type FormEvent } from "react";
-import { api, type Me, type Reading, type ReadingClaim, type ReadingDraft, type ReadingPoint, type ReadingSection } from "./api";
+import { api, can, type Me, type Reading, type ReadingClaim, type ReadingDraft, type ReadingPoint, type ReadingSection } from "./api";
 import { useI18n } from "./i18n";
 import { Badge } from "./ui";
 
@@ -98,7 +98,7 @@ function OpenRecommendation({ run, claim, basis }: { run: number; claim: Reading
 function SectionView({ section, run, question, me, basis, onChange }:
   { section: ReadingSection; run: number; question: string; me: Me; basis: string[]; onChange: () => void }) {
   const { t } = useI18n();
-  const reviewer = me.role === "reviewer";
+  const reviewer = can(me, "reviewer");
   return (
     <section className={`reading-${section.id}`} data-testid="reading-section" data-section={section.id} data-by={section.by}>
       <h3>{section.title}{section.label && <> <Badge tone={STEP[section.step ?? "none"]}>{section.label}</Badge></>}</h3>

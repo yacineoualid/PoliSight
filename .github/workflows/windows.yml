@@ -1,0 +1,96 @@
+name: windows
+
+# PoliSight on one computer (docs/SPEC_PHASE3.md, section 5.1): the tests on Windows, then the installer, which is
+# installed without a question, used from the first start to a report, and removed.
+on:
+  pull_request:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "installer/**"
+      - "src/**"
+      - "tests/**"
+      - "tools/build_windows.py"
+      - "tools/smoke_personal.py"
+      - "setup.py"
+      - "requirements*.lock"
+      - ".github/workflows/windows.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests on Windows
+    runs-on: windows-latest
+    steps:
+      # The reference files are compared by their hash: no line ending may change.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install --no-deps -e .
+      - name: Tests (the oracle and the PDF reports need Linux; both run there)
+        env:
+          PYTHONUTF8: "1"
+        run: pytest -m "not oracle and not e2e"
+
+  installer:
+    name: Installer for Windows, tried from the first start to a report
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the interface
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Build the installer
+        run: python tools/build_windows.py
+      - name: Install without a question, in the user's profile
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\PoliSight-*-windows-x64.exe
+          $done = Start-Process $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/LOG=$pwd\dist\install.log" -Wait -PassThru
+          if ($done.ExitCode -ne 0) { Get-Content dist\install.log -Tail 40; exit 1 }
+          $program = "$env:LOCALAPPDATA\Programs\PoliSight"
+          if (-not (Test-Path "$program\python\python.exe")) { throw "the program is not in the profile" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PoliSight.lnk")) { throw "no entry in the menu" }
+          if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0B1C52-6B0F-4C0E-9C1D-0B5B4F6A7D11}_is1")) { throw "not installed for this user only" }
+          "installed in $program"
+      - name: Use it from the first start to a report
+        shell: pwsh
+        run: python tools/smoke_personal.py --python "$env:LOCALAPPDATA\Programs\PoliSight\python\python.exe" --home "$env:LOCALAPPDATA\PoliSight"
+      - name: Remove it, and keep the studies
+        shell: pwsh
+        run: |
+          $program = "$env:LOCALAPPDATA\Programs\PoliSight"
+          Start-Process "$program\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          if (Test-Path "$program\python") { Get-ChildItem $program -Recurse | Select-Object -First 20; throw "files are left" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\PoliSight\polisight.db")) { throw "the studies were removed" }
+          "removed; the studies are kept"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoliSight-windows
+          path: dist/PoliSight-*
+          if-no-files-found: error

@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { api, type Account } from "./api";
+import { api, can, type Account, type Me } from "./api";
 import { useI18n } from "./i18n";
+import { Computer } from "./Personal";
 import { Async, Badge, useLoad } from "./ui";
 
 const ROLES = ["analyst", "reviewer", "decision_maker", "administrator"];
 
-function Users() {
+function Users({ personal }: { personal: boolean }) {
   const { t, tk } = useI18n();
   const [users, reload] = useLoad(api.users, []);
+  const roles = personal ? ["evaluator", "analyst", "reviewer", "decision_maker"] : ROLES;
   const [username, setUsername] = useState("");
   const [role, setRole] = useState("analyst");
   const [password, setPassword] = useState("");
@@ -38,7 +40,7 @@ function Users() {
                     <td>{user.username}</td>
                     <td>
                       <select value={user.role} aria-label={t("role")} onChange={(e) => change(user, { role: e.target.value })}>
-                        {ROLES.map((name) => <option key={name} value={name}>{tk("role_", name)}</option>)}
+                        {roles.map((name) => <option key={name} value={name}>{tk("role_", name)}</option>)}
                       </select>
                     </td>
                     <td><Badge tone={user.active ? "validated" : "rejected"}>{t(user.active ? "yes" : "no")}</Badge></td>
@@ -57,7 +59,7 @@ function Users() {
         <label>{t("username")}<input name="username" value={username} required onChange={(e) => setUsername(e.target.value)} /></label>
         <label>{t("role")}
           <select name="role" value={role} onChange={(e) => setRole(e.target.value)}>
-            {ROLES.map((name) => <option key={name} value={name}>{tk("role_", name)}</option>)}
+            {roles.map((name) => <option key={name} value={name}>{tk("role_", name)}</option>)}
           </select>
         </label>
         <label>{t("password")}
@@ -191,22 +193,24 @@ function Uploads() {
   );
 }
 
-export function Admin({ tab }: { tab: string }) {
+export function Admin({ me, tab }: { me: Me; tab: string }) {
   const { t } = useI18n();
-  const tabs: [string, string][] = [["users", t("users")], ["audit", t("auditLog")], ["llm", t("languageModel")],
+  const personal = me.personal && can(me, "analyst");
+  const tabs: [string, string][] = [...(personal ? [["computer", t("thisComputer")] as [string, string]] : []), ["users", t("users")], ["audit", t("auditLog")], ["llm", t("languageModel")],
     ["uploads", t("uploadedFiles")]];
-  const current = tabs.some(([name]) => name === tab) ? tab : "users";
+  const current = tabs.some(([name]) => name === tab) ? tab : tabs[0][0];
   return (
     <>
-      <div className="page-head"><h1>{t("administration")}</h1></div>
-      <p className="note">{t("adminNoContent")}</p>
+      <div className="page-head"><h1>{t(personal ? "thisComputer" : "administration")}</h1></div>
+      {!personal && <p className="note">{t("adminNoContent")}</p>}
       <nav className="tabs" aria-label={t("administration")}>
         {tabs.map(([name, label]) => (
           <a key={name} href={`#/admin/${name}`} aria-current={name === current ? "page" : undefined}
              data-testid={`tab-${name}`}>{label}</a>
         ))}
       </nav>
-      {current === "users" && <Users />}
+      {current === "computer" && <Computer version={me.version} />}
+      {current === "users" && <Users personal={personal} />}
       {current === "audit" && <AuditLog />}
       {current === "llm" && <LanguageModel />}
       {current === "uploads" && <Uploads />}

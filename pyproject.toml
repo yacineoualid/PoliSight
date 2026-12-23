@@ -70,6 +70,7 @@ markers = [
     "simulation: rules as data; who would enter and leave under another rule; surveys",
     "economics: costs, discounting, cost-effectiveness and cost-benefit against figures worked out apart",
     "qualitative: codebook approval, closed codes, agreement, themes; no quotation leaves zone A",
+    "personal: one person on their own computer: first start, both roles, and the mention in reports",
     "readings: texts by evaluation question: templates, sections by rules, sections worded by a model",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]

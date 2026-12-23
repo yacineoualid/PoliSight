@@ -55,7 +55,25 @@ This is a small trial: three questions, in which no effect was detected or a rul
 
 `polisight llm eval-texts` with thinking off (18 questions on two invented documents, 56 invented contributions in three languages):
 
-Running at the time of this commit; both tables are added here before the pull request.
+`llm eval-texts` with thinking off, seed 42, EmbeddingGemma to search the documents. All texts are invented.
+
+| Measure | E2B | E4B | Expected |
+|---|---|---|---|
+| Values found in a decree | 2 of 3 | 1 of 3 | |
+| Wrong values proposed | 1 | 1 | 0: **not met** |
+| Questions answered with the right passage | 11 of 12 | 12 of 12 | |
+| Absent answers recognised | 5 of 6 | 4 of 6 | 6: **not met** |
+| Quotes that are not in the document | 0 | 0 | 0 |
+| Contributions left without a code by the model | 0 of 56 | 0 of 56 | 0 |
+| Agreement with a person (kappa), lowest code | 0.82 | 0.94 | 0.60 |
+| Agreement by language: Arabic, English, French | 1.00, 0.91, 0.91 | 1.00, 0.97, 0.97 | |
+| Same codes when the list is reversed | 50 of 56 | 56 of 56 | |
+| Time, other work running beside it | 18 min | 34 min | |
+
+What it means. Coding with a closed list works on both models, better with E4B. Quotes are always real, but one or
+two times in six a light model answers a question that the documents do not answer: a person has to read the passage
+quoted, as the application asks. The values proposed from a policy text save some typing and are sometimes wrong:
+each one waits for a click, next to the words that support it.
 
 ### 1.4 Checked elsewhere, on 23 December 2026
 
@@ -356,7 +374,16 @@ A language layer that works with a real Gemma. No new dependency, no change of t
 
 ### 13.1 Tables on real models
 
-Being produced; added here before the pull request.
+`llm doctor`, window of 8,192 tokens, no graphics card: PASS on both models, with the request of real size and
+thinking switched off. The same doctor fails on the settings that failed in section 1.1.
+
+| | E2B | E4B |
+|---|---|---|
+| Request of real size (5,585 tokens read) | 148 s | 375 s, with tests running beside it |
+| Minutes that the doctor announces for every text of a large study | 49 to 98 | 125 to 250 |
+
+These are the older tasks (narration, contrasts, recommendations), whose requests are large. The texts by question
+of milestone 16 are short: about half a minute each with E2B (section 14.1).
 
 
 ---
@@ -388,4 +415,45 @@ Texts by evaluation question. No new dependency.
 
 ### 14.1 Claims kept on real models
 
-Being produced; added here before the pull request.
+The 14 answered questions of the five shipped packs that have questions, on invented data; Gemma 4 served by Ollama,
+window of 8,192 tokens, thinking off, seed 42, four processor cores, no graphics card. Code of commit 50c9484.
+
+| | E2B, English | E2B, French | E4B, English | E4B, French |
+|---|---|---|---|---|
+| Sentences of the first answers | 68 | 70 | 62 | 58 |
+| Refused in the first answers | 1 | 1 | 1 | 0 |
+| Sentences kept in the end | 67 | 69 | 62 | 58 |
+| Sections written by the model, of 39 asked in each run | 38 | 39 | 39 | 39 |
+| Kept, and wrong or without meaning when read by a person | 1 | 1 | 0 | 0 |
+| Time by question, median | 33 s | 30 s | 51 s | 43 s |
+
+In the first version of this milestone, 6 of the 132 sentences kept from E2B were wrong or misplaced (decisions M16-6
+and M16-14 to M16-17 say how each kind was corrected). The two that remain: "The benefit is 9,153,803, which would
+reverse the conclusion if the net value was positive", caused by an instruction of the template, removed since; and
+a share of all contributions attributed to teachers alone. The reading was done once, by the assistant
+that wrote the code, not by an evaluator: it is an indication, not a measure of quality.
+
+What it means. Both models can word these texts. E4B makes fewer mistakes and writes better French; E2B is a third
+faster and needs less memory. Neither replaces the reviewer: no automatic check would have caught the last two.
+
+---
+
+## 15. Decisions taken during milestone 17
+
+PoliSight on one computer. No new library, no change of the database.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M17-1 | One account, several roles | A role `evaluator` that holds analyst, reviewer and the administration of the computer. It can be created in personal mode only; a server refuses it everywhere (first account, administration, change of role) | Section 5.1, question P4. The separation on a server is untouched: there, an account that analyses never reviews |
+| M17-2 | "Same person" | Worked out from names, result by result: whoever started the run, ran the plan or locked it, against whoever accepted the result. Printed in the reports (HTML, Word, PDF) and on every page of the study. It covers the command line too | A colleague who accepts a result removes the mention for that result only |
+| M17-3 | First start | The address opened by the program holds a code used once. Without it, no account can be created | On a computer shared by several people, another user could otherwise create the account first |
+| M17-4 | Pages of other sites | The program answers only when it is called by its own address (`127.0.0.1` or `localhost`, with its port) | A page can make a name of its own point to the computer of its reader |
+| M17-5 | Window | A window with text, in both languages, that stops PoliSight when it is closed, and a button in the application. No icon near the clock | An icon needs one more library. The window also shows the address and the command for a forgotten password |
+| M17-6 | Private Python | The embeddable Python of python.org, checked against its fingerprint, with the locked libraries | It ignores any other Python of the computer, and needs no rights |
+| M17-7 | Removal | The program is removed, the studies are kept, and the program says where they are | Deleting personal data is a decision of the person |
+| M17-8 | Files sent from the browser | Opened as bytes on Windows too | Found while reading the code for Windows: a spreadsheet would have been corrupted there |
+| M17-9 | Data folders | On a personal computer, a study may point to a folder of the user's profile, or receive its files from the browser | A disk of the network or a USB key goes through the browser |
+| M17-10 | Tests on Windows | Everything but the comparison with the thesis scripts and the browser tests, which run on Linux | The reference files were produced there |
+
+The times of section 3 are to be measured by the author on a laptop, once the assistant of milestone 18 installs
+the model.

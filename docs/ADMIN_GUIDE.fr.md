@@ -283,3 +283,37 @@ par les paquets du système ; les rapports HTML et Word n'en ont pas besoin.
 | `--secure-cookies` | marque le cookie de session `Secure` ; requis derrière TLS |
 | `--data-root` | répertoires dans lesquels une étude peut désigner ses données |
 | `--no-upload` | refuser les fichiers envoyés depuis le navigateur |
+
+## 13. PoliSight sur l'ordinateur d'une personne
+
+Un évaluateur peut utiliser PoliSight sans serveur, sur son ordinateur Windows : voir `docs/PERSONAL_GUIDE.md`.
+Pour le service informatique :
+
+- **Ce que fait le programme d'installation.** Il place un Python privé, les bibliothèques et l'application dans
+  `%LOCALAPPDATA%\Programs\PoliSight`, pour cet utilisateur seulement, sans droits d'administrateur. Les études
+  sont dans `%LOCALAPPDATA%\PoliSight` ; une mise à jour ou une suppression n'y touche jamais. Il n'ajoute ni
+  service, ni tâche planifiée, ni règle de pare-feu.
+- **Réseau.** Le programme n'écoute que sur `127.0.0.1`, ne répond qu'à ce nom et n'ouvre aucune connexion.
+- **Origine.** Le programme d'installation est construit à partir du dépôt public, par la tâche `windows`. Le
+  Python privé et chaque bibliothèque sont comparés à une empreinte enregistrée. Il n'est pas signé : comparez son
+  empreinte SHA-256 à celle qui est publiée avec lui. Vous pouvez le signer pour votre propre usage.
+- **Sans question**, pour un déploiement dans la session de l'utilisateur :
+
+```powershell
+.\PoliSight-<version>-windows-x64.exe /VERYSILENT /CURRENTUSER
+```
+
+- **Chiffrement du disque.** Le coffre d'une étude protège les noms contre quelqu'un qui reçoit les résultats, non
+  contre quelqu'un qui détient le disque : la clé est sur le même disque. BitLocker doit être activé. Pour le
+  vérifier, dans un terminal ouvert en tant qu'administrateur :
+
+```powershell
+manage-bde -status C:
+```
+
+  La réponse attendue est « Protection activée ». Pour l'activer : Panneau de configuration, Chiffrement de lecteur
+  BitLocker, Activer BitLocker, et gardez la clé de récupération loin de l'ordinateur.
+- **Copies.** Incluez `%LOCALAPPDATA%\PoliSight` dans la sauvegarde de l'ordinateur, vers un emplacement chiffré.
+  Ce dossier contient des données personnelles dès qu'une étude en contient.
+- **Une seule personne analyse et relit.** Chaque rapport le dit. Pour une évaluation qui engage l'organisation,
+  préférez le serveur, ou un compte pour une seconde personne sur le même ordinateur.

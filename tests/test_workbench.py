@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import stat
 from collections.abc import Iterator
@@ -82,7 +83,8 @@ def test_a_study_is_created_from_an_upload_to_an_effect(bench: dict[str, Any], t
     sent = analyst.post(f"{path}/files?name=Mon%20fichier.csv", content=source.read_bytes())
     assert sent.json()["name"] == "Mon_fichier.csv"
     stored = bench["home"] / "uploads" / f"draft-{draft}" / "Mon_fichier.csv"
-    assert stored.read_bytes() == source.read_bytes() and stat.S_IMODE(stored.stat().st_mode) == 0o600
+    assert stored.read_bytes() == source.read_bytes()
+    assert os.name != "posix" or stat.S_IMODE(stored.stat().st_mode) == 0o600
 
     described = analyst.post(f"{path}/files/Mon_fichier.csv/columns", json={}).json()
     assert {c["header"] for c in described["columns"] if c["identifier"] == "direct"} == {

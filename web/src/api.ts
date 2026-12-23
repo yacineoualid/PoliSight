@@ -1,10 +1,14 @@
 // The only place that talks to the server. Requests go to the application's own origin.
 
-export type Role = "administrator" | "analyst" | "reviewer" | "decision_maker";
+export type Role = "administrator" | "analyst" | "reviewer" | "decision_maker" | "evaluator";
 export type Lang = "en" | "fr";
 export type Localised = Partial<Record<Lang, string>>;
 
-export interface Me { id: number; username: string; role: Role; version: string; llm_configured: boolean }
+export interface Me { id: number; username: string; role: Role; roles: Role[]; version: string; llm_configured: boolean; personal: boolean }
+/** What an account may do. The person who evaluates alone on their computer holds several roles. */
+export const can = (me: Me, role: Role): boolean => me.roles.includes(role);
+/** Accepted results that only the person who made the analysis has reviewed. */
+export interface SamePerson { people: string[]; findings: string[]; accepted: number }
 export interface RunInfo {
   id: number; study_id: number; run_id: string; status: string; created_by: string; created_at: string;
   summary: { units?: number; k?: number; findings?: number | Record<string, number>; tables?: number; withheld_cells?: number;
@@ -21,6 +25,7 @@ export interface Overview extends RunInfo {
   study: { id: number; title: string; pack: Localised; unit: Localised };
   min_cell: number; tables: string[]; withheld_cells: number; reports: string[]; reviewed_reports: string[];
   questions: number; linkage: boolean; contributions: boolean; finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
+  same_person: SamePerson | null;
   registry: { run_id?: string; seed?: number; mode?: string; code_version?: string; created_at?: string };
 }
 export type Cell = string | number | boolean | null;
@@ -250,6 +255,12 @@ export const api = {
   startRun: (study: number, seed: number | null) =>
     call<{ run: number; job: number }>("POST", `/api/studies/${study}/runs`, { seed }),
   job: (id: number) => call<Job>("GET", `/api/jobs/${id}`),
+  personal: () => call<{ personal: boolean; first_start?: boolean }>("GET", "/api/personal"),
+  firstStart: (code: string, username: string, password: string) =>
+    call<unknown>("POST", "/api/personal/first-start", { code, username, password }),
+  computer: () => call<{ home: string; address: string; pdf: boolean; demonstrations: { id: string; title: Localised }[] }>("GET", "/api/personal/computer"),
+  addDemonstration: (pack: string) => call<{ study: number; run: number; job: number }>("POST", "/api/personal/demonstration", { pack }),
+  stopPoliSight: () => call<unknown>("POST", "/api/personal/stop"),
   stopJob: (id: number) => call<{ status: string }>("POST", `/api/jobs/${id}/stop`),
   run: (id: number) => call<Overview>("GET", `/api/runs/${id}`),
   table: (run: number, name: string) => call<Table>("GET", `/api/runs/${run}/tables/${name}`),

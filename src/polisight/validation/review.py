@@ -123,6 +123,48 @@ def _signatures(decisions: list[dict[str, Any]], finding_id: str) -> tuple[int, 
     return sum(d in {"accepted", "amended"} for d in last.values()), "rejected" in last.values()
 
 
+def _analysts_file(run_dir: Path) -> Path:
+    return run_dir / "analysts.json"
+
+
+def add_analyst(run_dir: Path, name: str) -> None:
+    """Remember who worked on the analysis of a run: who started it, who ran the methods of the plan."""
+    names = sorted({*analysts(run_dir, locked=False), name.strip()} - {""})
+    _analysts_file(run_dir).write_text(json.dumps({"names": names}, ensure_ascii=False) + "\n",
+                                       encoding="utf-8")
+
+
+def analysts(run_dir: Path, *, locked: bool = True) -> set[str]:
+    """People who worked on the analysis, the author of the locked plan included."""
+    path, names = _analysts_file(run_dir), set()
+    if path.is_file():
+        names |= set(json.loads(path.read_text(encoding="utf-8"))["names"])
+    lock = run_dir / "evaluation" / "plan.lock.json"
+    if locked and lock.is_file():
+        names.add(str(json.loads(lock.read_text(encoding="utf-8"))["lock"]["by"]))
+    return {name.strip() for name in names if name.strip()}
+
+
+def _same_person(run_dir: Path, findings: list[dict[str, Any]], decisions: list[dict[str, Any]]
+                 ) -> dict[str, Any] | None:
+    """Accepted results that nobody but their analyst has reviewed. None when there is none.
+
+    One person may analyse and review on their own computer; every report then says so."""
+    known = {name.casefold(): name for name in analysts(run_dir)}
+    accepted = [f["id"] for f in findings if f["status"] == "validated"]
+    people: set[str] = set()
+    alone = []
+    for finding in findings:
+        if finding["status"] != "validated":
+            continue
+        last = {e["reviewer"].strip(): e["decision"] for e in decisions if e["finding"] == finding["id"]}
+        signed = {name for name, decision in last.items() if decision in {"accepted", "amended"}}
+        if signed and all(name.casefold() in known for name in signed):
+            alone.append(finding["id"])
+            people |= signed
+    return {"people": sorted(people), "findings": alone, "accepted": len(accepted)} if alone else None
+
+
 def sign_off(run_dir: Path, reviewer: str, *, now: datetime | None = None) -> dict[str, Any]:
     """The reviewer states that the review of this run is complete."""
     data = load_reviews(run_dir)
@@ -173,6 +215,7 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
     _unsupported_costs(doc["findings"])
     doc["signoff"] = data["signoff"]
     _review_took_place(doc)
+    doc["same_person"] = _same_person(run_dir, doc["findings"], data["decisions"])
     return doc
 
 

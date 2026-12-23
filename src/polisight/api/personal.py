@@ -1,0 +1,94 @@
+"""Routes of PoliSight on one computer: first start, demonstration, stop (docs/SPEC_PHASE3.md, section
+5.1)."""
+
+from __future__ import annotations
+
+import secrets
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from polisight.api.study_views import Tools
+from polisight.core.pack import load_pack
+from polisight.personal import Instance
+from polisight.reports.render import pdf_available
+from polisight.shipped import packs_dir
+from polisight.store.db import EVALUATOR, Study, User, create_user, first_start
+from polisight.synth import generate, generators
+
+DEMO_UNITS = 1000
+
+
+class FirstStartBody(BaseModel):
+    code: str = Field(max_length=100)
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=200)
+
+
+class DemonstrationBody(BaseModel):
+    pack: str
+
+
+def add_personal(app: FastAPI, tools: Tools, instance: Instance | None, sign_in: Any) -> None:
+    """Added in every mode: the interface asks which one it is. The other routes exist in personal mode."""
+    db = tools.db
+
+    @app.get("/api/personal")
+    def about() -> dict[str, Any]:
+        if instance is None:
+            return {"personal": False}
+        return {"personal": True, "first_start": first_start(db)}
+
+    if instance is None:
+        return
+    here = instance
+    evaluator = tools.require(EVALUATOR)
+
+    @app.post("/api/personal/first-start")
+    def begin(body: FirstStartBody, request: Request, response: Response) -> dict[str, Any]:
+        """Create the account of the person who started the program, and sign them in."""
+        if not secrets.compare_digest(body.code.encode(), here.code.encode()):
+            raise HTTPException(403, "open the address shown in the window of PoliSight")
+        if not first_start(db):
+            raise HTTPException(409, "an account exists already: sign in")
+        try:
+            user = create_user(db, body.username, EVALUATOR, body.password, personal=True)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        here.code = secrets.token_urlsafe(24)               # used once
+        db.audit(user.username, user.role, "first_start")
+        answer: dict[str, Any] = sign_in(user, response)
+        return answer
+
+    @app.get("/api/personal/computer")
+    def computer(user: User = Depends(evaluator)) -> dict[str, Any]:
+        packs = [{"id": p.name, "title": load_pack(p).title} for p in sorted(packs_dir().iterdir())
+                 if p.name in generators()]
+        return {"home": str(here.home), "address": here.address, "pdf": pdf_available(),
+                "demonstrations": packs}
+
+    @app.post("/api/personal/demonstration")
+    def demonstration(body: DemonstrationBody, user: User = Depends(evaluator)) -> dict[str, Any]:
+        """A study on invented data, from a shipped pack, with its first run in the queue."""
+        if body.pack not in generators() or not (packs_dir() / body.pack).is_dir():
+            raise HTTPException(400, "unknown study pack")
+        data = here.home / "demonstrations" / body.pack
+        if not data.is_dir():
+            generate(body.pack, data, n_units=DEMO_UNITS, seed=42)
+        with db.session() as session:
+            study = Study(title="Demonstration (invented data)", pack_path=str(packs_dir() / body.pack),
+                          pack_id=body.pack, data_dir=str(data), created_by=user.username)
+            session.add(study)
+            session.flush()
+            number = study.id
+        db.audit(user.username, user.role, "demonstration_added", study_id=number, pack=body.pack)
+        return {"study": number, **tools.new_run(number, user)}
+
+    @app.post("/api/personal/stop")
+    def stop(user: User = Depends(tools.require(EVALUATOR, *tools.study_roles, "administrator"))
+             ) -> dict[str, bool]:
+        """Stop the program. A run or a draft in progress is lost: the interface says so before."""
+        db.audit(user.username, user.role, "stopped")
+        here.stop()
+        return {"stopping": True}

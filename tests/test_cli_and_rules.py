@@ -130,8 +130,11 @@ def test_library_layering_and_no_network_client() -> None:
     network = {"urllib", "socket", "http", "ssl", "ftplib", "smtplib", "asyncio", "socketserver"}
     # The egress guard opens connections; the stub is a loopback server used by tests.
     owners = {"egress.py": network, "stub.py": {"http"}}
+    # The program for one computer looks for a free port of that computer. It connects to nothing by itself.
+    program = LIBRARY / "personal.py"
     for path in LIBRARY.rglob("*.py"):
         allowed = owners.get(path.name, set()) if path.parent.name == "llm" else set()
+        allowed = {"socket"} if path == program else allowed
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             modules = []
@@ -142,7 +145,7 @@ def test_library_layering_and_no_network_client() -> None:
             for module in modules:
                 top = module.split(".")[0]
                 assert top not in forbidden, f"{path.name} imports {module}"
-                in_web = path.parent.name in web_layer or path.name == "cli.py"
+                in_web = path.parent.name in web_layer or path.name == "cli.py" or path == program
                 if not in_web:
                     assert top not in web, f"{path.name} imports {module}"
                     assert not any(module.startswith(f"polisight.{layer}") for layer in web_layer), \

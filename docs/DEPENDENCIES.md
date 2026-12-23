@@ -62,6 +62,17 @@ uv pip compile pyproject.toml --extra pdf --extra library --extra web --extra po
 install: the same versions as the full lock, without the test tools. A test
 checks that it is a subset.
 
+`requirements-personal.lock` is what the installer for one computer holds: the application, without PostgreSQL
+and without the PDF library, which Windows does not have.
+
+```bash
+uv pip compile pyproject.toml --extra library --extra web --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-personal.lock
+```
+
+The installer for Windows also holds the embeddable Python of python.org (PSF licence; version, address and
+SHA-256 in `installer/windows/python.json`). It is compiled with Inno Setup 6, a build tool: only its
+installation and removal program is distributed, under the Inno Setup licence, which allows it.
+
 The licence of every locked package is checked in CI:
 
 ```bash

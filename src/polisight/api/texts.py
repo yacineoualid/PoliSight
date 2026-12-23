@@ -40,7 +40,7 @@ from polisight.qualitative.corpus import (
 from polisight.qualitative.method import MIN_KAPPA
 from polisight.qualitative.records import MIN_SAMPLE, human_coding, load_coding
 from polisight.reports.strings import LANGUAGES
-from polisight.store.db import Run, User
+from polisight.store.db import Run, User, holds
 
 SHOWN = 200  # contributions read at once
 MAX_DOCUMENT = 50_000_000
@@ -173,7 +173,7 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
             "languages": sorted({c.language for c in contributions} - {""}),
             "codebook": found[1] if found else None,
             "proposal": yaml.safe_load(draft.read_text(encoding="utf-8"))["codes"]
-            if draft.is_file() and user.role == "analyst" else None,
+            if draft.is_file() and holds(user.role, "analyst") else None,
             "coding": {k: record.get(k) for k in ("model", "complete", "coded", "not_coded")}
             if current else None,
             "sample": {"drawn": len(drawn["contributions"]), "done": len(person["codes"]) if person else 0,

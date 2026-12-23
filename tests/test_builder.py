@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 from pathlib import Path
 from typing import Any
@@ -71,8 +72,9 @@ def test_an_uploaded_file_is_stored_safely(tmp_path: Path) -> None:
     folder = tmp_path / "uploads" / "study"
     done = store(folder, "../../Fichier été (1).CSV", [b"a,b\n", b"1,2\n"])
     assert done["name"] == "Fichier_ete_1.csv" and (folder / done["name"]).read_bytes() == b"a,b\n1,2\n"
-    assert stat.S_IMODE((folder / done["name"]).stat().st_mode) == 0o600
-    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    if os.name == "posix":                    # on Windows, the rights are those of the user's profile
+        assert stat.S_IMODE((folder / done["name"]).stat().st_mode) == 0o600
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700
     for name in ("run.exe", "no_extension", ".csv", "a.csv.sh", "é"):
         with pytest.raises(UploadError):
             safe_name(name)

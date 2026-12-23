@@ -1,6 +1,6 @@
 // Documents, contributions, and the names that matched nothing: the work of the analyst on the texts of a run.
 import { useState, type FormEvent } from "react";
-import { api, type Answered, type Code, type Lang, type LibraryState, type Me, type VoicesState } from "./api";
+import { api, can, type Answered, type Code, type Lang, type LibraryState, type Me, type VoicesState } from "./api";
 import { useI18n } from "./i18n";
 import { Async, Badge, Progress, useJob, useLoad } from "./ui";
 
@@ -27,7 +27,7 @@ function AnswerView({ answer, state, me, keep }: { answer: Answered; state: Libr
             <figure key={source.quote} className="quote"><blockquote>{source.quote}</blockquote><figcaption>{place(source.passage)}</figcaption>
               <details><summary>{t("wholePassage")}</summary><p>{state.passages[source.passage]?.text}</p></details></figure>))}</div>))}
       {answer.found && (answer.kept ? <p className="muted">{t("answerKept")}</p>
-        : me.role === "analyst" && <button type="button" data-testid="keep" onClick={() => keep(answer.id)}>{t("keepAnswer")}</button>)}
+        : can(me, "analyst") && <button type="button" data-testid="keep" onClick={() => keep(answer.id)}>{t("keepAnswer")}</button>)}
     </article>
   );
 }
@@ -59,7 +59,7 @@ export function LibraryTab({ run, me, onChange }: { run: number; me: Me; onChang
               <tbody>{data.documents.map((d) => (
                 <tr key={d.id}><td>{d.id}. {d.title}</td><td>{d.kind}</td><td className="num">{d.passages}</td>
                   <td className="muted">{d.unread_pages > 0 && t("unreadPages", { n: d.unread_pages })} {d.withheld_passages > 0 && t("heldPassages", { n: d.withheld_passages })}</td></tr>))}</tbody></table></div>)}
-          {me.role === "analyst" && <label>{t("addDocument")}
+          {can(me, "analyst") && <label>{t("addDocument")}
             <input type="file" accept=".pdf,.docx,.html,.htm,.txt" data-testid="add-document" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
             <small>{t("documentWarning")}</small></label>}
         </section>
@@ -155,7 +155,7 @@ export function VoicesTab({ run, me, onChange }: { run: number; me: Me; onChange
   const [coding, setCoding] = useState(false);
   const [written, setWritten] = useState(false);
   const [job, error, start, setError] = useJob(() => { reload(); onChange(); });
-  const analyst = me.role === "analyst";
+  const analyst = can(me, "analyst");
   return (
     <Async value={state}>{(data) => {
       const label = (id: string) => pick(data.codebook?.codes.find((c) => c.id === id)?.label) || id;

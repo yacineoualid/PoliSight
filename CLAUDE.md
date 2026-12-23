@@ -17,6 +17,10 @@ pytest
 
 `pytest -m readings` covers the texts by evaluation question: templates, the scale, what is written in each state of a question, drafts, decisions, reports and routes. After a change under `src/polisight/readings/`, run `python tools/build_readings_doc.py`.
 
+`pytest -m personal` covers PoliSight on one computer: first start with its code, the role that exists there only, the mention "same person" in reports, the address it answers to, the program started and stopped. `python tools/smoke_personal.py --python <python>` tries an installed copy from the first start to a report; the workflow `windows` does it on the installer that it has just built and installed, and runs the tests on Windows.
+
+After a change to `requirements.lock`, regenerate `requirements-personal.lock` too (`docs/DEPENDENCIES.md`).
+
 After a change under `web/`: `cd web && npm run build` (type check and bundle), then `pytest -m e2e`.
 
 After a change to `Dockerfile`, `compose.yaml` or a lock file: `python tools/check_licences.py requirements.lock`, and, where Docker is available, `docker compose up -d --build`, load the demonstration (`docs/ADMIN_GUIDE.md` section 2) and run `POLISIGHT_PASSWORD=<demo password> python tools/smoke_test.py --new-run`. CI does this in the `packaging` job.
@@ -44,6 +48,7 @@ Product
 - An effect is reported only as an impact finding: produced by a registered impact design, stating its estimand, design, assumptions, diagnostics and uncertainty, and accepted by a reviewer. A descriptive finding is never worded causally.
 - A result that fails its diagnostics is kept and shown as not credible. It is never hidden and it cannot support a recommendation or a cost analysis.
 - Impact, simulation and cost methods run only under a locked analysis plan. Anything outside the plan is recorded as a deviation or labelled exploratory.
+- When the analyst and the reviewer are the same person, every report and the view of the study say so. One account may hold both roles on a personal computer only (`polisight personal`), never on a server.
 - Feasibility of a design is decided by the advisor's decision table, never by the language model.
 - The LLM receives validated aggregate findings, policy documents loaded into the evidence library, and declared qualitative material after contact details are stripped. It never receives administrative rows. Its text is a draft until a reviewer accepts it.
 - Generated text may use causal wording only in a claim that cites a validated impact finding and names its design and its interval. The design and the interval may be written by PoliSight after the claim; the rule applies to the claim as displayed.

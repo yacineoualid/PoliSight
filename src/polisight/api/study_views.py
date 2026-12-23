@@ -19,7 +19,7 @@ from polisight.llm.client import LLMConfig
 from polisight.llm.generate import released_drafts
 from polisight.methods.registry import load_registry
 from polisight.reports.strings import LANGUAGES
-from polisight.store.db import Database, Run, User
+from polisight.store.db import Database, Run, User, holds
 from polisight.store.recommendations import STATUSES, FollowUpError, change, listed, open_recommendation
 from polisight.validation.recommendation import RecommendationError, check_written
 from polisight.validation.review import reviewed_findings
@@ -56,6 +56,7 @@ class Tools:
     home: Path
     uploads: bool                                   # whether files can be sent from the browser
     model: Callable[[], LLMConfig | None]           # the model server, when one is configured
+    new_run: Callable[..., dict[str, Any]]          # a run of a study, in the queue: its number and its job
     refresh: Callable[[Run], None]                  # writes the reports after review again, once signed off
 
     @staticmethod
@@ -157,7 +158,7 @@ def add_study_views(app: FastAPI, tools: Tools) -> None:
                 content = {"title": draft["title"], "text": " ".join(c["text"] for c in draft["claims"]),
                            "language": draft["language"], "rests_on": draft["recommendation"]["rests_on"]}
             else:
-                if user.role != "reviewer":
+                if not holds(user.role, "reviewer"):
                     raise HTTPException(403, "a reviewer writes the recommendations that no model drafted")
                 if body.language not in LANGUAGES:
                     raise FollowUpError("unknown language")

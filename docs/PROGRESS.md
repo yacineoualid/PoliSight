@@ -253,12 +253,24 @@ Milestone 16 (texts by evaluation question)
 - Study packs: section `readings`.
 - Corrected on the way: the limit "expert review has not taken place" was still printed after the review.
 - Decisions and measures: `docs/SPEC_PHASE3.md` section 14.
+- Merged as pull request 23.
+
+Milestone 17 (PoliSight on one computer)
+
+- `src/polisight/personal.py`, `api/personal.py`, `web/src/Personal.tsx`: `polisight personal`, first start with a one-time code, role `evaluator` (personal mode only), demonstration, stop from the application.
+- "Analysis and review by the same person" in the reports and on the pages of the study, worked out result by result from the names (`validation/review.py`).
+- `installer/windows`, `tools/build_windows.py`, workflow `windows`: installer built, installed, used from the first start to a report, removed; tests on Windows. First version tried: 75 MB to download, 345 MB installed.
+- `setup.py`, `shipped.py`, `requirements-personal.lock`, job `package`: the package holds the interface and the packs.
+- `docs/PERSONAL_GUIDE.md` in both languages; section 13 of the administrator guide for the IT department.
+- Decisions: `docs/SPEC_PHASE3.md` section 15.
 
 ## Waiting for the author
 
 0. Read `docs/TEXTS_BY_QUESTION.md` (milestone 16): the scale of certainty and the 34 points by kind of policy, in both languages. They are proposals until the author has read them. Corrections go in the YAML files of `src/polisight/readings/`, or in a list sent back.
 
-Two commands on the real data and two on the model server. None prints anything at unit level.
+A reading, a trial on Windows, two commands on the real data and two on a model server. None prints anything at unit level.
+
+0b. Try the Windows installer on a real computer (milestone 17). It is in the artefacts of the last run of the workflow `windows` on GitHub, under the name `PoliSight-windows` (a GitHub account is needed). Follow `docs/PERSONAL_GUIDE.md` with a demonstration, and say what was not clear: what Windows showed before the installation, whether the browser opened, how long the demonstration took. The integration tries the installer without a person: nobody has read its windows yet.
 
 1. Replication table (milestone 2, still to be pasted back):
 
@@ -302,7 +314,7 @@ polisight llm eval --pack packs/dz_startup_label --gold reference/gold/dz_startu
 
 Paste back both outputs. The second prints one table (coverage by family, schema validity, unverifiable figures, causal sentences, repairs, fallbacks) and the library versions; it prints no generated text. The texts are written to `<directory>/eval_texts.md` for reading, next to each gold point. Add `--context-tokens <n>` if the server runs with a window larger than 8,192 tokens (`OLLAMA_CONTEXT_LENGTH`), and `--lang fr` for a French run.
 
-4. Documents and coding on real Gemma (milestone 13). All texts are invented. From a copy of the repository, on the machine of the model server:
+4. Documents and coding on real Gemma (milestone 13). Done here on E2B and E4B: `docs/SPEC_PHASE3.md` section 1.3. Useful again with a larger model. All texts are invented. From a copy of the repository, on the machine of the model server:
 
 ```bash
 polisight llm eval-texts --base-url http://localhost:11434/v1 --model <local gemma tag> --out <directory outside the repository>
@@ -317,7 +329,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 is under way (`docs/SPEC_PHASE3.md`): next is milestone 17, PoliSight on one computer. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 is under way (`docs/SPEC_PHASE3.md`): next is milestone 18, the setup assistant for the local model and its quality test. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
 ## Open questions
 

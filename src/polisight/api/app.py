@@ -32,6 +32,7 @@ from sqlalchemy import func, select
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
 from polisight.api.drafts import add_drafts
+from polisight.api.personal import add_personal
 from polisight.api.plans import add_plans
 from polisight.api.readings import add_readings
 from polisight.api.study_views import Tools, add_study_views
@@ -51,9 +52,11 @@ from polisight.llm.generate import DraftError, load_drafts
 from polisight.llm.generate import review as review_draft
 from polisight.llm.schema import TASKS
 from polisight.methods.registry import load_registry
+from polisight.personal import Instance
 from polisight.reports import REVIEWED_DIR, ReportError, write_reviewed_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.store.db import (
+    EVALUATOR,
     ROLES,
     AuditEvent,
     Database,
@@ -67,7 +70,9 @@ from polisight.store.db import (
     close_logins_of,
     create_user,
     hash_password,
+    holds,
     open_login,
+    roles_of,
     user_of_token,
     verify_password,
 )
@@ -90,6 +95,9 @@ class Settings:
     start_worker: bool = True
     uploads: bool = True                         # files can be sent from the browser (section 14.1)
     static_dir: Path = Path(__file__).parent / "static"
+    personal: bool = False                       # one person, on their own computer (`polisight personal`)
+    allowed_hosts: tuple[str, ...] = ()          # when set, the only `Host` that the application answers to
+    instance: Instance | None = None             # the program that serves it, in personal mode
 
 
 class LoginBody(BaseModel):
@@ -174,6 +182,10 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.middleware("http")
     async def harden(request: Request, call_next: Callable[[Request], Any]) -> Response:
+        # On a personal computer, a page of another site must not reach the application through a name that
+        # it makes point here.
+        if settings.allowed_hosts and request.headers.get("host", "") not in settings.allowed_hosts:
+            return JSONResponse({"detail": "unknown host"}, status_code=421)
         # A state-changing request must come from the application's own pages.
         if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path.startswith("/api/") \
                 and request.headers.get("x-requested-with") != "polisight":
@@ -198,14 +210,21 @@ def create_app(settings: Settings) -> FastAPI:
 
     def require(*roles: str) -> Callable[[User], User]:
         def check(user: User = Depends(current)) -> User:
-            if user.role not in roles:
+            if not any(holds(user.role, role) for role in roles):
                 db.audit(user.username, user.role, "denied", need=list(roles))
                 raise HTTPException(403, "this role cannot do that")
             return user
         return check
 
     def public(user: User) -> dict[str, Any]:
-        return {"id": user.id, "username": user.username, "role": user.role, "active": user.active}
+        return {"id": user.id, "username": user.username, "role": user.role, "roles": roles_of(user.role),
+                "active": user.active}
+
+    def sign_in(user: User, response: Response) -> dict[str, Any]:
+        response.set_cookie(COOKIE, open_login(db, user), httponly=True, samesite="strict",
+                            secure=settings.secure_cookies, max_age=8 * 3600, path="/")
+        db.audit(user.username, user.role, "login")
+        return public(user)
 
     @app.post("/api/auth/login")
     def login(body: LoginBody, response: Response) -> dict[str, Any]:
@@ -223,11 +242,7 @@ def create_app(settings: Settings) -> FastAPI:
             db.audit(name[:64], "", "login_failed")
             raise HTTPException(401, "wrong user name or password")
         failures.pop(name, None)
-        token = open_login(db, user)
-        response.set_cookie(COOKIE, token, httponly=True, samesite="strict",
-                            secure=settings.secure_cookies, max_age=8 * 3600, path="/")
-        db.audit(user.username, user.role, "login")
-        return public(user)
+        return sign_in(user, response)
 
     @app.post("/api/auth/logout")
     def logout(request: Request, response: Response, user: User = Depends(current)) -> dict[str, bool]:
@@ -246,7 +261,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/me")
     def me(user: User = Depends(current)) -> dict[str, Any]:
         return {**public(user), "version": __version__, "languages": list(LANGUAGES),
-                "llm_configured": llm_config(db) is not None}
+                "llm_configured": llm_config(db) is not None, "personal": settings.personal}
 
     # ---- studies and runs ---------------------------------------------------------
 
@@ -328,8 +343,7 @@ def create_app(settings: Settings) -> FastAPI:
         db.audit(user.username, user.role, "study_created", study_id=study_id, pack=body.pack)
         return {"id": study_id}
 
-    @app.post("/api/studies/{study_id}/runs")
-    def start_run(study_id: int, body: RunBody, user: User = Depends(require("analyst"))) -> dict[str, Any]:
+    def new_run(study_id: int, user: User, seed: int | None = None) -> dict[str, Any]:
         with db.session() as session:
             if session.get(Study, study_id) is None:
                 raise HTTPException(404, "no such study")
@@ -340,9 +354,13 @@ def create_app(settings: Settings) -> FastAPI:
             run.directory = str(settings.home / "runs" / f"study-{study_id}" / f"run-{run.id}")
             run.vault = str(settings.home / "vaults" / f"study-{study_id}" / f"run-{run.id}")
             run_pk = run.id
-        job = enqueue(db, "run", run_pk, user.username, seed=body.seed)
-        db.audit(user.username, user.role, "run_started", study_id=study_id, run_pk=run_pk, seed=body.seed)
+        job = enqueue(db, "run", run_pk, user.username, seed=seed)
+        db.audit(user.username, user.role, "run_started", study_id=study_id, run_pk=run_pk, seed=seed)
         return {"run": run_pk, "job": job}
+
+    @app.post("/api/studies/{study_id}/runs")
+    def start_run(study_id: int, body: RunBody, user: User = Depends(require("analyst"))) -> dict[str, Any]:
+        return new_run(study_id, user, body.seed)
 
     @app.get("/api/jobs/{job_id}")
     def job_status(job_id: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
@@ -423,6 +441,7 @@ def create_app(settings: Settings) -> FastAPI:
                 "withheld_cells": files["withheld_cells"], "reports": reports,
                 "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
                 "limits": doc.get("limits", []), "signoff": doc["signoff"],
+                "same_person": doc.get("same_person"),
                 "registry": {k: registry[k] for k in ("run_id", "seed", "mode", "code_version",
                                                       "created_at", "libraries") if k in registry}}
 
@@ -615,7 +634,7 @@ def create_app(settings: Settings) -> FastAPI:
         with db.session() as session:
             study = session.get(Study, run_a.study_id)
         assert study is not None
-        vaults = user.role == "analyst"     # the agreement index reads both vaults: analysts only
+        vaults = holds(user.role, "analyst")     # the agreement index reads both vaults: analysts only
         try:
             result = compare_runs(Path(run_a.directory), Path(run_b.directory), load_pack(study.pack_path),
                                   vault_a=Path(run_a.vault) if vaults else None,
@@ -637,7 +656,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/admin/users")
     def add_user(body: UserBody, user: User = Depends(require("administrator"))) -> dict[str, Any]:
         try:
-            created = create_user(db, body.username, body.role, body.password)
+            created = create_user(db, body.username, body.role, body.password, personal=settings.personal)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         db.audit(user.username, user.role, "user_created", target=created.username, target_role=body.role)
@@ -653,7 +672,7 @@ def create_app(settings: Settings) -> FastAPI:
             if target.id == user.id and (body.active is False or (body.role and body.role != user.role)):
                 raise HTTPException(400, "an administrator cannot remove their own access")
             if body.role is not None:
-                if body.role not in ROLES:
+                if body.role not in ROLES and not (settings.personal and body.role == EVALUATOR):
                     raise HTTPException(400, "unknown role")
                 target.role = body.role
             if body.active is not None:
@@ -745,12 +764,13 @@ def create_app(settings: Settings) -> FastAPI:
 
     tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
                   study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
-                  model=lambda: llm_config(db), refresh=refresh_reviewed_reports)
+                  model=lambda: llm_config(db), refresh=refresh_reviewed_reports, new_run=new_run)
     add_study_views(app, tools)
     add_readings(app, tools)
     add_drafts(app, tools)
     add_texts(app, tools)
     add_plans(app, tools)
+    add_personal(app, tools, settings.instance, sign_in)
 
     # ---- the single-page application ----------------------------------------------
 
