@@ -232,6 +232,11 @@ Milestone 14b (work in the browser)
 - The thesis pack gives the same 87 files as before this milestone, compared in one environment with the same vault key.
 - Tests: 514 (`tests/test_builder.py` and `tests/test_workbench.py` are new).
 
+Phase 3 (proposed, nothing built)
+
+- `docs/SPEC_PHASE3.md`, for the author's approval: a language layer that works with a real Gemma, texts by evaluation question in five templates, PoliSight on one computer, a setup assistant with a quality test. Nine open questions with defaults (section 12); three rules of `CLAUDE.md` would change (section 9).
+- First trial with real models (Gemma 4 E2B and E4B on a processor, invented data and public aggregates only). It showed a defect: on a large request the model gives no usable text, because thinking is not switched off and the size of the request is underestimated. Recorded in `docs/LLM.md`; corrected in milestone 15.
+
 ## Waiting for the author
 
 Two commands on the real data and two on the model server. None prints anything at unit level.

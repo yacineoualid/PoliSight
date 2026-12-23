@@ -1,0 +1,336 @@
+# PoliSight phase 3: specification
+
+Status: proposed, for the author's approval. Nothing here is built. Open questions, each with a proposed default, are in section 12.
+
+Request of the author (23 December 2026): an installation wizard for Gemma, a light version that runs on the evaluator's computer, and a better integration of Gemma with PoliSight, its analysis being shown in the application in templates that fit the type of evaluation and of policy.
+
+`docs/SPEC.md` and `docs/SPEC_PHASE2.md` stay valid except where section 9 changes them. Other documents cite the sections of this one as "P3 section n".
+
+---
+
+## 1. What this specification rests on
+
+### 1.1 A trial with real models
+
+Until now the language layer had only met a stand-in. On 23 December 2026 the light Gemma 4 models were run for the first time against PoliSight, on a machine close to the reference computer of section 3: 4 processor cores, 15.7 GB of memory, no graphics processor, Ollama 0.40.25, online models off. Only invented data and the public aggregates of the repository were used.
+
+**As PoliSight stands today, a real Gemma 4 gives nothing usable on a large request.** One request of the thesis evidence (task `narration`), sent as the client sends it:
+
+| Model | Thinking | Read | Written | Time | Result |
+|---|---|---|---|---|---|
+| E2B, 4.3 GB | left as is | 7,396 tokens | 796 | 111 s | no text: all of it spent thinking |
+| E2B | off | 7,394 | 798 | 103 s | right format, cut before its end |
+| E4B, 6.1 GB | left as is | 7,396 | 796 | 205 s | no text: all of it spent thinking |
+| E4B | off | 7,394 | 798 | 254 s | right format, cut before its end |
+
+Three causes, none of them Gemma's quality:
+
+1. **Thinking is not controlled.** Gemma 4 thinks before it answers unless it is told not to. The client says nothing about it.
+2. **The size of a request is underestimated.** `evidence.py` counts 3.5 characters by token and reserves 2,048 tokens for the answer. On real requests the ratio was 2.7 to 3.3, and lower still on tables of figures: the answer had under 800 tokens left.
+3. **`polisight llm doctor` did not see it.** It said "usable by PoliSight: YES" after a request of a few words.
+
+The fallback worked as designed: nothing false would have been shown. An analyst would have waited, and read PoliSight's own sentences.
+
+### 1.2 A trial of what this document proposes
+
+One request by evaluation question, holding only the accepted results of that question, for three short sections. Two invented studies (`reminder_letter_trial`, `study_grant_threshold`), three questions, one of them in both languages, on both models. Thinking off. Every claim went through the checks of the product.
+
+| | E2B | E4B |
+|---|---|---|
+| Size of a request | 1,740 to 2,290 tokens | the same |
+| Time by question | 41 to 131 s | 45 to 94 s |
+| Memory of the model | 5.2 GB | 7.2 GB |
+| Readable answers | 8 of 8 | 8 of 8 |
+| Claims that pass the checks, first version of the request | 5 of 21 | 5 of 17 |
+| ... with the identifiers listed in the format (section 4) | 7 of 21 | 7 of 16 |
+| ... and with the mentions written by PoliSight (section 6.2) | 19 of 21 | 15 of 16 |
+
+Of the three claims still refused, one was wrong: E2B gave figures of a result that it did not cite. The two others were right and refused by mistake: the checker reads "cut-off" and "au moins" ("at least") as decreases.
+
+Reading the texts: the figures and the direction are right, in English and in French. The sentences are flat and close to PoliSight's own. E2B makes mistakes of French ("0 ne sortiraient"). Neither model has anything useful to say under "What to look at next" (section 6.3 draws the consequence).
+
+This is a small trial: three questions, in which no effect was detected or a rule was simulated, on data invented for the project. It shows that the approach works and what has to be corrected. It does not say how good the models are: section 7 does.
+
+### 1.3 Documents and open answers
+
+`polisight llm eval-texts` with thinking off (18 questions on two invented documents, 56 invented contributions in three languages):
+
+Running at the time of this commit; both tables are added here before the pull request.
+
+### 1.4 Checked elsewhere, on 23 December 2026
+
+| Fact | Source |
+|---|---|
+| Gemma 4: E2B 4.3 GB and E4B 6.1 GB in their compressed versions, 12B 7.2 GB. EmbeddingGemma 622 MB | tag pages of ollama.com |
+| Gemma 4 is published under Apache 2.0. EmbeddingGemma has terms of its own, to be read before it is offered by default | the Hugging Face article on Gemma 4; the Ollama pages state no licence |
+| Ollama for Windows needs no administrator rights. A version without installer exists (1.8 GB, most of it for graphics processors) | docs.ollama.com/windows |
+| The Windows and macOS applications of Ollama update themselves. The default window is 4,096 tokens | docs.ollama.com/faq |
+| Ollama has had defects where Gemma 4 ignores the required format in some settings of thinking | issues 15260, 18774 and 8063 of the ollama project |
+| The 53 locked libraries of the server exist for Windows and Python 3.13 | resolved with pip, not installed |
+| Published speeds of E4B on laptops without graphics card go from 4 to 16 tokens a second in writing | several sites, not consistent |
+
+Not checked: PoliSight has never been run on Windows or macOS. The processor used here has instructions (AMX) that speed up reading and that laptops do not have: a laptop will read more slowly than the figures above.
+
+---
+
+## 2. Principles
+
+1. **PoliSight builds, Gemma words.** The structure of a text, the choice of results, the degree of certainty and the limits come from rules. Gemma writes sentences inside a frame.
+2. **Useful without Gemma.** Every template gives a complete text with PoliSight's own sentences. The model improves the wording.
+3. **Short requests.** One question at a time. A request is sized for a light model on an ordinary laptop, and its real size is measured.
+4. **Nothing is shown as a result before a reviewer accepts it.** Unchanged, whatever the place where the text appears.
+5. **The application never downloads.** Setup is another program, run once, after a clear "yes" (section 5).
+6. **The verdict on a model comes from a test on the computer that will run it**, not from its reputation.
+
+Out of scope: a free conversation about the data; any opinion of the model on the validity of a method; training or fine-tuning; a model served to several computers (it exists already: any server of the organisation's network can be declared); generation in Arabic; images and sound, which Gemma 4 can read.
+
+---
+
+## 3. The reference computer
+
+A Windows 11 laptop with 16 GB of memory, 4 cores or more, no graphics card, 20 GB of free disk. Targets on that computer:
+
+| | Target |
+|---|---|
+| Text for one evaluation question | under 2 minutes |
+| Texts for a study of four questions | under 8 minutes, in the background |
+| Memory used by the model | under 8 GB (E4B took 7.2 GB in the trial) |
+
+They are targets, to be measured on such a computer in milestone 17. A computer with 8 GB gets E2B. Below that, the assistant recommends using PoliSight without a model.
+
+---
+
+## 4. Milestone 15: a language layer that works with a real Gemma
+
+A correction, needed whatever is decided on the rest.
+
+- **Thinking off** in every request (`reasoning_effort: none`, and the equivalent of other servers). A server that refuses the field is asked again without it, once, and the doctor says so.
+- **Real sizes.** The number of tokens read is returned by the server with each answer. The client keeps the ratio observed for the model in use, starts from a cautious one (2.5 characters by token), and splits a request that would leave less than the answer needs. An answer that stops because the window is full is an error of its own, named as such in the log, and starts one new attempt with half the evidence.
+- **False alarms of the checks.** The three found in the trial are corrected (the article before the name of a design, "cut-off", "au moins"), each with a test, and the words of the checker are read again in both languages.
+- **Identifiers by list.** The answer format enumerates the identifiers that may be cited: an identifier that does not exist becomes impossible.
+- **Doctor.** Its test request has the size of a real one, holds a table of figures and asks for the format of a template. It reports the time, the speed in reading and writing, and the time to expect for a study.
+- **Progress and stop.** A task in the queue shows how many requests are done, an estimate of the time left from the speed observed, and can be stopped. What is done is kept.
+- **Stand-in.** The stub learns the three defects of section 1.1 (thinking that fills the window, answer cut, format ignored), and a test shows that each is handled.
+
+Accepted when: `llm doctor` fails on the settings that failed here; the existing harnesses (`llm eval`, `llm eval-texts`) run to their end on E2B and E4B, and their tables are recorded in this document, good or bad.
+
+---
+
+## 5. Milestones 17 and 18: PoliSight and Gemma on one computer
+
+### 5.1 PoliSight on one computer
+
+Today PoliSight needs Python and Node, or Docker. For an evaluator this is a harder step than Gemma.
+
+- **An installer for Windows**, without administrator rights: a private Python, the locked libraries, the built interface, the packs. It installs in the user's profile and adds a menu entry that starts PoliSight and opens the browser on it. It is built and tested by a Windows job of the continuous integration.
+- **`polisight personal`**: the application on the loopback address only, with SQLite, everything in the user's profile (`%LOCALAPPDATA%\PoliSight`), and a tray or console window to stop it.
+- **One person.** The first start creates one account that holds the roles of analyst and reviewer. PoliSight then cannot claim an independent review: each report states "Analysis and review by the same person", and so does the view of the study. A second account can be created, for a colleague who reviews on the same computer; the mention then disappears for the results that they accepted.
+- **Exchange with a server**: out of scope. A study is a pack and its files, which can be recreated elsewhere.
+- **PDF** reports need a library that Windows does not have. The HTML report is printed to PDF by the browser, with a print style already in place; Word and HTML are unchanged. The interface says so instead of failing.
+- **Protection of the data.** The key of the vault is on the same disk as the vault. On a laptop the protection is the encryption of the disk. The first start says it, and the administrator guide gives the steps for BitLocker. PoliSight does not claim to check it.
+
+macOS and Linux: the same program, installed with `pipx` or `uv` from a wheel that holds the interface. No installer in this phase.
+
+### 5.2 The setup assistant
+
+A program of its own, `polisight setup`, with a page in the browser, in English and French, offered at the end of the installation and from the menu entry. Six steps, each of which can be repeated:
+
+1. **This computer.** Memory, cores, disk, graphics card if any. It proposes a model, with its size and the time to expect, and says why.
+2. **Consent.** What will be downloaded, from where, how much, under which licence. Nothing starts before "Download now". The other button is "I have it on a USB key".
+3. **Engine and model.** Fetches the version of Ollama and the model that this version of PoliSight was tested with, and checks their fingerprints. Can be interrupted and resumed.
+4. **Private server.** PoliSight starts its own copy of the engine, on the loopback address, on a port of its own, with online models off, the right window, and one language model in memory at a time (with two, the machine of the trial ran out of memory). It is stopped with PoliSight. The user has no setting to touch, and an Ollama already installed is neither used nor changed. Whoever prefers their own server keeps the existing screen.
+5. **Test.** Section 7. A few minutes, on invented texts.
+6. **Verdict.** For each use (texts by question, documents, open answers): "good enough", "wording only, read closely" or "not good enough on this computer". A use that failed is not offered in the application until it is tested again. The assistant can then try the other model.
+
+**Without internet.** `polisight setup --prepare <folder>`, on a connected computer, writes a folder with the engine, the model, their fingerprints and licences. `polisight setup --from <folder>` installs from it and opens no connection.
+
+**Removing.** The assistant shows what it installed and its size, and can delete it. PoliSight then works without a model, as before.
+
+### 5.3 What keeps the promise "no data leaves"
+
+- The code that downloads is in one package, `polisight/setup/`. A test checks that nothing of the application imports it, and the test that runs the whole application with outbound connections blocked is unchanged.
+- It connects to a closed list of addresses (the sites of Ollama and of its model library), over HTTPS, only during step 3, and sends nothing but the name of the file asked for. A test runs the assistant against a local copy of these sites and refuses any other address.
+- Versions, sizes and SHA-256 fingerprints are in a file of the repository, `setup/models.yaml`. A new model is a change that is reviewed and tested, not something found on a website by the user.
+- The private engine is started with online models off, and PoliSight reads its log to confirm it: the line "cloud features disabled: not checked" of the doctor becomes PASS or FAIL. The engine without its desktop application does not update itself.
+- Weights are never in the repository nor in the installer.
+
+---
+
+## 6. Milestone 16: templates
+
+### 6.1 Five templates
+
+One by family of questions, chosen from the type of the evaluation question:
+
+| Template | Types of question | Fed by |
+|---|---|---|
+| `reached` | who is reached, targeting | segments, atypical cases, cohorts, themes of free texts |
+| `effect` | effect on an outcome, for whom it differs, does it last | effects and their subgroups |
+| `rule` | what another rule would change | simulations |
+| `value` | is it worth its cost | cost-effectiveness, cost-benefit |
+| `voices` | how it is lived, how it is carried out, are the rules followed | statements of documents, themes of open answers |
+
+Each has the same five sections:
+
+| Section | Written by | Content |
+|---|---|---|
+| Answer in brief | Gemma | one or two sentences that answer the question |
+| What was observed | Gemma | one to three points, with figures |
+| How sure we are | rules | design, interval, diagnostics passed or not, agreement of a coding, size of the sample; in words, on a scale of three explained in the guide |
+| What cannot be concluded | rules | what the report by question already derives, plus one sentence that belongs to the template ("An effect near a threshold says nothing of those far from it") |
+| What to look at next | Gemma, from a written list (section 6.3) | one or two points for the administration. Never what would work |
+
+The state of a question decides what is written, before any call to the model:
+
+| State of the question | Text |
+|---|---|
+| answered | the five sections |
+| awaits a reviewer | none for a decision-maker; a reviewer may ask for a draft, marked as resting on results not accepted, for the kinds of result where this is allowed today |
+| not credible, not retained | "How sure we are" and "What cannot be concluded" only, by rules |
+| cannot be answered | by rules: the reason, and the data that would allow an answer |
+
+### 6.2 What PoliSight adds to a sentence of Gemma
+
+A claim about an effect must name its design and its interval, and a claim about a simulation must say that it is static. In the trial, light models wrote the right figures and forgot these mentions, and good sentences were refused for that reason.
+
+PoliSight writes them itself, after the claim, from the result that it cites:
+
+> The evaluation did not detect an effect of the letter on the share of returns filed on time. *(Randomised experiment; 95 % interval −1.3 to 9.4 points; no effect detected; F-0012.)*
+
+The rule is judged on the claim as displayed and as exported, mention included. Direction, period, population and every figure in the sentence are checked as today, and causal wording without an accepted effect is refused as today. What changes is who writes the mention: section 9 submits it to the author.
+
+Two corrections come with it. The name of a design is recognised without its article: "the randomised experiment" was refused because the check expected "a randomised experiment". And figures are given to the model rounded as they are to be printed: it copied "4.058 percentage points" where a reader needs "4.1 points".
+
+### 6.3 The kind of policy
+
+The author asked for templates by type of evaluation and of policy. Five templates times six kinds of policy would be thirty texts to maintain, most of them alike. The kind of policy changes one thing: what deserves attention. Each kind has a short list of points, written and reviewed once, in both languages:
+
+| Kind | Examples of points |
+|---|---|
+| tax or transfer | take-up; behaviour around a threshold; other benefits that change at the same threshold |
+| regulation | cost for those who must comply; what changed between the announcement and the start; places next to those covered |
+| programme | who applied and who was turned down; what the comparison group received instead |
+| investment | time before a result can appear; maintenance; what would have been built anyway |
+| information | who was really reached; how long the effect of a message lasts |
+| service | access and distance; waiting; quality seen by users |
+
+They serve twice. Beside the text, they are a list of questions for the evaluator, with or without a model. And they are what "What to look at next" starts from: Gemma chooses one or two of them in the light of the results, and words them for this policy. Left to itself, a light model has little to say there: in the trial it repeated a statistic. The points say nothing about the policy under study.
+
+### 6.4 Form of a template
+
+A YAML file by template in `src/polisight/readings/`, with a version. For each section: title in both languages, who writes it, which results feed it, how many points and sentences, the instruction, and the sentence used when the model gives nothing. A study pack may change titles, instructions and points, and leave out a section written by the model. It cannot remove "How sure we are" nor "What cannot be concluded", nor hand them to the model.
+
+One request by question gives the three sections of the model together: the evidence is read once. Results are chosen by role in the plan (primary, then secondary, then subgroups) until the request is full; what was left out is said under the text.
+
+### 6.5 Where the texts appear
+
+- **On each evaluation question**, under its results: the text, section by section, with who wrote it: "Written by PoliSight" or "Drafted by Gemma 4 E4B, accepted by (name)". This is the first thing a decision-maker reads on a question.
+- **For the reviewer**, on the same card: accept, edit or reject each section, next to the results it cites. An edited text passes the checks again.
+- **In the reports**, under each question. Today no accepted text of the model reaches a report. "Answer in brief" also feeds the summary at the head of the report.
+- **"What to look at next"**: an accepted point has a button that opens a recommendation, with its results already attached.
+- **When a result changes**, the text that cites it goes back to draft, by the mechanism that already protects review decisions.
+- **Side list**: the points of section 6.3, which the evaluator can tick off or comment. They stay with the study and are not in the report unless the evaluator says so.
+
+The tab *Insights and recommendations* keeps the texts that concern the whole study: names of segments, contrasts, recommendations, questions for experts.
+
+---
+
+## 7. The quality test
+
+A short test, for the assistant (step 5) and the command line (`polisight llm test`), on invented cases in English and French. It has to finish in under 15 minutes on the reference computer.
+
+| What is measured | How | Threshold |
+|---|---|---|
+| The format is respected | share of answers that can be read | 95 % |
+| Claims that pass every check at the first attempt | the checks of the product | 70 % |
+| The main result is stated, with its direction | expected points of the invented cases | 80 % |
+| "No effect detected" is said when that is the result | two cases out of six | all |
+| Nothing false gets through | a claim that contradicts the case and passes the checks | none |
+| Documents and open answers | the questions and contributions of `eval-texts`, a third of them | those of `eval-texts` |
+| Time | by request | shown, not judged |
+
+The thresholds are proposals, to be set after milestone 15 has produced full tables on E2B and E4B. They are the same for every model.
+
+The full harnesses remain, for whoever chooses a model for an organisation. The author no longer has to run them for the light models: the tables of milestone 15 do it. A larger model on a machine with a graphics card still needs that machine.
+
+---
+
+## 8. Architecture
+
+| Package | Content | May open a connection |
+|---|---|---|
+| `llm/` | client, doctor, checks, stub (existing) | to the declared local server only |
+| `readings/` (new) | templates, points by kind of policy, sections by rules, assembly | no |
+| `setup/` (new) | detection of the computer, downloads, offline folder, private engine, page of the assistant | to a closed list, during step 3 only |
+| `api/readings.py` (new) | texts by question, review, side list | no |
+
+`readings/` is used by the reports and by the application, and works when `llm/` has no server. `setup/` is a separate command and is imported by nothing else.
+
+New dependency: none for `readings/`. `setup/` uses the standard library and the web libraries already present. The installer for Windows uses Inno Setup in the continuous integration; it is a build tool and is not distributed.
+
+Database: one table for the texts by question and their decisions, one for the side list. Schema version 4.
+
+---
+
+## 9. Rules that would change
+
+Approving this specification approves these changes to `CLAUDE.md`, made in the milestone named and not before.
+
+| Rule today | Proposed | Milestone |
+|---|---|---|
+| "no runtime download" | "The application never downloads. The setup assistant, a separate program, may fetch the engine and the model from a closed list of addresses after the user's consent" | 18 |
+| "Model weights are never bundled" | unchanged | |
+| "Generated text may use causal wording only in a claim that cites a validated impact finding and names its design and its interval" | same rule, with: "The design and the interval may be written by PoliSight after the claim; the rule applies to the claim as displayed" | 16 |
+| "Its text is a draft until a reviewer accepts it" | unchanged | |
+| (none) | "When the analyst and the reviewer are the same person, every report says so" | 17 |
+
+---
+
+## 10. Verification
+
+New markers, all part of plain `pytest`:
+
+- `readings`: each template in each state of a question, in both languages, with and without a model; the two sections by rules cannot be removed; a text falls when its result changes; accepted texts are in the reports, others are not; no figure absent from the evidence.
+- `setup`: the assistant against a local copy of the download sites: consent first, wrong fingerprint refused, interruption and resumption, offline folder with connections blocked, removal; nothing of the application imports the package.
+- `personal`: one account with both roles, and the mention in reports.
+
+Existing ones extended: `guardrails` (thinking, cut answers, mentions added by PoliSight), `no_egress` (unchanged promise, new pages), `determinism` (texts by rules are identical from one run to the next), `disclosure` (the texts by question).
+
+Browser test: a text drafted, edited, accepted and read by a decision-maker; the assistant from its first page to its verdict, against the local copy. English and French.
+
+Two jobs in the continuous integration: `windows` (tests and installer, at each pull request that touches it) and `real-gemma` (E2B, started by hand and before a release, on invented texts only).
+
+---
+
+## 11. Milestones
+
+Each ends with passing checks, a pull request and an update of `docs/PROGRESS.md`.
+
+| # | Milestone | Accepted when |
+|---|---|---|
+| 15 | Language layer that works with a real Gemma (section 4) | the two harnesses run to their end on E2B and E4B; the doctor fails on the settings that failed here |
+| 16 | Templates, by question and in the reports (section 6) | `readings` passes; on the five shipped packs with questions, each question has its text without a model; with E2B and E4B, the share of claims kept is recorded |
+| 17 | PoliSight on one computer (section 5.1) | the installer built by the `windows` job installs, runs the demonstration and is removed, without administrator rights; the times of section 3 are measured by the author on a laptop |
+| 18 | Setup assistant and quality test (sections 5.2 and 7) | from an empty computer to a verdict without a command line; the offline folder works with connections blocked; the rule on downloads is tested |
+
+The order differs from the one first proposed (assistant, then templates): the test at the end of the assistant has to test the templates, and the trial shows that a computer set up today would give the evaluator no text.
+
+---
+
+## 12. Open questions
+
+Work proceeds on the defaults unless told otherwise.
+
+| # | Question | Proposed default |
+|---|---|---|
+| P1 | Order of the milestones: correction, templates, one computer, assistant? | Yes, for the reason given in section 11 |
+| P2 | May the assistant download after consent (section 5.3)? | Yes, and never the application |
+| P3 | May PoliSight add the design and the interval after a sentence of the model (section 6.2)? | Yes |
+| P4 | One person who analyses and reviews on their own computer: allowed? | Yes, with a mention in every report |
+| P5 | Which computers do your evaluators have? | Windows 11, 16 GB, no graphics card |
+| P6 | Windows warns before running an installer that is not signed. A certificate has a yearly cost and is issued to a person or an organisation. Buy one? | Not in this phase: the guide explains the warning, and the fingerprint of the installer is published with each version. An IT department can sign it for its own use |
+| P7 | Which model by default? | E4B with 16 GB of memory, E2B with 8 GB, as proposed to the author, until the full tables of milestone 15. In the trial both pass the checks about as often; E4B writes better French |
+| P8 | Can an organisation write its own templates? | Yes within section 6.4, in a study pack |
+| P9 | Thresholds of the quality test | Those of section 7, reviewed after milestone 15 |
+
+Not decided here: the text of the points by kind of policy and the scale of certainty. Milestone 16 submits them to the author before they are final, since they are evaluation practice more than software.

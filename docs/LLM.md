@@ -8,6 +8,11 @@ once a reviewer has accepted it), passages of the documents in the evidence libr
 contributions to a consultation or an interview study once contact details are removed. It
 never receives a row of an administrative file.
 
+> **Known defect, 23 December 2026.** Tried with real Gemma 4 models for the first time, the layer
+> gives no usable text on large requests: the model spends the window thinking, or its answer is
+> cut. PoliSight then shows its own sentences, never a false text. `llm doctor` does not detect it.
+> The correction is milestone 15 of `docs/SPEC_PHASE3.md` (section 1.1 gives the measures).
+
 ## What the model server must be
 
 Any server that implements the OpenAI-compatible routes `/v1/chat/completions` (with
