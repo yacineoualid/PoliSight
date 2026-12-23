@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -198,7 +199,8 @@ def test_model(client: Client, progress: Callable[[int, int], None] | None = Non
     result = Verdict(rows=[], uses={})
     rows, result.uses["texts"], result.seconds["texts"] = _texts(client, step, result.notes)
     result.rows += rows
-    for use, run, decide in (("documents", _answers, _documents), ("open_answers", _coding, _open_answers)):
+    for use, run, decide in (("documents", _answers, _documents),
+                             ("open_answers", partial(_coding, twice=False), _open_answers)):
         started = time.monotonic()
         rows = run(client, gold, result.notes, step)
         result.seconds[use] = (time.monotonic() - started) / counts[use]

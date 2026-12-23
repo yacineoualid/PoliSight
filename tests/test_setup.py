@@ -520,6 +520,8 @@ def test_the_verdict_says_for_which_uses(tmp_path: Path, capsys: pytest.CaptureF
         assert fair.uses["texts"] == CLOSE              # says the results, not always their direction
         assert fair.uses["documents"] == fair.uses["open_answers"] == NOT
         assert seen[0] == (0, 32) and seen[-1] == (32, 32)
+        codings = [r for r in stub.requests if "TASK: qual_coding" in r["messages"][-1]["content"]]
+        assert len(codings) == 20                                # once each: the test has to stay short
         assert run("stub:invalid-json").uses == dict.fromkeys(quality.USES, NOT)
         code = main(["llm", "test", "--base-url", stub.base_url, "--model", "stub",
                      "--out", str(tmp_path / "said.txt")])
