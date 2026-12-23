@@ -101,7 +101,7 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
                                                                           SHAPE_ROLES.items()},
                 "steps": {name: {"fields": s.get("properties", {}), "required": s.get("required", [])}
                           for name, s in steps.items()},
-                "uploads": tools.uploads, "llm": tools.model() is not None}
+                "uploads": tools.uploads, "llm": tools.model("documents") is not None}
 
     # ---- drafts -------------------------------------------------------------------
 
@@ -215,7 +215,7 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
     @app.post("/api/drafts/{number}/files/{name}/suggest")
     def suggest(number: int, name: str, body: ColumnsBody, user: User = Depends(analyst)) -> dict[str, Any]:
         """Roles proposed by the local model. Nothing is applied: the analyst accepts one by one."""
-        config = tools.model()
+        config = tools.model("documents")
         if config is None:
             raise HTTPException(409, "no model server is configured")
         if body.shape not in SHAPE_ROLES:
@@ -238,7 +238,7 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
     @app.post("/api/drafts/{number}/intake")
     def intake(number: int, body: IntakeBody, user: User = Depends(analyst)) -> dict[str, Any]:
         """Values that a pasted policy text supports, each with the words that support it."""
-        config = tools.model()
+        config = tools.model("documents")
         if config is None:
             raise HTTPException(409, "no model server is configured")
         get(number)

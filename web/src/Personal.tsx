@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError, waitForJob, type Job } from "./api";
 import { useI18n } from "./i18n";
+import { Verdicts } from "./Setup";
 import { Async, JobProgress, useLoad } from "./ui";
 
 /** Shown once, at the address that the program opens: it holds a code that proves who started it. */
@@ -77,6 +78,34 @@ export function Demonstration({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** The language model of this computer: installed by another program, the assistant. */
+function PrivateModel() {
+  const { t } = useI18n();
+  const [state, reload] = useLoad(api.privateModel, []);
+  const [asked, setAsked] = useState(false);
+  const [error, setError] = useState("");
+  const open = async () => {
+    setError("");
+    try { await api.openAssistant(); setAsked(true); } catch (caught) { setError((caught as Error).message); }
+  };
+  return (
+    <section className="card" data-testid="private-model">
+      <h2>{t("languageModel")}</h2>
+      <Async value={state}>{(data) => (
+        <>
+          {data.own_server ? <p>{t("ownServer")}</p> : data.installed === null ? <p>{t("noPrivateModel")}</p> : <>
+            <p><strong>{data.installed.name}</strong>. {data.assistant ? t("assistantOpen") : data.running ? t("modelRuns") : data.problem || t("modelIdle")}</p>
+            <Verdicts verdicts={data.installed.verdicts} /></>}
+          {error && <p className="error" role="alert">{error}</p>}
+          {asked && <p className="banner">{t("assistantOpens")}</p>}
+          <div className="actions">
+            <button type="button" onClick={open} data-testid="open-assistant">{t(data.installed ? "manageModel" : "installModel")}</button>
+            <button type="button" onClick={() => { setAsked(false); reload(); }}>{t("refresh")}</button></div>
+        </>)}</Async>
+    </section>
+  );
+}
+
 export function Computer({ version }: { version: string }) {
   const { t } = useI18n();
   const [about] = useLoad(api.computer, []);
@@ -89,7 +118,7 @@ export function Computer({ version }: { version: string }) {
   if (stopped) return <p className="empty" data-testid="stopped">{t("stopped")}</p>;
   return (
     <Async value={about}>{(data) => (
-      <section className="card" data-testid="computer">
+      <><section className="card" data-testid="computer">
         <h2>{t("thisComputer")}</h2>
         <dl>
           <dt>{t("codeVersion")}</dt><dd>{version}</dd>
@@ -100,6 +129,6 @@ export function Computer({ version }: { version: string }) {
         <p>{t("colleague")}</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions"><button type="button" onClick={stop} data-testid="stop-polisight">{t("stopPoliSight")}</button></div>
-      </section>)}</Async>
+      </section><PrivateModel /></>)}</Async>
   );
 }

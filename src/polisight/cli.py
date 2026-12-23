@@ -584,6 +584,11 @@ def _add_llm_commands(commands: Any) -> None:
                        help="also draft from findings not yet validated by an expert (for review)")
     draft.set_defaults(run_command=_cmd_llm_draft)
 
+    short = actions.add_parser("test", help="short test of a model, on invented texts, with a verdict by use")
+    _server(short)
+    short.add_argument("--out", default=None, help="file for the invented texts that the model wrote")
+    short.set_defaults(run_command=_cmd_llm_test)
+
     words = actions.add_parser("readings", help="draft the texts of the evaluation questions")
     _server(words)
     words.add_argument("--pack", required=True)
@@ -794,6 +799,79 @@ def _cmd_personal(args: argparse.Namespace) -> int:
         return 2
 
 
+def _bytes_told(item: str, done: int, total: int) -> None:
+    print(f"\r{item}: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB   ", end="\n" if done >= total else "",
+          file=sys.stderr, flush=True)
+
+
+def _print_verdict(rows: list[dict[str, Any]], uses: dict[str, str]) -> None:
+    for row in rows:
+        print(f"{row['name']:<58} {row['value']:<12} {row['verdict']}")
+    words = {"good": "good enough", "close": "wording only, read closely", "not": "not offered"}
+    for use, verdict in uses.items():
+        print(f"use of the model for {use.replace('_', ' '):<14} {words[verdict]}")
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    """The assistant of the language model. The only command of PoliSight that downloads, once told to."""
+    try:
+        from polisight import personal
+        from polisight.engine import EngineError, model_home, read_installed
+        from polisight.setup import server
+        from polisight.setup.catalogue import catalogue
+        from polisight.setup.computer import look, recommended
+        from polisight.setup.fetch import FetchError
+        from polisight.setup.install import InstallError, Setup
+    except ImportError:
+        return _web_missing()
+    home = (Path(args.home) if args.home else personal.default_home()).expanduser().resolve()
+    setup = Setup(model_home(home), engine=args.engine)
+    best = recommended(look(setup.root))
+    try:
+        model = catalogue().model(args.model) if args.model else best or catalogue().models[-1]
+        if args.prepare:
+            for item in setup.consent(model):
+                print(f"{item.name}: {item.size / 1e9:.2f} GB, {item.licence}, from {item.site}")
+            setup.prepare(Path(args.prepare).expanduser().resolve(), model, _bytes_told)
+            print(f"folder ready: {args.prepare}")
+            return 0
+        if args.remove:
+            setup.remove()
+            print("the engine and the model were deleted; the studies are untouched")
+            return 0
+        if args.source or args.yes:
+            if args.source:
+                chosen = catalogue().model(args.model) if args.model else None
+                done = setup.install_from(Path(args.source).expanduser().resolve(), _bytes_told, chosen)
+            else:
+                done = setup.download(model, _bytes_told)
+            print(f"installed: {done.name}, engine {done.engine_version} ({done.origin})")
+        if args.source or args.yes or args.test:
+            work = server.Work(setup)
+            work.test()
+            found = read_installed(setup.root)
+            assert found is not None
+            _print_verdict(found.report, found.verdicts)
+            return 0 if found.uses else 1
+        return server.start(home, port=args.port, browser=not args.no_browser, engine=args.engine)
+    except (InstallError, FetchError, EngineError, LLMError, ValueError, personal.PersonalError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+def _cmd_llm_test(args: argparse.Namespace) -> int:
+    """The short test of a model, on invented texts: for which uses it is good enough."""
+    from polisight.llm.quality import test_model
+
+    found = test_model(Client(_llm_config(args)), _progress)
+    _print_verdict([{"name": r.name, "value": r.value, "verdict": r.verdict} for r in found.rows] + [
+        {"name": f"seconds by request, {use}", "value": f"{s:.0f}", "verdict": ""}
+        for use, s in found.seconds.items()], found.uses)
+    if args.out:
+        Path(args.out).write_text("\n\n".join(found.notes) + "\n", encoding="utf-8")
+    return 0 if all(v != "not" for v in found.uses.values()) else 1
+
+
 def _cmd_create_user(args: argparse.Namespace) -> int:
     try:
         from polisight.store.db import Database, create_user
@@ -838,6 +916,24 @@ def _add_web_commands(commands: Any) -> None:
     alone.add_argument("--new-password", metavar="NAME", default=None,
                        help="set a new password for this account, and stop there")
     alone.set_defaults(run_command=_cmd_personal)
+
+    helper = commands.add_parser(
+        "setup", help="install the local language model of a personal computer (needs the `web` extra)")
+    helper.add_argument("--home", default=None, help="folder of the studies (default: in your profile)")
+    helper.add_argument("--port", type=int, default=None, help="port of the assistant's page")
+    helper.add_argument("--no-browser", action="store_true", help="print the address and open nothing")
+    helper.add_argument("--model", choices=["e4b", "e2b"], default=None,
+                        help="model (default: the one that suits this computer)")
+    helper.add_argument("--engine", default=None, help="path of an engine that is on this computer already")
+    helper.add_argument("--yes", action="store_true",
+                        help="download without the page: you agree to the sizes and licences of the guide")
+    helper.add_argument("--from", dest="source", metavar="FOLDER", default=None,
+                        help="install from a prepared folder, without any connection")
+    helper.add_argument("--prepare", metavar="FOLDER", default=None,
+                        help="write a folder for a Windows computer without internet access")
+    helper.add_argument("--test", action="store_true", help="test again the model that is installed")
+    helper.add_argument("--remove", action="store_true", help="delete the engine and the model")
+    helper.set_defaults(run_command=_cmd_setup)
 
     demo = commands.add_parser(
         "demo", help="single-machine demonstration on synthetic data (needs the `web` extra)")

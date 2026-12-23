@@ -78,14 +78,14 @@ def add_readings(app: FastAPI, tools: Tools) -> None:
         if not pack.evaluation.questions:
             return {"model": False, "readings": {}}
         answers, doc = answers_of(pack, directory)
-        return {"model": tools.model() is not None, "readings": readings(
+        return {"model": tools.model("texts") is not None, "readings": readings(
             answers, doc["findings"], doc.get("limits", []), pack, directory, lang,
             inside=user.role != "decision_maker")}
 
     @app.post("/api/runs/{run_pk}/readings/generate")
     def generate(run_pk: int, body: DraftBody, user: User = Depends(evaluators)) -> dict[str, Any]:
         run = tools.get_run(run_pk, user, "readings")
-        if tools.model() is None:
+        if tools.model("texts") is None:
             raise HTTPException(409, "no model server is configured")
         language(body.language)
         known = {q.id for q in tools.pack_of(run).evaluation.questions}

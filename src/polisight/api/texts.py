@@ -83,7 +83,8 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
 
     def start(run: Run, user: User, action: str, **params: Any) -> dict[str, int]:
         """A task that calls the model, or writes findings: in the queue, not in a request."""
-        if action in ("ask", "propose", "code") and tools.model() is None:
+        use = {"ask": "documents", "propose": "open_answers", "code": "open_answers"}.get(action)
+        if use is not None and tools.model(use) is None:
             raise HTTPException(409, "no model server is configured")
         job = enqueue(db, "texts", run.id, user.username, action=action, by=user.username, **params)
         db.audit(user.username, user.role, f"texts_{action}", study_id=run.study_id, run_pk=run.id)
@@ -99,7 +100,8 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
         cited = {s["passage"] for a in found.answers for c in a["claims"] for s in c["sources"]} \
             | {n["passage"] for a in found.answers for n in a["nearest"]}
         return {"documents": found.documents, "answers": found.answers, "index": found.index,
-                "passages": {k: v for k, v in places.items() if k in cited}, "llm": tools.model() is not None}
+                "passages": {k: v for k, v in places.items() if k in cited},
+                "llm": tools.model("documents") is not None}
 
     @app.post("/api/runs/{run_pk}/library/files")
     async def add_document(run_pk: int, name: str, request: Request, user: User = Depends(analyst)
@@ -179,7 +181,7 @@ def add_texts(app: FastAPI, tools: Tools) -> None:
             "sample": {"drawn": len(drawn["contributions"]), "done": len(person["codes"]) if person else 0,
                        "needed": MIN_SAMPLE, "coded_by": person["coded_by"] if person else ""}
             if found and drawn.get("codebook") == found[0].hash else None,
-            "agreement": rows, "min_kappa": MIN_KAPPA, "llm": tools.model() is not None}
+            "agreement": rows, "min_kappa": MIN_KAPPA, "llm": tools.model("open_answers") is not None}
 
     @app.post("/api/runs/{run_pk}/voices/propose")
     def propose(run_pk: int, user: User = Depends(analyst)) -> dict[str, int]:

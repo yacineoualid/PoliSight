@@ -75,8 +75,11 @@ def _real_size(client: Client, line: Callable[..., None]) -> bool:
     return bool(items) and not result.thinking
 
 
-def diagnose(config: LLMConfig) -> tuple[list[str], bool]:
-    """Lines of the report and whether the server is usable. Nothing but the server is contacted."""
+def diagnose(config: LLMConfig, *, offline: bool | None = None) -> tuple[list[str], bool]:
+    """Lines of the report and whether the server is usable. Nothing but the server is contacted.
+
+    `offline`: what the log of a private engine says of its online models; None when PoliSight cannot read it.
+    """
     lines: list[str] = []
     ok = True
 
@@ -173,7 +176,10 @@ def diagnose(config: LLMConfig) -> tuple[list[str], bool]:
         except (LLMError, EgressError) as exc:
             ok = False
             line("embeddings", "FAIL", str(exc))
-    if tags is not None:
+    if offline is not None:
+        ok = ok and offline
+        line("online models of the engine disabled", "PASS" if offline else "FAIL", "read in its log")
+    elif tags is not None:
         line("cloud features disabled", "not checked")
         lines.append(f"  {CLOUD_REMEDY}")
     return lines, ok

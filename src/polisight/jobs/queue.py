@@ -19,6 +19,7 @@ from sqlalchemy import select
 from polisight.advisor.advise import write_advice
 from polisight.analysis.pipeline import analyse
 from polisight.core.pack import load_pack
+from polisight.engine import OFFERED, Installed
 from polisight.evaluation.answers import answers_of
 from polisight.evaluation.plan import run_lock
 from polisight.library.answers import ask
@@ -46,6 +47,40 @@ def enqueue(db: Database, kind: str, run_pk: int, actor: str, **params: Any) -> 
         session.add(job)
         session.flush()
         return job.id
+
+
+def private_model(db: Database) -> dict[str, Any] | None:
+    """What is known of PoliSight's own model on a personal computer, when it is the one in use."""
+    with db.session() as session:
+        row = session.get(Setting, LLM_SETTING)
+    value: dict[str, Any] = json.loads(row.value) if row else {}
+    return value if value.get("private") else None
+
+
+def own_server(db: Database) -> bool:
+    """Whether somebody declared a model server by hand: it is then the one in use."""
+    return llm_config(db) is not None and private_model(db) is None
+
+
+def set_private_model(db: Database, base_url: str | None, installed: Installed | None) -> None:
+    """Point the application to its private engine, or away from it. A server that somebody declared stays."""
+    with db.session() as session:
+        row = session.get(Setting, LLM_SETTING)
+        if row is not None and not json.loads(row.value).get("private"):
+            return
+        if base_url is None or installed is None:
+            if row is not None:
+                session.delete(row)
+            return
+        session.merge(Setting(key=LLM_SETTING, value=json.dumps({
+            "private": True, "base_url": base_url, "model": installed.model, "name": installed.name,
+            "context_tokens": installed.window, "verdicts": installed.verdicts})))
+
+
+def use_offered(db: Database, use: str) -> bool:
+    """Whether the model may be asked for this use: a private model only does what its test allowed."""
+    value = private_model(db)
+    return value is None or value["verdicts"].get(use) in OFFERED
 
 
 def llm_config(db: Database) -> LLMConfig | None:

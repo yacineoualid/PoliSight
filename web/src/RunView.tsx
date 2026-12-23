@@ -10,6 +10,7 @@ import { PlanEditor } from "./PlanEditor";
 import { PolicyTab, QuestionsTab } from "./Questions";
 import { WriteRecommendation } from "./Recommendations";
 import { LibraryTab, LinkageTab, VoicesTab } from "./Texts";
+import { NoModel } from "./Setup";
 import { Async, Badge, DataTable, humanise, JobProgress, numberOf, TableCard, useLoad } from "./ui";
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
@@ -751,7 +752,7 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
                     data-testid="generate">{t(job ? "generating" : "generate")}</button>
           </div>
         </section>
-      ) : <p className="note">{t("noLlm")}</p>)}
+      ) : <NoModel verdicts={me.model_verdicts} use="texts" />)}
       {can(me, "reviewer") && findings.state === "ready" && <WriteRecommendation run={run} findings={findings.data.findings} />}
       <Async value={drafts}>{(list) => {
         if (list.length === 0) return <p className="empty" data-testid="no-drafts">{t("noDrafts")}</p>;

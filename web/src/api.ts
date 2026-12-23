@@ -4,7 +4,9 @@ export type Role = "administrator" | "analyst" | "reviewer" | "decision_maker" |
 export type Lang = "en" | "fr";
 export type Localised = Partial<Record<Lang, string>>;
 
-export interface Me { id: number; username: string; role: Role; roles: Role[]; version: string; llm_configured: boolean; personal: boolean }
+export interface Me { id: number; username: string; role: Role; roles: Role[]; version: string; llm_configured: boolean; personal: boolean;
+  /** What the test of the model of this computer found, by use. Empty on a server. */
+  model_verdicts: Record<string, string> }
 /** What an account may do. The person who evaluates alone on their computer holds several roles. */
 export const can = (me: Me, role: Role): boolean => me.roles.includes(role);
 /** Accepted results that only the person who made the analysis has reviewed. */
@@ -214,11 +216,11 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, more: Record<string, string> = {}): Promise<T> {
   const response = await fetch(path, {
     method,
     credentials: "same-origin",
-    headers: { "X-Requested-With": "polisight", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: { "X-Requested-With": "polisight", ...more, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
@@ -231,6 +233,33 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   return (await response.json()) as T;
 }
+
+/** The assistant of the language model, another program: each request carries the code of its address. */
+export interface InstalledModel {
+  model: string; name: string; model_id: string; engine_version: string; origin: string; verdicts: Record<string, string>;
+  tested_at: string; report: { name: string; value: string; verdict: string }[];
+}
+export interface SetupModel {
+  id: string; name: string; size: number; computer_gb: number; uses_memory_gb: number;
+  consent: { name: string; site: string; size: number; licence: string; licence_url: string }[];
+}
+export interface SetupState {
+  computer: { memory_gb: number | null; cores: number; free_disk: number; card: string }; recommended: string | null;
+  engine: { windows: boolean; program: string | null; version: string }; models: SetupModel[]; installed: InstalledModel | null;
+  folder: string; used: number;
+  work: { doing: string; item: string; done: number; total: number; speed: number; error: string; stopped: boolean; busy: boolean };
+}
+export const setupApi = (code: string) => {
+  const send = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api/setup${path}`, body, { "X-Setup-Code": code });
+  return {
+    state: () => send<SetupState>("GET", ""),
+    download: (model: string) => send<unknown>("POST", "/download", { model, consent: true }),
+    from: (folder: string) => send<unknown>("POST", "/from", { folder }),
+    prepare: (folder: string, model: string) => send<unknown>("POST", "/prepare", { folder, model }),
+    test: () => send<unknown>("POST", "/test"), stop: () => send<unknown>("POST", "/stop"),
+    remove: () => send<unknown>("POST", "/remove"), close: () => send<unknown>("POST", "/close"),
+  };
+};
 
 /** Send a file as it is, in the body of the request. */
 async function send<T>(path: string, file: File): Promise<T> {
@@ -260,6 +289,8 @@ export const api = {
     call<unknown>("POST", "/api/personal/first-start", { code, username, password }),
   computer: () => call<{ home: string; address: string; pdf: boolean; demonstrations: { id: string; title: Localised }[] }>("GET", "/api/personal/computer"),
   addDemonstration: (pack: string) => call<{ study: number; run: number; job: number }>("POST", "/api/personal/demonstration", { pack }),
+  privateModel: () => call<{ installed: InstalledModel | null; own_server: boolean; running: boolean; problem: string; assistant: string | null }>("GET", "/api/personal/model"),
+  openAssistant: () => call<unknown>("POST", "/api/personal/model/assistant"),
   stopPoliSight: () => call<unknown>("POST", "/api/personal/stop"),
   stopJob: (id: number) => call<{ status: string }>("POST", `/api/jobs/${id}/stop`),
   run: (id: number) => call<Overview>("GET", `/api/runs/${id}`),

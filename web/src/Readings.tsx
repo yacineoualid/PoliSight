@@ -2,6 +2,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { api, can, type Me, type Reading, type ReadingClaim, type ReadingDraft, type ReadingPoint, type ReadingSection } from "./api";
 import { useI18n } from "./i18n";
+import { ReadClosely } from "./Setup";
 import { Badge } from "./ui";
 
 const STEP: Record<string, string> = { solid: "validated", reserved: "candidate", fragile: "rejected", none: "rejected" };
@@ -33,8 +34,8 @@ function EditClaims({ claims, onSave, onCancel }:
 }
 
 /** A text of the model as the evaluators see it, with the decision of the reviewer. */
-function DraftBox({ run, question, section, draft, canReview, onChange }:
-  { run: number; question: string; section: string; draft: ReadingDraft; canReview: boolean; onChange: () => void }) {
+function DraftBox({ run, question, section, draft, me, canReview, onChange }:
+  { run: number; question: string; section: string; draft: ReadingDraft; me: Me; canReview: boolean; onChange: () => void }) {
   const { t, lang } = useI18n();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +53,7 @@ function DraftBox({ run, question, section, draft, canReview, onChange }:
     <div className={accepted && draft.stands ? "actions-only" : "proposal"} data-testid="reading-draft" data-state={draft.state}>
       {!(accepted && draft.stands) && <>
         <p className="eyebrow">{t("draftedBy", { model: draft.model })}</p>
+        <ReadClosely verdicts={me.model_verdicts} use="texts" />
         {!editing && <Claims claims={draft.claims} />}
         {!draft.stands && <p className="note small">{t("textOutdated")}</p>}
         {draft.waiting && <p className="note small">{t("textWaiting")}</p>}</>}
@@ -109,7 +111,7 @@ function SectionView({ section, run, question, me, basis, onChange }:
       {(section.reasons ?? section.items) && <ul>{(section.reasons ?? section.items ?? []).map((text) => <li key={text}>{text}</li>)}</ul>}
       {section.by === "model" && <p className="muted small" data-testid="written-by">{t("acceptedText", { model: section.model ?? "", name: section.reviewer ?? "" })}</p>}
       {section.draft && me.role !== "decision_maker" && (section.draft.state === "draft" || reviewer || !section.draft.stands) &&
-        <DraftBox run={run} question={question} section={section.id} draft={section.draft} canReview={reviewer} onChange={onChange} />}
+        <DraftBox run={run} question={question} section={section.id} draft={section.draft} me={me} canReview={reviewer} onChange={onChange} />}
     </section>
   );
 }

@@ -55,7 +55,7 @@ class Tools:
     study_roles: tuple[str, ...]
     home: Path
     uploads: bool                                   # whether files can be sent from the browser
-    model: Callable[[], LLMConfig | None]           # the model server, when one is configured
+    model: Callable[[str], LLMConfig | None]        # the model server for a use, when one serves it
     new_run: Callable[..., dict[str, Any]]          # a run of a study, in the queue: its number and its job
     refresh: Callable[[Run], None]                  # writes the reports after review again, once signed off
 
