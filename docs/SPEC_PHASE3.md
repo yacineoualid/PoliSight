@@ -415,7 +415,26 @@ Texts by evaluation question. No new dependency.
 
 ### 14.1 Claims kept on real models
 
-Being produced; added here before the pull request.
+The 14 answered questions of the five shipped packs that have questions, on invented data; Gemma 4 served by Ollama,
+window of 8,192 tokens, thinking off, seed 42, four processor cores, no graphics card. Code of commit 50c9484.
+
+| | E2B, English | E2B, French | E4B, English | E4B, French |
+|---|---|---|---|---|
+| Sentences of the first answers | 68 | 70 | 62 | 58 |
+| Refused in the first answers | 1 | 1 | 1 | 0 |
+| Sentences kept in the end | 67 | 69 | 62 | 58 |
+| Sections written by the model, of 39 asked in each run | 38 | 39 | 39 | 39 |
+| Kept, and wrong or without meaning when read by a person | 1 | 1 | 0 | 0 |
+| Time by question, median | 33 s | 30 s | 51 s | 43 s |
+
+In the first version of this milestone, 6 of the 132 sentences kept from E2B were wrong or misplaced (decisions M16-6
+and M16-14 to M16-17 say how each kind was corrected). The two that remain: "The benefit is 9,153,803, which would
+reverse the conclusion if the net value was positive", caused by an instruction of the template, removed since; and
+a share of all contributions attributed to teachers alone. The reading was done once, by the assistant
+that wrote the code, not by an evaluator: it is an indication, not a measure of quality.
+
+What it means. Both models can word these texts. E4B makes fewer mistakes and writes better French; E2B is a third
+faster and needs less memory. Neither replaces the reviewer: no automatic check would have caught the last two.
 
 ---
 

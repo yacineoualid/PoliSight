@@ -249,6 +249,16 @@ class _Browser:
             return int(response.status)
 
 
+def test_the_browser_opens_once_the_program_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+    answers = iter([False, False, True])
+    monkeypatch.setattr(personal, "_answers", lambda address: next(answers))
+    monkeypatch.setattr(personal.webbrowser, "open", lambda page: opened.append(page) is None)
+    assert personal._open_when_ready("http://127.0.0.1:1", "page") and opened == ["page"]
+    monkeypatch.setattr(personal, "_answers", lambda address: False)
+    assert not personal._open_when_ready("http://127.0.0.1:1", "page", seconds=0.0) and opened == ["page"]
+
+
 def test_a_forgotten_password_is_replaced_on_the_computer(desk: dict[str, Any], capsys: Any,
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     begin(desk)

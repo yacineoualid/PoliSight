@@ -14,6 +14,7 @@ import secrets
 import socket
 import sys
 import threading
+import time
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -92,6 +93,16 @@ def free_port(wanted: int | None = None) -> int:
     raise PersonalError(f"port {wanted} is in use on this computer")
 
 
+def _open_when_ready(address: str, page: str, *, seconds: float = 60.0) -> bool:
+    """Open the browser once the program answers: on a slow computer, sooner would show an error page."""
+    deadline = time.monotonic() + seconds
+    while not _answers(address):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.3)
+    return webbrowser.open(page)
+
+
 def _hold_mutex() -> object | None:
     """On Windows, a name that the installer looks for: it asks to stop PoliSight before it replaces it."""
     if sys.platform != "win32":
@@ -141,7 +152,7 @@ def start(home: Path, *, port: int | None = None, browser: bool = True,
     if "#" in opened:                               # the browser may not open: the address is the only way in
         say(f"First start / Premier démarrage : {opened}")
     if browser:
-        threading.Timer(1.0, webbrowser.open, (opened,)).start()
+        threading.Thread(target=_open_when_ready, args=(instance.address, opened), daemon=True).start()
     try:
         server.run()
     finally:
