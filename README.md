@@ -502,6 +502,7 @@ Each promise is a test that runs on every change.
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
 | Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
+| Release notes, in draft | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | |
 
 ## Status

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -191,3 +192,70 @@ def test_french_guides_follow_the_english_ones(name: str) -> None:
         assert tabs or name == "ADMIN_GUIDE"
         for quoted in tabs:
             assert f'"{quoted}"' in interface, quoted
+
+
+# ------------------------------------------------------------------ a version, and what is said of it
+
+
+def _unfinished(root: Path) -> list[str]:
+    """What still says that nothing is published, or that two files do not agree on the number."""
+    read = lambda name: (root / name).read_text(encoding="utf-8")                              # noqa: E731
+    number = re.search(r'^version = "([^"]+)"', read("pyproject.toml"), flags=re.M)
+    shown = re.search(r'__version__ = "([^"]+)"', read("src/polisight/__init__.py"))
+    assert number and shown
+    version, problems = number.group(1), []
+    if shown.group(1) != version:
+        problems.append(f"pyproject.toml says {version}, the application {shown.group(1)}")
+    published = "dev" not in version
+    plain = version.split(".dev")[0]
+    for name, draft in (("docs/RELEASE_NOTES.md", "*Draft:"), ("docs/RELEASE_NOTES.fr.md", "*Brouillon :")):
+        notes = read(name)
+        if not notes.startswith(f"# PoliSight {plain}\n"):
+            problems.append(f"{name} is not about {plain}")
+        if (draft in notes) is published:
+            problems.append(f"{name}: the line on the draft")
+        if set(re.findall(r"blob/(v[^/]+)/", notes)) != {f"v{plain}"}:
+            problems.append(f"{name}: links to another version")
+        if set(re.findall(r"(?:PoliSight|polisight)-(\d[\d.]*\d)-", notes)) != {plain}:
+            problems.append(f"{name}: files of another version")
+    if published:
+        said = [("README.md", "No version is released yet"), ("README.md", "No version is published yet"),
+                ("README.fr.md", "Aucune version n'est encore publiée"),
+                ("SECURITY.md", "Until the first release")]
+        problems += [f"{name}: \"{words}\"" for name, words in said if words in " ".join(read(name).split())]
+        if f"## {plain} (" not in read("CHANGELOG.md"):
+            problems.append(f"CHANGELOG.md has no section {plain}")
+        if not re.search(rf"^version: \"?{re.escape(plain)}\"?$", read("CITATION.cff"), flags=re.M):
+            problems.append("CITATION.cff has not this version")
+    return problems
+
+
+def test_a_version_is_the_same_everywhere_and_is_not_announced_by_halves(tmp_path: Path) -> None:
+    """Before a release: `docs/RELEASING.md`, step 2."""
+    assert _unfinished(REPO) == []
+    # The same files with a published number and nothing else done: each omission is named.
+    names = ["pyproject.toml", "src/polisight/__init__.py", "docs/RELEASE_NOTES.md",
+             "docs/RELEASE_NOTES.fr.md", "README.md", "README.fr.md", "SECURITY.md", "CHANGELOG.md",
+             "CITATION.cff"]
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / name, tmp_path / name)
+    if "dev" not in (REPO / "src/polisight/__init__.py").read_text(encoding="utf-8"):
+        return
+    file = tmp_path / "pyproject.toml"
+    file.write_text(re.sub(r"\.dev\d+", "", file.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    found = " | ".join(_unfinished(tmp_path))
+    for name in names[1:]:
+        assert name.split("/")[-1].split(".")[0] in found or name.endswith("__init__.py"), (name, found)
+    assert "the application" in found
+
+
+@pytest.mark.parametrize("name", ["RELEASE_NOTES"])
+def test_the_french_release_notes_say_the_same(name: str) -> None:
+    english = (REPO / "docs" / f"{name}.md").read_text(encoding="utf-8")
+    french = (REPO / "docs" / f"{name}.fr.md").read_text(encoding="utf-8")
+    shape = lambda text: [re.match(r"#+|- |\|", line).group(0) for line in text.splitlines()   # noqa: E731
+                          if re.match(r"#+ |- |\|", line)]                                     # type: ignore[union-attr]
+    assert shape(french) == shape(english)
+    assert set(re.findall(r"`([^`\n]+)`", french)) == set(re.findall(r"`([^`\n]+)`", english))
+    assert f"{name}.fr.md" in english and f"{name}.md" in french
