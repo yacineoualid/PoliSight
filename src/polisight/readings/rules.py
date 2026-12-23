@@ -82,9 +82,9 @@ def _flat(label: str) -> str:
 
 
 def group_of(finding: dict[str, Any], lang: str) -> str:
-    """The group that a result is about, in words: `rural_school=0` is "rural school: no".
+    """The group that a result is about, in words: `some_flag=0` is "some flag: no".
 
-    A light model read "rural_school: 0" as the rural schools, and wrote the opposite of the result."""
+    A light model read a code 0 as the group that has the property, and wrote the opposite of the result."""
     name, _, value = str(finding.get("subject", {}).get("subgroup") or "").partition("=")
     if not name:
         return ""
