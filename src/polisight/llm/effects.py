@@ -23,6 +23,14 @@ _UP = re.compile(
 _DOWN = re.compile(
     r"\breduc\w+|\blower\w*|\bdecreas\w+|\bfewer\b|\bless\b|\bcut\b|\bfell\b|\bdeclin\w+"
     r"|\br[ée]dui\w+|\bbaiss\w+|\bdiminu\w+|\binf[ée]rieur\w*|\bmoins\b", _I)
+# Words of direction that say nothing of an effect: a cut-off, a level of education, a floor, which side of
+# a threshold the units are on.
+_NEUTRAL = re.compile(
+    r"\bcut[- ]?offs?\b|\bhigher education\b"
+    r"|\b(?:no )?(?:more|less|fewer|higher|lower) than\b(?= [^.;]{0,30}(?:cut[- ]?off|threshold))"
+    r"|\b(?:au|du) moins\b|\benseignement sup[ée]rieur\b|\b[ée]tudes sup[ée]rieures\b"
+    r"|\b(?:inf|sup)[ée]rieure?s? (?:ou [ée]ga(?:le?s?|ux) )?(?:à|au|aux)\b(?=[^.;]{0,30}seuil)", _I)
+_ARTICLE = re.compile(r"^(?:an?|the|une?|la|le|l['’])\s*", _I)
 _WIDER = re.compile(
     r"\beveryone\b|\bwhole population\b|\bentire population\b|\bnationwide\b"
     r"|\ball (?:citizens|people|units)\b|\bthe country\b"
@@ -73,12 +81,14 @@ def refusal(text: str, cites: Sequence[str], figures: Sequence[str], effects: di
 def _against(text: str, figures: Sequence[str], e: dict[str, Any]) -> str | None:
     if not e["validated"]:
         return "the impact finding cited has not been validated"
-    if not any(label and label.lower() in text.lower() for label in e["design"].values()):
+    # "the randomised experiment" names "a randomised experiment".
+    if not any(label and _ARTICLE.sub("", label).lower() in text.lower() for label in e["design"].values()):
         return "the claim does not name the design of the finding, in its own words"
     if not all(ref in figures or _states(value, text)
                for ref, value in zip(e["interval_refs"], e["interval"], strict=True)):
         return "the claim does not give both bounds of the interval"
-    up, down = bool(_UP.search(text)), bool(_DOWN.search(text))
+    words = _NEUTRAL.sub(" ", text)
+    up, down = bool(_UP.search(words)), bool(_DOWN.search(words))
     if not e["detected"]:
         if not NOT_DETECTED.search(text) or up or down:
             return "no effect was detected: the claim must say so, and give no direction"

@@ -15,6 +15,10 @@ Any server that implements the OpenAI-compatible routes `/v1/chat/completions` (
 vLLM. The route `/v1/embeddings` is optional: with an embedding model on the same server,
 documents are searched by meaning as well as by words. PoliSight uses no vendor SDK and downloads nothing.
 
+PoliSight asks the server not to let the model think before it answers, in the two forms that these
+servers read. Gemma 4 would otherwise fill its window with thoughts and write nothing. It also counts
+on a window of 8,192 tokens or more, which Ollama does not give by default (see below).
+
 PoliSight refuses:
 
 - a base URL whose host resolves to any address outside loopback, private (RFC 1918,
@@ -55,7 +59,14 @@ installs them:
    Add `--embedding-model <tag>` to check that model as well. The doctor prints the tags
    present with their size and context length, whether the chosen tag
    is local, whether a structured-output round trip succeeds, and whether the same seed
-   gives the same answer. It contacts nothing but the server.
+   gives the same answer. It then sends a request as large as those of a study, made of
+   invented figures: this is what shows that the window is too small, or that the model thinks
+   instead of answering. It ends with the minutes to expect for the texts of a study. Without
+   a graphics card it takes a few minutes. It contacts nothing but the server.
+
+## Light models on a computer without a graphics card
+
+Measured on Gemma 4 E2B and E4B: see `docs/SPEC_PHASE3.md`, section 13.1.
 
 ## Drafting and reviewing
 

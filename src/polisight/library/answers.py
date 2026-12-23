@@ -18,7 +18,7 @@ from polisight.library.extract import DocumentError
 from polisight.library.passages import Passage
 from polisight.library.search import Hit, search
 from polisight.library.store import Library
-from polisight.llm.client import Client, LLMError
+from polisight.llm.client import PROSE_CHARS, Client, LLMError, room
 from polisight.llm.lint import causal_issues, labelling_issues
 from polisight.llm.numbers import Number, extract, matches
 
@@ -27,7 +27,7 @@ NOT_FOUND = {"en": "Not found in the documents.", "fr": "Non trouvé dans les do
 TOP, NEAREST = 8, 3
 WHOLE = 40  # passages: a library no larger than this, and that fits in the window, is supplied whole
 MIN_QUOTE_WORDS = 3
-ANSWER_TOKENS, OVERHEAD_TOKENS, CHARS_PER_TOKEN = 2048, 700, 3.5
+OVERHEAD_TOKENS = 700
 REPAIR = "REPAIR"  # the word the repair message of every task starts with
 SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["found", "claims"],
@@ -182,7 +182,7 @@ def ask(library: Library, client: Client, question: str, *, language: str = "en"
         library.embed(client.embed, model)
         vectors, query = library.vectors(model), client.embed([question])[0]
     hits = search(passages, question, vectors=vectors, query=query, top=max(top, NEAREST))
-    budget = int((client.config.context_tokens - ANSWER_TOKENS - OVERHEAD_TOKENS) * CHARS_PER_TOKEN)
+    budget = room(client.config.context_tokens, OVERHEAD_TOKENS, PROSE_CHARS)
     whole = len(passages) <= WHOLE and _size(passages) <= budget
     supplied = _supplied(hits, whole, passages, budget)
     claims: list[dict[str, Any]] = []

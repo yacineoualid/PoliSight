@@ -9,6 +9,11 @@ Model names select the behaviour: `stub` answers correctly; `stub:invalid-json`,
 `stub:invented-figure`, `stub:causal`, `stub:uncited`, `stub:labelling`, `stub:misquote`,
 `stub:obedient` and `stub:unknown-code` answer with the named fault; the suffix `-once`
 limits the fault to the first answer, so that the repair attempt succeeds.
+
+Three behaviours were seen on real models (docs/SPEC_PHASE3.md, section 1.1): `stub:thinks` fills its window
+with thoughts unless it is asked not to think, `stub:thinks-always` does it in any case, `stub:refuses-fields`
+answers 400 to the field that asks for it. `stub:prose` writes a sentence before the JSON object. Every
+model has a window: an answer that does not fit in what the request leaves is cut.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ FAULTS = ("invalid-json", "invented-figure", "causal", "uncited", "labelling")
 # Faults of the tasks on documents and contributions: words that are not in the passage, an order found in
 # a document and followed, a code that the list does not hold.
 TEXT_FAULTS = ("misquote", "obedient", "unknown-code")
+SERVER_FAULTS = ("thinks", "thinks-always", "refuses-fields", "prose")
 EMBEDDING_SIZE = 256
 _FAULT_TEXT = {
     "invented-figure": " This concerns 18.4 % of the population.",
@@ -265,6 +271,31 @@ def answer(payload: dict[str, Any], recorded: dict[str, str] | None = None) -> s
     return json.dumps(data, ensure_ascii=False)
 
 
+def size(messages: list[dict[str, str]]) -> int:
+    """Tokens of a request, as a real model counts them: evidence is made of figures and costs more."""
+    text = "\n".join(str(m.get("content", "")) for m in messages)
+    evidence = sum(len(found) for found in re.findall(r"<evidence>.*?</evidence>", text, flags=re.DOTALL))
+    return int(evidence / 2 + (len(text) - evidence) / 4)
+
+
+def completion(payload: dict[str, Any], recorded: dict[str, str], window: int) -> dict[str, Any]:
+    """The choice returned to the client, and what it cost."""
+    mode = str(payload.get("model", "stub")).partition(":")[2]
+    read, message = size(payload.get("messages", [])), {"role": "assistant", "content": ""}
+    left, reason = max(window - read, 0), "length"
+    asked = payload.get("reasoning_effort") == "none" or payload.get("chat_template_kwargs")
+    if mode == "thinks-always" or (mode == "thinks" and not asked):
+        message["reasoning"] = "The user wants a JSON object. Let me think about the findings one by one."
+        written = left
+    else:
+        content = ("Here is the object. " if mode == "prose" else "") + answer(payload, recorded)
+        written = min(len(content) // 3, left, int(payload.get("max_tokens") or left))
+        reason = "stop" if written == len(content) // 3 else "length"
+        message["content"] = content if reason == "stop" else content[:written * 3]
+    return {"choices": [{"index": 0, "finish_reason": reason, "message": message}],
+            "usage": {"prompt_tokens": read, "completion_tokens": written, "total_tokens": read + written}}
+
+
 class _Handler(BaseHTTPRequestHandler):
     server: StubServer
 
@@ -286,6 +317,8 @@ class _Handler(BaseHTTPRequestHandler):
                                                         for m in stub.local_models]})
         elif stub.ollama and self.path == "/api/tags":
             self._send(200, {"models": stub.local_models})
+        elif stub.ollama and self.path == "/api/ps":
+            self._send(200, {"models": [{**m, "context_length": stub.window} for m in stub.local_models]})
         elif stub.ollama and self.path == "/api/version":
             self._send(200, {"version": "0.0.0-stub"})
         elif self.path == "/redirect":
@@ -305,11 +338,11 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/v1/chat/completions":
             stub.requests.append(payload)
-            content = answer(payload, stub.recorded)
+            if str(payload.get("model", "")).endswith(":refuses-fields") and "reasoning_effort" in payload:
+                self._send(400, {"error": "unknown field `reasoning_effort`"})
+                return
             self._send(200, {"id": "stub", "object": "chat.completion", "model": payload.get("model"),
-                             "choices": [{"index": 0, "finish_reason": "stop",
-                                          "message": {"role": "assistant", "content": content}}],
-                             "usage": {"prompt_tokens": 0, "completion_tokens": 0}})
+                             **completion(payload, stub.recorded, stub.window)})
         elif self.path == "/v1/embeddings":
             texts = payload.get("input", [])
             texts = [texts] if isinstance(texts, str) else texts
@@ -329,15 +362,17 @@ class StubServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port: int = 0, *, ollama: bool = False, recorded: dict[str, str] | None = None,
-                 models: list[str] | None = None, context_length: int = 8192) -> None:
+                 models: list[str] | None = None, context_length: int = 8192,
+                 window: int = 8192) -> None:
         super().__init__(("127.0.0.1", port), _Handler)
         self.ollama = ollama
         self.recorded = recorded or {}
-        self.context_length = context_length
+        self.context_length = context_length     # what the model can do
+        self.window = window                     # what the settings of the server give it
         self.requests: list[dict[str, Any]] = []
         faults = FAULTS + TEXT_FAULTS
         names = models or ["stub", "stub-embedding", *[f"stub:{f}" for f in faults],
-                           *[f"stub:{f}-once" for f in faults]]
+                           *[f"stub:{f}-once" for f in faults], *[f"stub:{f}" for f in SERVER_FAULTS]]
         self.local_models: list[dict[str, Any]] = [
             {"name": n, "model": n, "size": 1, "digest": hashlib.sha256(n.encode()).hexdigest()}
             for n in names]

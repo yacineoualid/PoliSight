@@ -137,6 +137,38 @@ def item_model(task: str) -> type[_Item]:
     return ITEMS[task]
 
 
+def answer_format(task: str, evidence: dict[str, Any]) -> dict[str, Any]:
+    """The schema sent to the server: the identifiers of the evidence are listed, so that no other can be
+    written, and a claim cannot leave out what it rests on. The answer is still checked afterwards."""
+    schema = output_schema(task)
+    findings = [f["id"] for f in evidence["findings"]]
+    limits = [limit["id"] for limit in evidence["limits"]]
+    figures = [s["id"] for f in evidence["findings"] for s in f["statistics"] if not s.get("withheld")]
+    allowed = {"cites": limits if task == "limits" else findings + limits, "figures": figures,
+               "rests_on": findings, "segment": evidence.get("segments", []), "limit_id": limits}
+
+    def visit(node: Any) -> None:
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        if not isinstance(node, dict):
+            return
+        for name, spec in (node.get("properties") or {}).items():
+            values = allowed.get(name)
+            if values and isinstance(spec, dict):
+                target = spec["items"] if spec.get("type") == "array" else spec
+                target["enum"] = values
+                if name == "cites":
+                    spec["minItems"] = 1
+                    spec.pop("default", None)
+                    node["required"] = [*node.get("required", []), name]
+        for value in node.values():
+            visit(value)
+
+    visit(schema)
+    return schema
+
+
 def output_schema(task: str) -> dict[str, Any]:
     """JSON schema of the answer to a task: an object with a list of items."""
     item = item_model(task).model_json_schema()

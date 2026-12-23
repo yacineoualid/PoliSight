@@ -59,7 +59,9 @@ dark. A session lasts eight hours.
    how far the two segmentations agree on the units they share.
 5. **Request drafted texts**, if your organisation runs a local model. Wait for
    the reviewer's sign-off first: the model then receives validated findings
-   only.
+   only. On a computer without a graphics card this takes minutes: the page shows how many
+   requests are done and the time left. *Stop* ends the work after the request in progress and
+   keeps what is written.
 
 No screen shows the row of a unit. Two pages for analysts do show names or texts, and each
 opening is recorded: *Unmatched names* and *Contributions*.

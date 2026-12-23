@@ -238,6 +238,7 @@ export const api = {
   startRun: (study: number, seed: number | null) =>
     call<{ run: number; job: number }>("POST", `/api/studies/${study}/runs`, { seed }),
   job: (id: number) => call<Job>("GET", `/api/jobs/${id}`),
+  stopJob: (id: number) => call<{ status: string }>("POST", `/api/jobs/${id}/stop`),
   run: (id: number) => call<Overview>("GET", `/api/runs/${id}`),
   table: (run: number, name: string) => call<Table>("GET", `/api/runs/${run}/tables/${name}`),
   findings: (run: number) => call<FindingsDoc>("GET", `/api/runs/${run}/findings`),
@@ -309,7 +310,8 @@ export const api = {
   setLlm: (base_url: string, model: string, embedding_model: string) =>
     call<LLMSettings>("PUT", "/api/admin/llm", { base_url, model, embedding_model }),
   clearLlm: () => call<{ ok: boolean }>("DELETE", "/api/admin/llm"),
-  checkLlm: () => call<{ usable: boolean; lines: string[] }>("POST", "/api/admin/llm/check"),
+  checkLlm: () => call<{ running: boolean }>("POST", "/api/admin/llm/check"),
+  llmChecked: () => call<{ running: boolean; usable: boolean | null; lines: string[] }>("GET", "/api/admin/llm/check"),
 };
 
 /** Poll a job until it ends; `onStep` receives each state. */
@@ -317,7 +319,7 @@ export async function waitForJob(id: number, onStep: (job: Job) => void): Promis
   for (;;) {
     const job = await api.job(id);
     onStep(job);
-    if (job.status === "done" || job.status === "failed") return job;
+    if (["done", "failed", "stopped"].includes(job.status)) return job;
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
 }

@@ -12,6 +12,7 @@ texts can be written next to each gold point so that the author judges quality b
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ import yaml
 from polisight.core.pack import Pack
 from polisight.llm.client import Client
 from polisight.llm.evidence import build_evidence
-from polisight.llm.generate import Generation, generate, item_of, rules_of
+from polisight.llm.generate import Generation, generations, item_of, rules_of
 from polisight.llm.guardrails import Violation, check_item
 from polisight.llm.schema import RecommendationFields
 
@@ -127,19 +128,22 @@ def _complete(raw: Any) -> bool:
 
 
 def evaluate(client: Client, pack: Pack, gold: dict[str, Any], evidence_doc: dict[str, Any],
-             language: str = "en") -> EvalResult:
-    generations: list[Generation] = []
+             language: str = "en", progress: Callable[[int, int], None] | None = None) -> EvalResult:
+    made: list[Generation] = []
     drafts: dict[str, list[dict[str, Any]]] = {}
     left: list[Violation] = []     # violations found again on the drafts that were kept
-    for task in SECTIONS:
-        for evidence in build_evidence(evidence_doc, pack, task, language, include_candidates=True,
-                                       context_tokens=client.config.context_tokens):
-            generation = generate(client, evidence, pack)
-            generations.append(generation)
+    planned = [evidence for task in SECTIONS for evidence in build_evidence(
+        evidence_doc, pack, task, language, include_candidates=True,
+        context_tokens=client.config.context_tokens)]
+    for number, evidence in enumerate(planned, 1):
+        for generation in generations(client, evidence, pack):
+            made.append(generation)
             model_drafts = [d for d in generation.drafts if d["source"] == "model"]
-            drafts.setdefault(task, []).extend(model_drafts)
-            rules = rules_of(evidence, pack)
+            drafts.setdefault(generation.task, []).extend(model_drafts)
+            rules = rules_of(generation.evidence, pack)
             left += [v for d in model_drafts for v in check_item(item_of(d), rules)]
+        if progress:
+            progress(number, len(planned))
 
     rows: list[Row] = []
     coverage: dict[str, tuple[int, int]] = {}
@@ -163,19 +167,19 @@ def evaluate(client: Client, pack: Pack, gold: dict[str, Any], evidence_doc: dic
     for task, kept in drafts.items():
         lines += [f"### {task}", *[f"- {_draft_text(d)}" for d in kept], ""]
 
-    calls = len(generations)
-    valid = sum(g.schema_valid_first for g in generations)
+    calls = len(made)
+    valid = sum(g.schema_valid_first for g in made)
 
     def count(checks: set[str], which: str) -> int:
-        return sum(v.check in checks for g in generations for v in getattr(g, which))
+        return sum(v.check in checks for g in made for v in getattr(g, which))
 
     def remaining(checks: set[str]) -> int:
         return sum(v.check in checks for v in left)
 
     kept = [d for group in drafts.values() for d in group]
-    proposed = sum(g.proposed for g in generations)
+    proposed = sum(g.proposed for g in made)
     raw_recommendations: list[Any] = []
-    for g in generations:
+    for g in made:
         if g.task == "recommendations" and g.answers:
             try:
                 parsed = json.loads(g.answers[-1])
@@ -183,19 +187,23 @@ def evaluate(client: Client, pack: Pack, gold: dict[str, Any], evidence_doc: dic
             except json.JSONDecodeError:
                 pass
     complete = sum(_complete(r) for r in raw_recommendations)
-    errors = sum(bool(g.error) for g in generations)
+    errors = sum(bool(g.error) and not g.cuts for g in made)
+    slowest = max((g.seconds for g in made), default=0.0)
     rows += [
         Row("calls to the model (task x evidence pack)", str(calls)),
         Row("server errors", str(errors), "PASS" if errors == 0 else "FAIL"),
+        Row("calls cut, the window being full", str(sum(g.cuts for g in made))),
         Row("first answers valid against the schema", f"{valid}/{calls}",
             "PASS" if valid == calls else "FAIL"),
         Row("first answers: unverifiable figures", str(count(FIGURE_CHECKS, "first"))),
         Row("first answers: causal sentences", str(count(WORDING_CHECKS, "first"))),
         Row("first answers: labelling or rights sentences", str(count(LABEL_CHECKS, "first"))),
         Row("first answers: citation problems", str(count({"citation"}, "first"))),
-        Row("calls repaired by the second attempt", str(sum(g.outcome == "repaired" for g in generations))),
-        Row("calls with items dropped after repair", str(sum(g.outcome == "partial" for g in generations))),
-        Row("calls that fell back to templates", str(sum(g.outcome == "fallback" for g in generations))),
+        Row("calls repaired by the second attempt", str(sum(g.outcome == "repaired" for g in made))),
+        Row("calls with items dropped after repair", str(sum(g.outcome == "partial" for g in made))),
+        Row("calls that fell back to templates", str(sum(g.outcome == "fallback" for g in made))),
+        Row("minutes in all; seconds of the longest call",
+            f"{sum(g.seconds for g in made) / 60:.0f}; {slowest:.0f}"),
         Row("items in the last answers", str(proposed)),
         Row("drafts kept after guardrails", str(len(kept))),
         Row("kept drafts: unverifiable figures (must be 0)", str(remaining(FIGURE_CHECKS)),
@@ -206,7 +214,7 @@ def evaluate(client: Client, pack: Pack, gold: dict[str, Any], evidence_doc: dic
             f"{complete}/{len(raw_recommendations)}" if raw_recommendations else "0/0",
             "" if not raw_recommendations else ("PASS" if complete == len(raw_recommendations) else "FAIL")),
     ]
-    return EvalResult(rows=rows, generations=generations, texts="\n".join(lines), coverage=coverage)
+    return EvalResult(rows=rows, generations=made, texts="\n".join(lines), coverage=coverage)
 
 
 def format_table(result: EvalResult) -> str:

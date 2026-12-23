@@ -1,6 +1,6 @@
 // Small shared pieces: data loading, tables, badges.
 import { useEffect, useState, type ReactNode } from "react";
-import type { Cell, Row, Table } from "./api";
+import { api, type Cell, type Job, type Row, type Table } from "./api";
 import { useI18n } from "./i18n";
 
 export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -23,6 +23,25 @@ export function Async<T>({ value, children }: { value: Loaded<T>; children: (dat
   if (value.state === "loading") return <p className="muted" aria-busy="true">{t("loading")}…</p>;
   if (value.state === "error") return <p className="error" role="alert">{t("errorPrefix")}: {value.message}</p>;
   return <>{children(value.data)}</>;
+}
+
+/** Work in progress on the model: how far it is, the time left at the pace seen so far, and a way to stop. */
+export function JobProgress({ job }: { job: Job }) {
+  const { t, tk } = useI18n();
+  const [asked, setAsked] = useState(false);
+  const [name = "", count = "", left = ""] = job.step.split(" ");
+  const minutes = Math.ceil(Number(left) / 60);
+  return (
+    <div className="progress" role="status" data-testid="job-progress">
+      <span className="spinner" aria-hidden="true" />
+      <span>{asked || job.status === "stopping" ? t("stopping") : <>{tk("step_", name)}{count && ` ${count.replace("/", " / ")}`}
+        {left && Number(left) > 0 && `, ${t("timeLeft", { n: minutes })}`}…</>}</span>
+      {count && !asked && job.status === "running" && <button type="button" data-testid="stop-job" onClick={() => {
+        setAsked(true);
+        api.stopJob(job.id).catch(() => setAsked(false));
+      }}>{t("stopJob")}</button>}
+    </div>
+  );
 }
 
 export function Badge({ tone, children }: { tone: string; children: ReactNode }) {

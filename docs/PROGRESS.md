@@ -232,6 +232,18 @@ Milestone 14b (work in the browser)
 - The thesis pack gives the same 87 files as before this milestone, compared in one environment with the same vault key.
 - Tests: 514 (`tests/test_builder.py` and `tests/test_workbench.py` are new).
 
+Phase 3 specification
+
+- `docs/SPEC_PHASE3.md`, approved with its defaults: a language layer that works with a real Gemma (15), texts by evaluation question in five templates (16), PoliSight on one computer (17), a setup assistant with a quality test (18). Three rules of `CLAUDE.md` change, each in the milestone that section 9 names.
+- First trial with real models: Gemma 4 E2B and E4B on a processor, with invented data and public aggregates only. On a large request they gave no usable text.
+
+Milestone 15 (a language layer that works with a real Gemma)
+
+- `llm/client.py`: thinking switched off, real size of requests, cut answers named. `llm/evidence.py`: evidence asked again in two halves. `llm/schema.py`: identifiers by list. `llm/effects.py`: false alarms corrected. `llm/doctor.py`: a request of real size.
+- Progress, time left and stop for the work on the model (`jobs/queue.py`, route `/api/jobs/{id}/stop`).
+- The stand-in has a window and the five behaviours seen on real servers.
+- Decisions and tables: `docs/SPEC_PHASE3.md` section 13. No new dependency, no change of the database.
+
 ## Waiting for the author
 
 Two commands on the real data and two on the model server. None prints anything at unit level.
@@ -293,7 +305,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 - paste back the four outputs listed under "Waiting for the author" (replication table, report on real data, harness on real Gemma); differences will be reported, not tuned away;
 - try the Compose installation on a real server, then tag a first release.
 
-Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. What remains is listed above, with a first tagged release. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
+Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 is under way (`docs/SPEC_PHASE3.md`): next is milestone 16, the texts by evaluation question. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
 ## Open questions
 

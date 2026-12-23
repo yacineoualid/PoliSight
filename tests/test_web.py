@@ -7,6 +7,7 @@ The API is exercised in process, on synthetic data. Jobs are run synchronously w
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -291,7 +292,12 @@ def test_drafts_use_validated_findings_and_stay_drafts_until_accepted(web: Insta
     with StubServer(ollama=True) as stub:
         endpoint = {"base_url": stub.base_url, "model": "stub"}
         assert admin.put("/api/admin/llm", json=endpoint).status_code == 200
-        assert admin.post("/api/admin/llm/check").json()["usable"] is True
+        assert admin.post("/api/admin/llm/check").json() == {"running": True}
+        assert analyst.get("/api/admin/llm/check").status_code == 403
+        until = time.monotonic() + 20
+        while (check := admin.get("/api/admin/llm/check").json())["running"] and time.monotonic() < until:
+            time.sleep(0.05)
+        assert check["usable"] is True and any("request of real size" in line for line in check["lines"])
         assert analyst.post(f"/api/runs/{run}/drafts/generate",
                             json={"tasks": ["bogus"]}).status_code == 400
         job = analyst.post(f"/api/runs/{run}/drafts/generate",
@@ -323,6 +329,44 @@ def test_drafts_use_validated_findings_and_stay_drafts_until_accepted(web: Insta
     rejected_text = drafts[1]["claims"][0]["text"]
     assert accepted_text[:60] in section
     assert rejected_text[:60] not in section or rejected_text == accepted_text
+
+
+def test_work_on_the_model_shows_its_progress_and_can_be_stopped(web: Instance) -> None:
+    """On a processor a set of drafts takes a long time: what is written when it stops is kept."""
+    analyst, run = web["analyst"], web.runs[0]
+    steps: list[str] = []
+
+    class Counting(list[dict[str, Any]]):
+        """The requests received; after the third, somebody presses Stop."""
+
+        def append(self, item: dict[str, Any]) -> None:
+            super().append(item)
+            steps.append(analyst.get(f"/api/jobs/{job}").json()["step"])
+            if len(self) == 3:
+                assert analyst.post(f"/api/jobs/{job}/stop").json() == {"status": "stopping"}
+
+    with StubServer(ollama=True) as stub:
+        assert web["administrator"].put("/api/admin/llm", json={
+            "base_url": stub.base_url, "model": "stub"}).is_success
+        body = {"tasks": ["narration", "contrast", "implications", "expert_questions"], "language": "en"}
+        job = analyst.post(f"/api/runs/{run}/drafts/generate", json=body).json()["job"]
+        stub.requests = Counting()
+        assert run_next(web.db)
+        ended = analyst.get(f"/api/jobs/{job}").json()
+        assert ended["status"] == "stopped" and ended["error"] == "" and len(stub.requests) == 3
+        name, count, left = steps[2].split()
+        assert name == "draft" and count.startswith("2/") and int(left) >= 0 and steps[0].endswith(" -1")
+        kept = analyst.get(f"/api/runs/{run}/drafts").json()
+        assert any(d["kind"] != "narration" or d["review"]["state"] == "draft" for d in kept)
+        # A job that still waits stops at once; one that is over, or that is not work on the model, does not.
+        waiting = analyst.post(f"/api/runs/{run}/drafts/generate", json=body).json()["job"]
+        assert web["reviewer"].post(f"/api/jobs/{waiting}/stop").status_code == 403
+        assert analyst.post(f"/api/jobs/{waiting}/stop").json() == {"status": "stopped"}
+        assert not run_next(web.db)
+        assert analyst.post(f"/api/jobs/{job}/stop").json() == {"status": "stopped"}
+        first = analyst.get("/api/jobs/1").json()
+        assert first["kind"] == "run" and analyst.post("/api/jobs/1/stop").status_code == 400
+        assert web["administrator"].delete("/api/admin/llm").is_success
 
 
 # ---- run comparison -----------------------------------------------------------------------

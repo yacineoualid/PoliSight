@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import shutil
 import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,7 @@ from polisight.reports import REVIEWED_DIR, write_reports
 from polisight.store.db import Database, Job, Run, Setting, Study, now
 
 LLM_SETTING = "llm"
+STOPPABLE = ("draft", "texts")      # work made of requests to the model, saved one by one
 
 
 def enqueue(db: Database, kind: str, run_pk: int, actor: str, **params: Any) -> int:
@@ -52,6 +55,39 @@ def llm_config(db: Database) -> LLMConfig | None:
     return LLMConfig(base_url=value["base_url"], model=value["model"],
                      context_tokens=int(value.get("context_tokens", 8192)),
                      embedding_model=str(value.get("embedding_model") or ""))
+
+
+class JobStopped(Exception):
+    """Somebody asked for the work to stop. What was done is kept."""
+
+
+def stop_job(db: Database, job_id: int) -> str:
+    """Ask for a job on the model to stop: at once if it waits, after the request in progress if it runs."""
+    with db.session() as session:
+        job = session.get(Job, job_id)
+        if job is None or job.kind not in STOPPABLE:
+            raise ValueError("this work cannot be stopped")
+        if job.status == "queued":
+            job.status, job.finished_at = "stopped", now()
+        elif job.status == "running":
+            job.status = "stopping"
+        return job.status
+
+
+def _reporter(db: Database, job_id: int, name: str) -> Callable[[int, int], None]:
+    """Progress of requests to the model: how many are done, and the seconds left at the pace seen so far."""
+    started = time.monotonic()
+
+    def report(done: int, total: int) -> None:
+        with db.session() as session:
+            job = session.get(Job, job_id)
+            assert job is not None
+            if job.status == "stopping" and done < total:
+                raise JobStopped
+            left = round((time.monotonic() - started) / done * (total - done)) if done else -1
+            job.step = f"{name} {done}/{total} {left}"
+
+    return report
 
 
 def _set(db: Database, job_id: int, **fields: Any) -> None:
@@ -95,12 +131,7 @@ def _texts(db: Database, job_id: int, run: Run, study: Study, params: dict[str, 
     seed = int(json.loads((run_dir / "registry.json").read_text(encoding="utf-8"))["seed"])
     if action == "propose":
         return {"codes": propose(run_dir, client, seed=seed)[1]}
-
-    def progress(done: int, total: int) -> None:
-        if done % 10 == 0 or done == total:
-            _set(db, job_id, step=f"code {done}/{total}")
-
-    done = code_corpus(run_dir, client, seed=seed, progress=progress)
+    done = code_corpus(run_dir, client, seed=seed, progress=_reporter(db, job_id, "code"))
     return {k: done[k] for k in ("contributions", "coded", "not_coded")}
 
 
@@ -156,7 +187,8 @@ def _draft(db: Database, job_id: int, run: Run, study: Study, params: dict[str, 
     _set(db, job_id, step="draft")
     generations = draft_tasks(Path(run.directory), pack, Client(config), params.get("tasks"),
                               params.get("language", "en"),
-                              include_candidates=bool(params.get("include_candidates")))
+                              include_candidates=bool(params.get("include_candidates")),
+                              progress=_reporter(db, job_id, "draft"))
     return {"calls": len(generations), "drafts": sum(len(g.drafts) for g in generations),
             "fallbacks": sum(g.outcome == "fallback" for g in generations)}
 
@@ -179,6 +211,8 @@ def run_next(db: Database) -> bool:
         work = {"run": _run_study, "impact": _impact, "texts": _texts}.get(kind, _draft)
         result = work(db, job_id, run, study, params)
         status, error = "done", ""
+    except JobStopped:
+        result, status, error = {}, "stopped", ""
     except Exception as exc:
         # Pipeline errors carry counts and names of columns, never values of a row.
         result, status, error = {}, "failed", f"{type(exc).__name__}: {exc}"[:1000]
@@ -217,7 +251,7 @@ class Worker:
     def start(self) -> None:
         # Jobs left running by a stopped server are marked failed, never silently re-run.
         with self.db.session() as session:
-            for job in session.scalars(select(Job).where(Job.status == "running")):
+            for job in session.scalars(select(Job).where(Job.status.in_(("running", "stopping")))):
                 job.status, job.error, job.finished_at = "failed", "interrupted by a restart", now()
                 run = session.get(Run, job.run_pk)
                 if run is not None and job.kind == "run":

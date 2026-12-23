@@ -115,7 +115,20 @@ function LanguageModel() {
   const [model, setModel] = useState("");
   const [embedding, setEmbedding] = useState("");
   const [error, setError] = useState("");
-  const [check, setCheck] = useState<{ usable: boolean; lines: string[] } | null>(null);
+  const [check, setCheck] = useState<{ usable: boolean | null; lines: string[] } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const runCheck = async () => {
+    await api.checkLlm();
+    setChecking(true);
+    try {
+      let found = await api.llmChecked();
+      while (found.running) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        found = await api.llmChecked();
+      }
+      setCheck(found);
+    } finally { setChecking(false); }
+  };
   const guard = async (action: () => Promise<unknown>) => {
     setError(""); setCheck(null);
     try { await action(); reload(); } catch (caught) { setError((caught as Error).message); }
@@ -137,11 +150,12 @@ function LanguageModel() {
       {error && <p className="error" role="alert" data-testid="llm-error">{error}</p>}
       <div className="actions">
         <button type="button" className="primary" onClick={() => guard(() => api.setLlm(baseUrl, model, embedding))} data-testid="llm-save">{t("save")}</button>
-        <button type="button" onClick={() => guard(async () => setCheck(await api.checkLlm()))}>{t("check")}</button>
+        <button type="button" disabled={checking} data-testid="llm-check" onClick={() => guard(runCheck)}>{t("check")}</button>
         <button type="button" onClick={() => guard(api.clearLlm)}>{t("remove")}</button>
       </div>
+      {checking && <p className="progress" role="status"><span className="spinner" aria-hidden="true" />{t("checkingModel")}</p>}
       {check && (
-        <div>
+        <div data-testid="llm-checked">
           <Badge tone={check.usable ? "validated" : "rejected"}>{t(check.usable ? "usable" : "notUsable")}</Badge>
           <pre>{check.lines.join("\n")}</pre>
         </div>

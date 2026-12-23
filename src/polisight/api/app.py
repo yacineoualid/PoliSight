@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -42,7 +43,7 @@ from polisight.evaluation.plan import (
     pack_entries,
     run_lock,
 )
-from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config
+from polisight.jobs.queue import LLM_SETTING, Worker, enqueue, llm_config, stop_job
 from polisight.llm.doctor import diagnose
 from polisight.llm.egress import EgressError, check_model_tag, check_target
 from polisight.llm.generate import DraftError, load_drafts
@@ -350,6 +351,16 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, "no such job")
         return {"id": job.id, "kind": job.kind, "run": job.run_pk, "status": job.status, "step": job.step,
                 "error": job.error, "result": json.loads(job.result)}
+
+    @app.post("/api/jobs/{job_id}/stop")
+    def stop(job_id: int, user: User = Depends(require("analyst"))) -> dict[str, str]:
+        """What the model has already written is kept."""
+        try:
+            status = stop_job(db, job_id)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        db.audit(user.username, user.role, "job_stop_asked", job=job_id)
+        return {"status": status}
 
     # ---- content of a run (zone C) ------------------------------------------------
 
@@ -705,14 +716,31 @@ def create_app(settings: Settings) -> FastAPI:
         db.audit(user.username, user.role, "llm_endpoint_cleared")
         return {"ok": True}
 
+    checked: dict[str, Any] = {"running": False, "usable": None, "lines": []}
+
     @app.post("/api/admin/llm/check")
     def check_llm(user: User = Depends(require("administrator"))) -> dict[str, Any]:
+        """Start the check: it takes minutes on a processor, more than a proxy waits."""
         config = llm_config(db)
         if config is None:
             raise HTTPException(409, "no model server is configured")
-        lines, ok = diagnose(config)
-        db.audit(user.username, user.role, "llm_endpoint_checked", usable=ok)
-        return {"usable": ok, "lines": lines}
+        if not checked["running"]:
+            checked.update(running=True, usable=None, lines=[])
+
+            def work() -> None:
+                try:
+                    lines, ok = diagnose(config)
+                except Exception as exc:           # shown to the administrator, not lost in a thread
+                    lines, ok = [f"the check stopped: {type(exc).__name__}: {exc}"[:500]], False
+                checked.update(running=False, usable=ok, lines=lines)
+                db.audit(user.username, user.role, "llm_endpoint_checked", usable=ok)
+
+            threading.Thread(target=work, daemon=True, name="polisight-llm-check").start()
+        return {"running": True}
+
+    @app.get("/api/admin/llm/check")
+    def check_result(user: User = Depends(require("administrator"))) -> dict[str, Any]:
+        return dict(checked)
 
     tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
                   study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
