@@ -278,9 +278,9 @@ invented texts, and PoliSight offers it only for what it does well enough.
 These verdicts come from six invented questions and a few invented texts. They are a safeguard, not a
 guarantee: a sentence can pass every check and still be badly put.
 
-Drafting insights and recommendations for a whole study is another matter. PoliSight offers it, but keep it
-for a larger model on a server: E2B missed most of what an expert expected, and gave some figures to the
-wrong group. `docs/LLM.md` explains the checks and
+Drafting insights and recommendations for a whole study is another matter: E2B missed most of what an expert
+expected. PoliSight does not offer it with the model of a personal computer, only with the one that an
+organisation runs on its server. `docs/LLM.md` explains the checks and
 their limits, and `docs/SPEC_PHASE3.md` (sections 13.1, 14.1 and 16.1) gives every measure.
 
 ### Control who sees what

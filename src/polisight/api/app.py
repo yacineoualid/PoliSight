@@ -269,14 +269,16 @@ def create_app(settings: Settings) -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     def model_for(use: str) -> LLMConfig | None:
-        """The model for a use: `texts`, `documents` or `open_answers`. A private model only serves those that
-        its test on this computer allowed."""
+        """The model for a use: `texts`, `documents`, `open_answers`, or `study`, the drafts on a whole study.
+        A private model only serves those that its test on this computer allowed: never `study`, which that
+        test does not cover and for which light models were found too weak (docs/SPEC_PHASE3.md, 13.1)."""
         return llm_config(db) if use_offered(db, use) else None
 
     @app.get("/api/me")
     def me(user: User = Depends(current)) -> dict[str, Any]:
         return {**public(user), "version": __version__, "languages": list(LANGUAGES),
                 "llm_configured": model_for("texts") is not None, "personal": settings.personal,
+                "study_drafts": model_for("study") is not None,
                 "model_verdicts": (private_model(db) or {}).get("verdicts", {})}
 
     # ---- studies and runs ---------------------------------------------------------
@@ -587,8 +589,9 @@ def create_app(settings: Settings) -> FastAPI:
     def generate_drafts(run_pk: int, body: DraftJobBody,
                         user: User = Depends(require("analyst"))) -> dict[str, Any]:
         run = get_run(run_pk, user, "drafts")
-        if model_for("texts") is None:
-            raise HTTPException(409, "no model server is configured")
+        if model_for("study") is None:
+            raise HTTPException(409, "drafts on a whole study need a larger model than that of this computer"
+                                if private_model(db) else "no model server is configured")
         if body.language not in LANGUAGES or any(t not in TASKS or t == "qa" for t in body.tasks or []):
             raise HTTPException(400, "unknown task or language")
         job = enqueue(db, "draft", run.id, user.username, tasks=body.tasks, language=body.language,

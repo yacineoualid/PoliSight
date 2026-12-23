@@ -32,7 +32,8 @@ export function ReadClosely({ verdicts, use }: { verdicts?: Record<string, strin
 /** Why the model is not offered here: there is none, or its test on this computer failed. */
 export function NoModel({ verdicts, use }: { verdicts?: Record<string, string>; use: string }) {
   const { t } = useI18n();
-  return <p className="note">{t(verdicts?.[use] === "not" ? "modelNotGood" : "noLlm")}</p>;
+  const own = Object.keys(verdicts ?? {}).length > 0;
+  return <p className="note" data-testid="no-model">{t(own && use === "study" ? "modelTooLight" : verdicts?.[use] === "not" ? "modelNotGood" : "noLlm")}</p>;
 }
 
 function Working({ state, stop }: { state: SetupState; stop: () => void }) {

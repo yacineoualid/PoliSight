@@ -103,3 +103,18 @@ def extract(text: str) -> list[Number]:
 def matches(value: float, decimals: int, reference: float) -> bool:
     """A written value equals a reference within the rounding its own precision implies."""
     return abs(abs(reference) - abs(value)) <= 0.5 * 10 ** -decimals + 1e-9
+
+
+_FIGURE = re.compile(r"(?<!\w)([A-Z]-[\w-]+)\.s(\d+)(?!\w)")
+_SHOWN = re.compile(r"(?<!\w)([A-Z]-[\w-]+)\.v(\d+)(?!\w)")
+
+
+def shown(text: str) -> str:
+    """Identifiers of figures as a model sees them: `F-0001.v3`. Under their own name, `F-0001.s3`, a light
+    model read the third figure of a list as that of the segment S3."""
+    return _FIGURE.sub(r"\1.v\2", text)
+
+
+def as_known(text: str) -> str:
+    """The same identifiers, back under their own name, in what a model wrote."""
+    return _SHOWN.sub(r"\1.s\2", text)

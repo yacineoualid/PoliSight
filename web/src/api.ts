@@ -4,7 +4,7 @@ export type Role = "administrator" | "analyst" | "reviewer" | "decision_maker" |
 export type Lang = "en" | "fr";
 export type Localised = Partial<Record<Lang, string>>;
 
-export interface Me { id: number; username: string; role: Role; roles: Role[]; version: string; llm_configured: boolean; personal: boolean;
+export interface Me { id: number; username: string; role: Role; roles: Role[]; version: string; llm_configured: boolean; study_drafts: boolean; personal: boolean;
   /** What the test of the model of this computer found, by use. Empty on a server. */
   model_verdicts: Record<string, string> }
 /** What an account may do. The person who evaluates alone on their computer holds several roles. */
