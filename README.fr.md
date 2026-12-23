@@ -342,10 +342,8 @@ Python. `docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet
 
 Windows 10 ou 11, 8 Go de mémoire, 2 Go d'espace disque libre. Ni droits d'administrateur, ni Python.
 
-1. Procurez-vous le programme d'installation. Aucune version n'est encore publiée : en attendant, ouvrez la
-   dernière exécution réussie de la
-   [tâche `windows`](https://github.com/yacineoualid/PoliSight/actions/workflows/windows.yml) et prenez le
-   fichier `PoliSight-windows` au bas de sa page (un compte GitHub est nécessaire).
+1. Procurez-vous le programme d'installation, `PoliSight-0.1.0-windows-x64.exe`, sur la
+   [page des versions](https://github.com/yacineoualid/PoliSight/releases).
 2. Ouvrez-le. Windows peut avertir qu'il ne connaît pas l'éditeur : le guide dit comment vérifier le
    fichier d'abord.
 3. Démarrez PoliSight depuis le menu, choisissez votre nom et un mot de passe, et ajoutez une
@@ -526,15 +524,15 @@ Chaque promesse est un test exécuté à chaque changement.
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | État d'avancement | | [PROGRESS.md](docs/PROGRESS.md) |
-| Notes de version, en brouillon | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
+| Notes de version | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
 | Changements | | [CHANGELOG.md](CHANGELOG.md) |
 
 ## État du projet
 
 Les trois phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, puis les
 textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
-synthétiques, sous Linux et sous Windows. Aucune version n'est encore publiée (le code est en
-`0.1.0.dev0`). Trois vérifications restent à faire avant une première publication :
+synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Trois
+vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
 - le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls

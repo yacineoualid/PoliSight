@@ -26,4 +26,4 @@ problem.
 
 ## Supported versions
 
-Until the first release, only the `main` branch is supported.
+The latest release and the `main` branch are supported.

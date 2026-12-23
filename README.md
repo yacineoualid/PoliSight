@@ -324,9 +324,8 @@ The README of a pack gives its commands, from synthetic data to a report.
 
 Windows 10 or 11, 8 GB of memory, 2 GB of free disk. No administrator rights, no Python.
 
-1. Get the installer. No version is published yet: until then, open the latest green run of the
-   [workflow `windows`](https://github.com/yacineoualid/PoliSight/actions/workflows/windows.yml) and
-   take the file `PoliSight-windows` at the bottom of its page (a GitHub account is needed).
+1. Get the installer, `PoliSight-0.1.0-windows-x64.exe`, from the
+   [page of releases](https://github.com/yacineoualid/PoliSight/releases).
 2. Open it. Windows may warn that it does not know the publisher: the guide says how to check the file
    first.
 3. Start PoliSight from the menu, choose your name and a password, and add a demonstration.
@@ -502,15 +501,14 @@ Each promise is a test that runs on every change.
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
 | Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
-| Release notes, in draft | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
+| Release notes | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | |
 
 ## Status
 
 The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
 question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
-on Windows. No version is released yet (the code is at `0.1.0.dev0`). Three checks are still to come
-before a first release:
+on Windows. Version `0.1.0` is the first public one. Three checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of a person, on their own computer: so far only

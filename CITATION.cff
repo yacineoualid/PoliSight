@@ -6,6 +6,8 @@ authors:
   - family-names: Oualid
     given-names: Yacine El Mahdi
 license: MIT
+version: 0.1.0
+date-released: 2026-12-24
 repository-code: "https://github.com/yacineoualid/PoliSight"
 # The DOI of the Zenodo record of the thesis is to be added by the author
 # (docs/SPEC.md, open question Q4).
