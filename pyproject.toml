@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "polisight"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "On-premise platform that describes the structure of a public policy's beneficiaries from administrative records"
 readme = "README.md"
 requires-python = ">=3.11"

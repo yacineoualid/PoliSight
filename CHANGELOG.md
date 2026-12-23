@@ -1,10 +1,14 @@
 # Changelog
 
 All notable changes to PoliSight are listed here. The format follows Keep a
-Changelog; versions follow semantic versioning once the first release is
-tagged. Until then everything is under "Unreleased".
+Changelog; versions follow semantic versioning.
 
 ## Unreleased
+
+## 0.1.0 (2026-12-24)
+
+First public version. `docs/RELEASE_NOTES.md` says in one page what it does and what is not
+verified yet. Below, how it was built, the latest part first.
 
 ### A figure and its group
 

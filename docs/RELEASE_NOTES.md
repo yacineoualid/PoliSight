@@ -2,8 +2,6 @@
 
 [Français](RELEASE_NOTES.fr.md)
 
-*Draft: this version is not published yet.*
-
 First public version. PoliSight evaluates a public policy with the data you already hold, on your own computer or on
 your organisation's server. Your data stay there.
 

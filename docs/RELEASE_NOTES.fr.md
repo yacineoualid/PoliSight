@@ -2,8 +2,6 @@
 
 [English](RELEASE_NOTES.md)
 
-*Brouillon : cette version n'est pas encore publiée.*
-
 Première version publique. PoliSight évalue une politique publique avec les données que vous détenez déjà, sur votre
 ordinateur ou sur le serveur de votre organisation. Vos données y restent.
 
