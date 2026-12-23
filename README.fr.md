@@ -8,11 +8,16 @@ sorte des murs.**
 PoliSight est une boîte à outils pour évaluer les politiques publiques. Vous décrivez la
 politique, les données disponibles et les questions auxquelles répondre. Il dit à quelles
 questions ces données peuvent répondre et par quelle méthode, estime des effets quand c'est
-possible, et décrit qui la politique atteint quand il existe un registre de bénéficiaires. Un
-relecteur se prononce sur chaque résultat avant qu'un décideur ne le voie. Tout s'exécute sur
-les machines de l'organisation.
+possible, et décrit qui la politique atteint quand il existe un registre de bénéficiaires. Chaque
+question se termine par un texte en langage clair : la réponse, la confiance à lui accorder, et ce
+qui ne peut pas être conclu. Aucun résultat n'atteint un décideur avant qu'un relecteur ne l'ait
+accepté.
 
-![Une étude lue par un décideur : chaque question d'évaluation, son état et les résultats qu'un relecteur a acceptés](docs/images/questions.png)
+Il fonctionne sur **l'ordinateur portable d'un évaluateur** ou sur **le serveur d'une organisation**.
+Un modèle de langue local, Gemma 4, peut formuler les textes. Il est facultatif, et ce que vous lui
+donnez reste sur votre ordinateur ou sur le réseau de l'organisation.
+
+![Une question d'évaluation telle qu'un décideur la lit : la réponse en bref, ce qui a été observé, quelle confiance accorder, ce qui ne peut pas être conclu](docs/images/questions.png)
 
 *Toutes les captures d'écran montrent des données synthétiques produites par les générateurs
 fournis avec le projet. Elles sont prises dans l'interface en anglais, sauf une vue du
@@ -29,10 +34,24 @@ décideur.*
 | Vaut-elle son coût ? | Coût-efficacité et coûts-avantages, à partir des coûts que vous déclarez |
 | Que disent les lois et les rapports passés ? | Des réponses qui citent les documents, avec l'article et la page |
 | Qu'en disent les gens ? | Les thèmes des réponses ouvertes, avec une mesure de la confiance à accorder au codage |
-| Que faire ensuite ? | Un rapport par question, et des recommandations suivies avec un responsable et une date |
+| Qu'est-ce que tout cela veut dire, en langage clair ? | Un texte pour chaque question, en français et en anglais, avec la confiance à lui accorder et ce qui ne peut pas être conclu |
+| Que faire ensuite ? | Des points à examiner pour ce type de politique, et des recommandations suivies avec un responsable et une date |
+
+## Deux façons de l'utiliser
+
+| | Sur votre ordinateur | Sur un serveur |
+|---|---|---|
+| Pour | un évaluateur, seul ou avec un collègue qui relit sur le même ordinateur | une organisation, avec des analystes, des relecteurs et des décideurs distincts |
+| Installation | un programme d'installation pour Windows, sans droits d'administrateur ; un paquet pour Mac et Linux | Docker Compose, avec ou sans accès à internet |
+| Relecture | vous pouvez analyser et relire ; chaque rapport dit alors que la même personne a fait les deux | la personne qui relit n'est pas celle qui a analysé |
+| Modèle de langue | une page installe Gemma 4 et le teste sur votre ordinateur | le serveur de modèle de votre organisation |
+| Commencer ici | [Installer sur votre ordinateur](#installer-sur-votre-ordinateur) | [Installer sur un serveur](#installer-sur-un-serveur) |
+
+Pour regarder d'abord, sur des données inventées : [Le voir en deux minutes](#le-voir-en-deux-minutes).
 
 ## Sommaire
 
+- [Deux façons de l'utiliser](#deux-façons-de-lutiliser)
 - [Pourquoi PoliSight](#pourquoi-polisight)
 - [Ce qu'il ne fait pas](#ce-quil-ne-fait-pas)
 - [Le parcours d'une étude](#le-parcours-dune-étude)
@@ -65,6 +84,8 @@ pour l'évaluation des politiques publiques, appliqué au label start-up algéri
   verrouillé, avec son empreinte et son heure.
 - **Rendre chaque résultat vérifiable.** Un résultat est un *constat*, avec ses éléments de
   preuve et ses limites. Rien n'atteint un décideur sans la décision d'un relecteur nommé.
+- **Dire quelle confiance accorder.** Chaque réponse porte sa place sur une échelle (solide, avec des
+  réserves, fragile), déduite de ses éléments de preuve par des règles écrites.
 - **Garder les données chez soi.** Sans service hébergé, sans télémétrie, et sans aucun
   chiffre qui repose sur moins de cinq unités.
 - **Être réutilisable.** Tout ce qui est propre à une politique se trouve dans un pack
@@ -80,9 +101,9 @@ pour l'évaluation des politiques publiques, appliqué au label start-up algéri
   d'échec. Un cas atypique est un cas à examiner.
 - Ses segments ne sont pas des catégories administratives et n'ont pas vocation à devenir des
   règles d'éligibilité.
-- Il n'a pas besoin d'un modèle de langue. S'il en utilise un, celui-ci fonctionne sur le
-  réseau de l'organisation, ne fait que rédiger des brouillons ou proposer, et ne décide
-  jamais quelle méthode est valable.
+- Il n'a pas besoin d'un modèle de langue. S'il en utilise un, celui-ci fonctionne sur votre
+  ordinateur ou sur le réseau de l'organisation, ne fait que rédiger des brouillons ou proposer, et
+  ne décide jamais quelle méthode est valable ni quelle confiance accorder à un résultat.
 
 ## Le parcours d'une étude
 
@@ -190,9 +211,14 @@ Pour une politique qui dispose d'un registre de bénéficiaires, avec la méthod
 
 ![Vue d'ensemble d'une exécution : unités, segments, constats et limites de l'analyse](docs/images/overview.png)
 
+<details>
+<summary>Deux écrans de plus : les groupes, et l'évolution des entrants</summary>
+
 ![Onglet Structure : parts des segments, silhouette et stabilité](docs/images/structure.png)
 
 ![Onglet Dynamiques : composition des cohortes d'entrée dans le temps](docs/images/dynamics.png)
+
+</details>
 
 ### Relire avant que quiconque s'y fie
 
@@ -203,17 +229,30 @@ plausible.
 
 ![Constats et revue : un relecteur décide de chaque constat](docs/images/review.png)
 
-### Rapporter par question, et suivre
+### Lire chaque question en langage clair
+
+Chaque question d'évaluation a son texte, construit à partir des résultats acceptés. Cinq modèles de
+texte suivent le type de question : l'effet d'une politique, qui elle atteint, une autre règle, les
+coûts et les résultats, les documents et les voix.
+
+| Section | Écrite par |
+|---|---|
+| Réponse en bref, ce qui a été observé, ce qu'il faut regarder ensuite | PoliSight, ou un modèle local une fois qu'un relecteur a accepté ses mots |
+| Quelle confiance accorder, ce qui ne peut pas être conclu | PoliSight, toujours, d'après des règles écrites |
+
+- La méthode et l'intervalle suivent chaque phrase sur un effet, quel qu'en soit l'auteur.
+- Quand un résultat change, le texte qui s'appuie sur lui n'est plus montré.
+- **Des points à examiner** accompagnent chaque type de politique : le recours, les comportements autour
+  d'un seuil, l'entretien. L'évaluateur les coche, les commente, et choisit ce que montre le rapport.
+
+[TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) (dans les deux langues) donne les modèles de texte,
+l'échelle et les points.
+
+### Rapporter, et suivre
 
 - **Rapport par question d'évaluation** : les réponses en bref, tirées des seuls résultats
   acceptés ; la politique et sa théorie du changement ; la matrice d'évaluation ; pour chaque
-  question, la méthode, les résultats et ce qui ne peut pas être conclu. En français et en
-  anglais, en HTML, Word et PDF.
-- **Un texte pour chaque question** : la réponse en bref, ce qui a été observé, quelle confiance y
-  accorder, ce qui ne peut pas être conclu, ce qu'il faut regarder ensuite. PoliSight l'écrit à partir
-  des résultats acceptés, en français et en anglais, sans qu'aucun modèle soit nécessaire.
-- **Des points à examiner** pour chaque type de politique : le recours, les comportements autour d'un
-  seuil, l'entretien. L'évaluateur les coche, les commente, et choisit ce que montre le rapport.
+  question, son texte, la méthode et les résultats. En français et en anglais, en HTML, Word et PDF.
 - **Vue du décideur** : ce qui a une réponse, ce qui attend un relecteur, ce que les données ne
   peuvent pas dire. Les résultats et textes acceptés, et rien d'autre.
 - **Recommandations** : responsable, échéance, état, et chaque changement avec son auteur.
@@ -221,28 +260,45 @@ plausible.
 
 ![Vue du décideur, en français, après signature de la revue](docs/images/decision-maker-fr.png)
 
-### Utiliser un modèle de langue local, si vous le souhaitez
+### Laisser un modèle local formuler, si vous le souhaitez
 
-Si l'organisation exploite un modèle sur son propre réseau (Ollama, serveur llama.cpp, vLLM), il
-peut formuler les textes des questions, rédiger des enseignements et des recommandations, répondre à
-partir des documents, coder des réponses ouvertes, et proposer des valeurs à la création d'une étude.
-Un serveur situé hors du réseau est refusé. Un modèle léger sur un ordinateur ordinaire suffit :
-PoliSight a été essayé avec Gemma 4 E2B et E4B, sans carte graphique.
+Gemma 4, sur un ordinateur ordinaire sans carte graphique, peut formuler les textes des questions,
+répondre à partir de vos documents et coder des réponses ouvertes. Sur un serveur, tout modèle que
+l'organisation exploite (Ollama, serveur llama.cpp, vLLM) fait de même ; un serveur situé hors du réseau
+est refusé.
 
-- Il reçoit des résultats agrégés acceptés, des passages de documents, des contributions sans
-  coordonnées et des résumés de colonnes. Jamais une ligne d'un fichier.
-- Chaque chiffre qu'il écrit est vérifié par rapport aux éléments de preuve, et chaque citation par
-  rapport au texte. Une formulation qui affirme un effet non établi ou étiquette des personnes est
-  refusée.
-- PoliSight écrit la méthode et l'intervalle après chacune de ses phrases. Le modèle n'écrit jamais
-  quelle confiance accorder à un résultat, ni ce qui ne peut pas être conclu.
-- Ce qu'il rédige reste un brouillon tant qu'un relecteur ne l'a pas accepté, et ce qu'il propose
-  attend un clic.
-- Sur votre ordinateur, un assistant installe Gemma 4 après votre accord, l'y teste sur des textes inventés, et
-  dit pour quels usages il est assez bon. PoliSight ne propose que ceux-là. Le reste de PoliSight ne télécharge
-  jamais rien.
+![Un brouillon de Gemma 4 E4B à côté des sections qu'écrit PoliSight : un relecteur accepte, modifie ou rejette chacun](docs/images/draft.png)
 
-Voir `docs/LLM.md` (en anglais).
+- **PoliSight construit, le modèle formule.** Le modèle reçoit des résultats agrégés acceptés, des
+  passages de documents, des contributions sans coordonnées et des résumés de colonnes. Jamais une ligne
+  d'un fichier.
+- **Tout ce qu'il écrit est contrôlé.** Chaque chiffre par rapport aux éléments de preuve, chaque
+  citation par rapport au texte. Une formulation qui affirme un effet non établi ou étiquette des
+  personnes est refusée.
+- **Il propose, vous décidez.** Un texte reste un brouillon tant qu'un relecteur ne l'a pas accepté.
+
+Sur votre ordinateur, une page installe le modèle : elle dit ce que votre ordinateur peut faire tourner, ce
+qu'elle téléchargerait, depuis où et sous quelle licence, et le fait après votre accord. Elle teste ensuite
+le modèle sur des textes inventés, et PoliSight ne le propose que pour ce qu'il fait assez bien.
+
+![L'assistant : ce que l'ordinateur peut faire tourner, et pour quoi le modèle a été trouvé assez bon](docs/images/assistant.png)
+
+| Mesuré sur quatre cœurs, 16 Go de mémoire, sans carte graphique | Gemma 4 E2B | Gemma 4 E4B |
+|---|---|---|
+| À télécharger | 3,4 Go | 5,2 Go |
+| Un texte | environ 30 secondes | environ une minute |
+| Textes des questions | assez bon | assez bon |
+| Réponses à partir de documents | à lire de près | assez bon |
+| Codage des réponses ouvertes | assez bon | assez bon |
+
+Ces verdicts reposent sur six questions inventées et quelques textes inventés. C'est un garde-fou, pas une
+garantie : une phrase peut passer tous les contrôles et rester mal dite.
+
+Rédiger des enseignements et des recommandations pour une étude entière est une autre affaire. PoliSight le
+propose, mais gardez cela pour un modèle plus grand, sur un serveur : E2B a manqué l'essentiel de ce qu'un
+expert attendait, et a attribué certains chiffres au mauvais groupe. `docs/LLM.md` explique les
+contrôles et leurs limites, et `docs/SPEC_PHASE3.md` (sections 13.1, 14.1 et 16.1) donne toutes les mesures (en
+anglais).
 
 ### Maîtriser qui voit quoi
 
@@ -252,6 +308,7 @@ Voir `docs/LLM.md` (en anglais).
 | analyste | études, plans, exécutions, résultats agrégés, journal de préparation, documents, contributions, rapports |
 | relecteur | nomme, accepte, amende ou rejette chaque constat, signe la revue, accepte ou rejette les textes proposés |
 | décideur | constats validés, textes acceptés et rapports des exécutions signées |
+| évaluateur, sur un ordinateur personnel seulement | analyste, relecteur et administrateur à la fois ; chaque rapport le dit |
 
 - Les identifiants sont remplacés par des pseudonymes. La correspondance est chiffrée et
   conservée dans un coffre, à l'écart de l'analyse.
@@ -282,12 +339,21 @@ Python. `docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet
 
 ## Installer sur votre ordinateur
 
-Pour un évaluateur, sans serveur : un programme d'installation pour Windows, sans droits d'administrateur, ou un
-paquet pour Mac et Linux. Vous analysez et vous relisez, et chaque rapport dit que la même personne a fait les
-deux. Les fichiers restent sur l'ordinateur. Un modèle de langue local peut être ajouté depuis une page, avec ou
-sans accès à internet. [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) donne les étapes.
-Aucune version n'est encore publiée : en attendant, la tâche `windows` de ce dépôt conserve le dernier programme
-d'installation.
+Windows 10 ou 11, 8 Go de mémoire, 2 Go d'espace disque libre. Ni droits d'administrateur, ni Python.
+
+1. Procurez-vous le programme d'installation. Aucune version n'est encore publiée : en attendant, ouvrez la
+   dernière exécution réussie de la
+   [tâche `windows`](https://github.com/yacineoualid/PoliSight/actions/workflows/windows.yml) et prenez le
+   fichier `PoliSight-windows` au bas de sa page (un compte GitHub est nécessaire).
+2. Ouvrez-le. Windows peut avertir qu'il ne connaît pas l'éditeur : le guide dit comment vérifier le
+   fichier d'abord.
+3. Démarrez PoliSight depuis le menu, choisissez votre nom et un mot de passe, et ajoutez une
+   démonstration.
+4. Si vous le souhaitez, ouvrez « PoliSight - modèle de langue » depuis le menu pour ajouter Gemma 4. Pour
+   un ordinateur sans accès à internet, préparez une clé USB sur un autre.
+
+Vos fichiers restent sur l'ordinateur. [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) donne chaque étape,
+la protection du disque, et l'installation sur un Mac ou sous Linux.
 
 ## Le voir en deux minutes
 
@@ -463,13 +529,16 @@ Chaque promesse est un test exécuté à chaque changement.
 
 ## État du projet
 
-Tout ce qui est décrit ici est construit et testé, sur des données synthétiques. Aucune version
-n'est encore publiée (le code est en `0.1.0.dev0`). Deux vérifications restent à faire avant une
-première publication :
+Les trois phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, puis les
+textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
+synthétiques, sous Linux et sous Windows. Aucune version n'est encore publiée (le code est en
+`0.1.0.dev0`). Trois vérifications restent à faire avant une première publication :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
+- le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls
+  des tests automatiques les ont utilisés jusqu'ici ;
 - la couche de langue avec un grand modèle sur un serveur : elle n'a été essayée jusqu'ici qu'avec deux
-  modèles légers (`docs/SPEC_PHASE3.md` donne les mesures).
+  modèles légers.
 
 `docs/PROGRESS.md` indique où en est le travail. Les trois spécifications sont `docs/SPEC.md`,
 `docs/SPEC_PHASE2.md` et `docs/SPEC_PHASE3.md` (en anglais).
@@ -480,8 +549,8 @@ Voir `CONTRIBUTING.md` et `CODE_OF_CONDUCT.md`. Ne joignez jamais de données
 réelles à un signalement. Les failles de sécurité se signalent en privé
 (`SECURITY.md`). Pour citer le logiciel : `CITATION.cff`.
 
-Les captures d'écran sont régénérées avec `web/e2e/screenshots.cjs` à partir
-de deux instances de démonstration ; l'en-tête du script donne les commandes.
+Les captures d'écran sont régénérées avec `web/e2e/screenshots.cjs` à partir de deux instances de
+démonstration, d'un modèle local et de l'assistant ; l'en-tête du script donne les commandes.
 
 ## Licence
 
