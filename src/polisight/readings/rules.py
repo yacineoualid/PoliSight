@@ -22,7 +22,7 @@ SCALE: dict[int, tuple[str, dict[str, str]]] = {
     SOLID: ("solid", {"en": "Solid", "fr": "Solide"}),
     RESERVED: ("reserved", {"en": "With reservations", "fr": "Avec des réserves"}),
     FRAGILE: ("fragile", {"en": "Fragile", "fr": "Fragile"})}
-KAPPA_SOLID = 0.80
+KAPPA_ENOUGH = 0.80
 ORDER = {"primary": 0, "secondary": 1, "none": 2, "subgroup": 3}
 KINDS = ("segment_structure", "anomaly_profile", "cohort_dynamic", "survival_signal", "exposure_asymmetry",
          "topic", "segment_profile")                    # of a description, the ones a reader needs first
@@ -99,8 +99,13 @@ def mention(finding: dict[str, Any], lang: str) -> str:
         return _separator(lang).join(parts)
     if finding.get("simulation"):
         return say("static", lang)
-    if (finding.get("cost") or {}).get("basis") == "assumption":
-        return say("scenario", lang)
+    cost = finding.get("cost")
+    if cost:
+        years = "-".join(dict.fromkeys(str(y) for y in cost["horizon"]))
+        frame = say("frame", lang, years=years, who=say(cost["perspective"], lang),
+                    price_year=cost["price_year"], rate=printed(100 * cost["discount_rate"]["value"], lang))
+        first = [say("scenario", lang)] if cost["basis"] == "assumption" else []
+        return _separator(lang).join([*first, frame])
     if finding.get("qualitative"):
         return say("contributions", lang)
     return ""
@@ -161,7 +166,27 @@ def described(finding: dict[str, Any], lang: str) -> str:
     return ""
 
 
-def _short(finding: dict[str, Any], pack: Pack, lang: str) -> str:
+def _cost(finding: dict[str, Any], pack: Pack, lang: str) -> str:
+    """What one unit of result costs, or the net value. The frame of the calculation is in the mention."""
+    cost, value = finding["cost"], {n: value_of(finding, n) for n in (
+        "cost", "cost_per_unit", "cost_per_unit_low", "cost_per_unit_high", "threshold", "net_present_value",
+        "net_present_value_low", "net_present_value_high", "benefit_cost_ratio")}
+    text = {name: "" if x is None else printed(x, lang) for name, x in value.items()}
+    if value["net_present_value"] is not None:
+        return say("net", lang, value=text["net_present_value"], currency=cost["currency"],
+                   low=text["net_present_value_low"], high=text["net_present_value_high"],
+                   ratio=text["benefit_cost_ratio"])
+    valued = pack.economics.of(cost["outcome"])
+    unit = pick(valued.unit, lang) if valued else cost["outcome"]
+    if value["cost_per_unit"] is not None:
+        said = say("per_unit", lang, value=text["cost_per_unit"], currency=cost["currency"], unit=unit,
+                   low=text["cost_per_unit_low"], high=text["cost_per_unit_high"])
+    else:
+        said = say("no_per_unit", lang, value=text["cost"], currency=cost["currency"], unit=unit)
+    return said + (say("threshold", lang, value=text["threshold"]) if value["threshold"] is not None else "")
+
+
+def short(finding: dict[str, Any], pack: Pack, lang: str) -> str:
     """One result in a sentence. The mention that follows it gives the method and the interval."""
     if finding.get("impact"):
         impact, estimate = finding["impact"], value_of(finding, "effect")
@@ -171,14 +196,21 @@ def _short(finding: dict[str, Any], pack: Pack, lang: str) -> str:
         if impact["detected"] and estimate is not None:
             return say("detected", lang, outcome=name, group=group,
                        value=_with_unit(estimate, unit, lang))
-        least = value_of(finding, "detectable_effect")
-        return say("undetected", lang, outcome=name, group=group) + (
-            say("could", lang, value=_with_unit(least, unit, lang)) if least is not None else "")
+        return say("undetected", lang, outcome=name, group=group)
     if finding.get("simulation"):
         enter, leave = value_of(finding, "entrants"), value_of(finding, "leavers")
         if enter is not None and leave is not None:
-            return say("moves", lang, rule=pick(finding["simulation"]["alternative"]["label"], lang),
+            said = say("moves", lang, rule=pick(finding["simulation"]["alternative"]["label"], lang),
                        enter=printed(enter, lang), leave=printed(leave, lang))
+            more = next((s for s in finding["statistics"] if s["name"] == "cost_difference"
+                         and not s.get("suppressed") and s.get("value") is not None), None)
+            return said + (say("costs_more", lang, value=printed(float(more["value"]), lang),
+                               currency=more["unit"]) if more else "")
+    if finding.get("cost"):
+        return _cost(finding, pack, lang)
+    if finding.get("qualitative") and (share := value_of(finding, "share of contributions")) is not None:
+        return say("theme", lang, name=pick(finding["qualitative"]["label"], lang),
+                   share=printed(share, lang))
     return described(finding, lang) or plain(pick(finding["statement"]["text"], lang), lang)
 
 
@@ -193,17 +225,15 @@ def brief(chosen: list[dict[str, Any]], pack: Pack, lang: str) -> list[dict[str,
                            if share is not None)
         if listed:
             return [claim(say("themes", lang, list=listed), [f["id"] for f in themes[:3]], findings, lang)]
-    return [claim(_short(f, pack, lang), [f["id"]], findings, lang) for f in main[:3]]
+    return [claim(short(f, pack, lang), [f["id"]], findings, lang) for f in main[:3]]
 
 
 def observed(chosen: list[dict[str, Any]], pack: Pack, lang: str, most: int) -> list[dict[str, Any]]:
     """The results that the brief answer does not already give."""
     findings = {f["id"]: f for f in chosen}
     said = {c for item in brief(chosen, pack, lang) for c in item["cites"]}
-    rest = [f for f in chosen if f["id"] not in said or f.get("qualitative")]
-    return [claim(_short(f, pack, lang) if f.get("impact") else
-                  described(f, lang) or plain(pick(f["statement"]["text"], lang), lang),
-                  [f["id"]], findings, lang) for f in rest[:most]]
+    rest = [f for f in chosen if f["id"] not in said]
+    return [claim(short(f, pack, lang), [f["id"]], findings, lang) for f in rest[:most]]
 
 
 # ---- how sure we are --------------------------------------------------------------------------------------
@@ -224,10 +254,18 @@ def _effects(found: list[dict[str, Any]], verdicts: dict[str, str], lang: str) -
         said.append(say(f"design_{verdict}", lang, design=pick(one["impact"]["design"]["label"], lang)))
         step = min(step, SOLID if verdict == "F" else RESERVED)
     treated, others = (value_of(main[0], n) for n in ("treated_units", "comparison_units"))
+    population = pick(main[0]["impact"]["estimand"].get("population"), lang)
+    if population:
+        said.append(say("whom", lang, population=population))
     if treated is not None and others is not None:
         said.append(say("sample", lang, treated=printed(treated, lang), others=printed(others, lang)))
-    if any(not f["impact"]["detected"] for f in main):
+    undetected = next((f for f in main if not f["impact"]["detected"]), None)
+    if undetected is not None:
         said.append(say("undecided", lang))
+        least = value_of(undetected, "detectable_effect")
+        if least is not None:
+            said.append(say("could", lang, value=_with_unit(
+                least, undetected["impact"]["estimand"].get("unit_of_effect", ""), lang)))
         step = min(step, RESERVED)
     checks = {(f["impact"]["design"]["id"], d["id"]): d for f in main for d in f["impact"]["diagnostics"]
               if d["verdict"] != "not_applicable"}
@@ -292,14 +330,16 @@ def _costs(found: list[dict[str, Any]], every: dict[str, dict[str, Any]], verdic
 
 
 def _voices(found: list[dict[str, Any]], lang: str) -> tuple[int, list[str]]:
-    step, said = SOLID, []
+    """Never solid: a text is not what is done, and those who answer are not everybody concerned."""
+    step, said = RESERVED, []
     if any(f.get("document") for f in found):
-        said.append(say("quoted", lang))
+        said += [say("quoted", lang), say("provided", lang)]
     kappas = [k for f in found if f.get("qualitative")
               and (k := f["qualitative"]["agreement"].get("kappa")) is not None]
     if kappas:
-        said.append(say("kappa", lang, low=f"{min(kappas):.2f}", high=f"{max(kappas):.2f}"))
-        step = SOLID if min(kappas) >= KAPPA_SOLID else RESERVED
+        said += [say("kappa", lang, low=f"{min(kappas):.2f}", high=f"{max(kappas):.2f}"),
+                 say("answered_only", lang)]
+        step = RESERVED if min(kappas) >= KAPPA_ENOUGH else FRAGILE
     return step, said
 
 

@@ -6,6 +6,21 @@ tagged. Until then everything is under "Unreleased".
 
 ## Unreleased
 
+### Milestone 16: texts by evaluation question
+
+- Each evaluation question has a short text, with or without a model: answer in brief, what was
+  observed, how sure we are, what cannot be concluded, what to look at next. Five templates, by
+  type of question; points to consider, by kind of policy; both in English and French.
+- A local model may word three of the five sections, one short request by question. A reviewer
+  accepts, edits or rejects each one. Accepted texts are in the application and in the reports.
+- PoliSight writes the method and the interval after each sentence. The rule on causal wording is
+  judged on the sentence as displayed.
+- Points to consider can be ticked and commented, and put in the report on request. A point can be
+  turned into a recommendation.
+- `polisight llm readings`. Section `readings` of a study pack. `docs/TEXTS_BY_QUESTION.md`.
+- Fixed: after the review, reports still said that expert review had not taken place.
+- No new dependency, no change of the database.
+
 ### Milestone 15: a language layer that works with a real Gemma
 
 - Fixed: with Gemma 4, large requests gave no text. The model is asked not to think before it answers,

@@ -7,9 +7,6 @@ detected:
 undetected:
   en: No effect was detected on “{outcome}”{group}.
   fr: Aucun effet n'a été détecté sur « {outcome} »{group}.
-could:
-  en: ' An effect of at least {value} would probably have been detected.'
-  fr: ' Un effet d''au moins {value} l''aurait probablement été.'
 moves:
   en: With the rule “{rule}”, {enter} units would enter and {leave} would leave.
   fr: Avec la règle « {rule} », {enter} unités entreraient et {leave} sortiraient.
@@ -27,6 +24,25 @@ atypical:
     atypical is neither a fault nor a failure.'
   fr: '{n} unités ({share} %) diffèrent nettement de celles de leur groupe. Elles méritent un examen au cas par cas ;
     être atypique n''est ni une faute ni un échec.'
+costs_more:
+  en: ' The cost would change by {value} {currency}.'
+  fr: ' Le coût varierait de {value} {currency}.'
+per_unit:
+  en: 'The cost is {value} {currency} per {unit} (range {low} to {high}).'
+  fr: 'Le coût est de {value} {currency} par {unit} (de {low} à {high}).'
+no_per_unit:
+  en: 'The cost is {value} {currency}. No cost per {unit} is given: the effect it rests on does not allow one.'
+  fr: 'Le coût est de {value} {currency}. Aucun coût par {unit} n''est donné : l''effet sur lequel il repose ne le
+    permet pas.'
+threshold:
+  en: ' The threshold declared is {value}.'
+  fr: ' Le seuil déclaré est de {value}.'
+net:
+  en: 'The net value is {value} {currency} (range {low} to {high}): {ratio} is gained for 1 spent.'
+  fr: 'La valeur nette est de {value} {currency} (de {low} à {high}) : {ratio} est gagné pour 1 dépensé.'
+theme:
+  en: '“{name}” is raised in {share} % of the contributions.'
+  fr: '« {name} » est évoqué dans {share} % des contributions.'
 themes:
   en: 'The subjects raised most are: {list}.'
   fr: 'Les sujets les plus évoqués sont : {list}.'
@@ -44,6 +60,15 @@ static:
 scenario:
   en: 'scenario: the effect is an assumption'
   fr: 'scénario : l''effet est une hypothèse'
+frame:
+  en: '{years}, {who}, prices of {price_year}, discounted at {rate} %'
+  fr: '{years}, {who}, prix de {price_year}, actualisation à {rate} %'
+public_budget:
+  en: public budget
+  fr: budget public
+society:
+  en: society as a whole
+  fr: ensemble de la société
 contributions:
   en: share of the contributions, not of the population
   fr: part des contributions, non de la population
@@ -58,6 +83,12 @@ design_C:
 sample:
   en: '{treated} units covered are compared with {others}.'
   fr: '{treated} unités couvertes sont comparées à {others}.'
+whom:
+  en: 'For whom: {population}.'
+  fr: 'Pour qui : {population}.'
+could:
+  en: An effect of at least {value} would probably have been detected.
+  fr: Un effet d'au moins {value} aurait probablement été détecté.
 undecided:
   en: 'The interval contains zero: the data do not tell whether the effect is positive or negative.'
   fr: 'L''intervalle contient zéro : les données ne disent pas si l''effet est positif ou négatif.'
@@ -116,6 +147,12 @@ entered:
 quoted:
   en: Each statement quotes the document, and the quotation was checked.
   fr: Chaque énoncé cite le document, et la citation a été vérifiée.
+provided:
+  en: A document says what is provided for. What is done was not observed.
+  fr: Un document dit ce qui est prévu. Ce qui est fait n'a pas été observé.
+answered_only:
+  en: Only those who answered are heard.
+  fr: Seules les personnes qui ont répondu sont entendues.
 kappa:
   en: A person and the model coded the same contributions; their agreement (kappa) goes from {low} to {high}.
   fr: Une personne et le modèle ont codé les mêmes contributions ; leur accord (kappa) va de {low} à {high}.

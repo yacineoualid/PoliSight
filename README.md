@@ -194,6 +194,11 @@ the assignment described what really happened, is each assumption plausible.
 - **Report by evaluation question**: answers in brief, from accepted results only; the policy
   and its theory of change; the evaluation matrix; for each question the design, the results
   and what cannot be concluded. In English and French, as HTML, Word and PDF.
+- **A text for each question**: the answer in brief, what was observed, how sure we are, what cannot
+  be concluded, what to look at next. PoliSight writes it from the accepted results, in English
+  and French, with no model needed.
+- **Points to consider** for each kind of policy: take-up, behaviour around a threshold, upkeep.
+  The evaluator ticks them, comments them, and chooses what the report shows.
 - **Decision-maker's view**: what is answered, what awaits a reviewer, what the data cannot
   say. Accepted results and texts, and nothing else.
 - **Recommendations**: owner, due date, status, and every change with its author. PoliSight sends
@@ -204,13 +209,17 @@ the assignment described what really happened, is each assumption plausible.
 ### Use a local language model, if you wish
 
 If the organisation runs a model on its own network (Ollama, llama.cpp server, vLLM), it can
-draft insights and recommendations, answer from documents, code open answers, and propose
-values when a study is created. A server outside the network is refused.
+word the texts of the questions, draft insights and recommendations, answer from documents, code
+open answers, and propose values when a study is created. A server outside the network is refused.
+A light model on an ordinary computer is enough: PoliSight was tried with Gemma 4 E2B and E4B,
+without a graphics card.
 
 - It receives accepted aggregate results, passages of documents, contributions without contact
   details, and summaries of columns. Never a row of a file.
 - Every figure it writes is checked against the evidence and every quote against the text.
   Wording that claims an unsupported effect or labels people is refused.
+- PoliSight writes the method and the interval after each of its sentences. It never writes how
+  sure we are, nor what cannot be concluded.
 - What it writes is a draft until a reviewer accepts it, and what it proposes waits for a click.
 
 See `docs/LLM.md`.
@@ -392,6 +401,7 @@ Each promise is a test that runs on every change.
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
 | The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
+| Each question has its text, no draft is shown before it is accepted, and a text falls with its results | `pytest -m readings` |
 | The history of a recommendation cannot be rewritten | `pytest tests/test_followup.py` |
 | A plug-in is found, advised and run without a change to the engine | `pytest tests/test_plugins.py` |
 | No coding without an approved codebook, agreement measured, no quotation in any export | `pytest -m qualitative` |
@@ -407,7 +417,8 @@ Each promise is a test that runs on every change.
 | User guide, role by role | [USER_GUIDE.md](docs/USER_GUIDE.md) | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) |
 | Administrator guide | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) |
 | The method | [METHOD.md](docs/METHOD.md) | |
-| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md) | |
+| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md) | |
+| Texts by question: templates, scale, points | [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) | |
 | Local language model | [LLM.md](docs/LLM.md) | |
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
@@ -420,10 +431,11 @@ Everything described here is built and tested, on synthetic data. No version is 
 (the code is at `0.1.0.dev0`). Two checks are still to come before a first release:
 
 - the replication on the real data of the thesis, which only its author can run;
-- the tasks of the language model on a real model: so far they were tested with a stand-in.
+- the language layer with a large model on a server: so far it was tried with two light ones
+  (`docs/SPEC_PHASE3.md` gives the measures).
 
-`docs/PROGRESS.md` says where the work stands. The two specifications are `docs/SPEC.md` and
-`docs/SPEC_PHASE2.md`.
+`docs/PROGRESS.md` says where the work stands. The three specifications are `docs/SPEC.md`,
+`docs/SPEC_PHASE2.md` and `docs/SPEC_PHASE3.md`.
 
 ## Contributing
 

@@ -58,7 +58,9 @@ def reading(answer: dict[str, Any], pack: Pack, run_dir: Path, limits: list[dict
                 continue
             section |= found
         elif name == "cannot":
-            section["items"] = rules.cannot([f for f in shown if f.get("questions") or answer["described"]],
+            # Of a description, only the limits of the results that the text can cite: it has dozens.
+            most = 1 + template.max_observed
+            section["items"] = rules.cannot((chosen or shown)[:most] if answer["described"] else shown,
                                             limits, lang, template) if shown else []
             if not section["items"]:
                 continue

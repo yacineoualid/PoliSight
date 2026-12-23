@@ -86,8 +86,29 @@ Only validated findings are sent. Before expert validation nothing is validated;
 polisight llm review --pack <pack> --run <run> --accept <draft id> --reviewer <name>
 ```
 
-Accepted drafts are the only generated text that later milestones may show as a result.
+Accepted drafts are the only generated text that may be shown as a result.
 An edited draft passes the guardrails again or is refused.
+
+## The texts of the evaluation questions
+
+```bash
+polisight llm readings --pack <pack> --run <run> --base-url http://localhost:11434/v1 --model <tag> --lang fr
+```
+
+asks for one short request by question that has an accepted answer, and writes the drafts under
+`<run>/readings/`. It prints counts only; the decisions are taken in the application, tab *Questions*.
+
+A request holds the accepted results of one question (3,000 tokens at most, the main results first), with the
+figures rounded as they are printed and without the technical ones, and the points among which the model may
+choose what to look at next. Each sentence is checked alone. A refused sentence is asked again once, then left
+out; a section that keeps no sentence is written by PoliSight.
+
+The model never writes how sure one can be, nor what cannot be concluded. After each sentence, PoliSight adds
+the method, the interval and, where it applies, "no effect detected", "static simulation" or "scenario". The
+rule on causal wording is judged on the sentence with this mention, as readers see it. Direction, figures,
+period and population are checked in the sentence itself.
+
+`docs/TEXTS_BY_QUESTION.md` lists the templates, the scale and the points, and what a study pack may change.
 
 ## What the guardrails do, and what they do not
 

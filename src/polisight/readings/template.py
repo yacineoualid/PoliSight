@@ -119,10 +119,10 @@ def template_of(question_type: str, changes: dict[str, Changes] | None = None) -
 
 
 def points_of(template: str, kind: str, spec: ReadingSpec | None = None) -> list[Point]:
-    """Points that fit a template: those of the study, of the kind of policy, then of any policy."""
-    listed = [*(spec.points if spec else []), *points_by_kind().get(kind, ()), *points_by_kind()["any"]]
+    """Points that fit a template: those of the study, of the kind of policy, then of any policy. In each
+    group, those that name this template first in `for` come first."""
     found: dict[str, Point] = {}
-    for point in listed:
-        if template in point.for_:
+    for group in (spec.points if spec else [], points_by_kind().get(kind, ()), points_by_kind()["any"]):
+        for point in sorted((p for p in group if template in p.for_), key=lambda p: p.for_.index(template)):
             found.setdefault(point.id, point)
     return list(found.values())

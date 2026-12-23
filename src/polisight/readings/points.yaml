@@ -1,6 +1,6 @@
 # What deserves attention, by kind of policy (docs/SPEC_PHASE3.md, section 6.3). Questions for the evaluator, and
-# what a model may choose from. They say nothing of the policy under study. Order matters: the first ones that
-# fit a template are shown when nobody has chosen.
+# what a model may choose from. They say nothing of the policy under study. In `for`, the template that a point
+# suits best comes first: the first points of a template are shown when nobody has chosen.
 version: 1
 any:
   - id: absent

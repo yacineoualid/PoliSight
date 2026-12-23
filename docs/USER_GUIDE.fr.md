@@ -127,7 +127,8 @@ sans vous.
    en regard de ses éléments de preuve, puis acceptez-le ou rejetez-le. Des
    contrôles automatiques ont déjà comparé chaque chiffre aux constats et
    refusé les formulations causales, mais un brouillon reste un brouillon
-   tant que vous ne l'avez pas accepté.
+   tant que vous ne l'avez pas accepté. Les textes des questions évaluatives se décident dans
+   l'onglet *Questions* : voir « Le texte d'une question » plus bas.
 
 Un effet (un constat qui nomme un plan d'évaluation) s'examine avec plus de soin. Lisez son
 intervalle, ses diagnostics et ses hypothèses, puis répondez aux sept questions de la
@@ -283,6 +284,54 @@ verdict du conseil et, quand aucune réponse n'est possible, les données qui en
 une. L'onglet *Politique* montre ce que les évaluateurs ont déclaré, avec la théorie du
 changement : des hypothèses, non des résultats.
 
+### Le texte d'une question
+
+Sous chaque question qui a une réponse acceptée, l'application donne un court texte en cinq sections :
+
+| Section | Rédigée par |
+|---|---|
+| Réponse en bref | PoliSight, ou le modèle local une fois son texte accepté par un relecteur |
+| Ce qui a été observé | de même |
+| Quelle confiance accorder à ce résultat | PoliSight, toujours |
+| Ce qui ne peut pas être conclu | PoliSight, toujours |
+| Ce qu'il faut regarder ensuite | PoliSight, ou le modèle local une fois son texte accepté par un relecteur |
+
+Ces textes existent sans aucun modèle. En petits caractères après chaque phrase, PoliSight écrit la méthode,
+l'intervalle et l'identifiant du résultat. Il le fait aussi pour les phrases du modèle : une phrase ne circule
+jamais sans eux.
+
+**La confiance** a trois degrés. Ils parlent des preuves, jamais de la politique :
+
+- **Solide** : un effet a été détecté par une méthode que permet le mode d'attribution de la politique, tous
+  les contrôles sont satisfaits et l'analyse était prévue ; ou les groupes trouvés dans une population sont
+  stables et distincts.
+- **Avec des réserves** : la méthode repose sur des hypothèses que les données ne peuvent pas prouver, un
+  contrôle a donné un avertissement, ou aucun effet n'a été détecté. Une simulation, un coût, un document ou
+  une consultation ne dépasse jamais ce degré.
+- **Fragile** : l'analyse n'était pas prévue, plusieurs méthodes ne concordent pas, ou l'effet est une
+  hypothèse.
+
+Les raisons figurent sous le degré. `docs/TEXTS_BY_QUESTION.md` donne l'échelle entière.
+
+**Avec un modèle local**, un analyste ou un relecteur choisit *Rédiger les textes avec le modèle local*. Le
+modèle reçoit les résultats acceptés d'une question à la fois. Un relecteur décide ensuite de chaque section :
+
+- **Accepter** : le texte remplace celui de PoliSight, dans l'application et dans les rapports.
+- **Modifier** : changez les phrases, puis enregistrez. Elles passent les mêmes contrôles que celles du modèle.
+- **Rejeter**, ou plus tard *Retirer ce texte* : les phrases de PoliSight reviennent.
+
+Quand un résultat sur lequel s'appuie un texte change, ce texte n'est plus montré et doit être rédigé à
+nouveau. Les textes sont rédigés dans la langue de l'écran ; l'autre langue garde les phrases de PoliSight tant
+qu'aucun texte n'y est accepté.
+
+**Les points à examiner** sont des questions qu'appelle ce type de politique : le recours, les comportements
+autour d'un seuil, l'entretien de ce qui a été construit. Cochez ceux que vous avez examinés et ajoutez un
+commentaire. Ils restent avec l'étude d'une exécution à l'autre, et n'entrent dans le rapport que si vous
+cochez *Mettre dans le rapport*. Sous « Ce qu'il faut regarder ensuite », un relecteur peut faire d'un point
+une recommandation : ses résultats y sont joints.
+
+### Les recommandations
+
 **Les recommandations** sont suivies sur une page à part, dans le menu du haut :
 
 - un analyste ou un relecteur choisit **Suivre** sur une recommandation du modèle local qu'un
@@ -301,7 +350,8 @@ Quand un résultat n'est plus accepté, les recommandations qui reposaient sur l
 ## Rapports
 
 Lorsque l'étude déclare des questions évaluatives, le rapport les suit, et son premier chapitre donne
-les réponses en bref, tirées des seuls résultats acceptés.
+les réponses en bref, tirées des seuls résultats acceptés. Sous chaque question vient son texte, avec qui l'a
+rédigé, puis les résultats en détail.
 
 Chaque exécution produit un rapport en français et en anglais, sous forme de
 page web autonome, de document Word et, lorsque le serveur dispose de la

@@ -21,25 +21,35 @@ from polisight.llm.generate import LANGUAGE_NAMES, REPAIR_MARKER, _fill, _log, _
 from polisight.llm.guardrails import Rules, Violation, check_item
 from polisight.llm.schema import Claim, InsightItem
 from polisight.readings import rules as written
-from polisight.readings.figures import plain, printed, rounded
+from polisight.readings.figures import printed, rounded
 from polisight.readings.store import ReadingError, basis, load_texts, save_drafts
 from polisight.readings.template import MAX_NEXT, WORDED, Point, Template, points_of, template_of
 
 INSTRUCTIONS = 1100              # tokens: the rules, the question, the points and the policy
 ROOM = 3000                      # tokens of results: enough for a question, short enough for a laptop
 MOST_FIGURES = 12                # by result; the first ones carry the statement
-# Figures that a reader does not need, or that "How sure we are" already covers.
-TECHNICAL = ("diagnostic_", "standard_error", "p_value", "adjusted_", "subgroups_differ", "placebo",
-             "sensitivity", "stability_", "borderline", "mean_silhouette", "atypical_cases_at_rate",
-             "bandwidth", "estimate_", "jump_", "leave_one_out", "reference_")
+# Figures given, by nature of the result: those that a reader needs. The others are left out: a light model
+# gave the smallest detectable effect as the estimate, and the change of slope of a series as a result.
+GIVEN = {
+    "impact": ("effect", "treated_units", "comparison_units"),
+    "simulation": ("entitled_now", "entitled_then", "entrants", "leavers", "cost_now", "cost_then",
+                   "cost_difference"),
+    "cost": ("cost", "units_reached", "cost_per_unit", "cost_per_unit_low", "cost_per_unit_high",
+             "threshold", "benefit", "net_present_value", "net_present_value_low", "net_present_value_high",
+             "benefit_cost_ratio"),
+    "qualitative": ("share of contributions",)}
+# Of a description: what belongs to the method and not to the population.
+TECHNICAL = ("stability_", "borderline", "mean_silhouette", "atypical_cases_at_rate")
 
 
-def _result(finding: dict[str, Any], lang: str) -> dict[str, Any]:
+def _result(finding: dict[str, Any], pack: Pack, lang: str) -> dict[str, Any]:
     """A result as it is given: statement and figures rounded for a reader, without the technical ones."""
-    slim = _slim(finding, lang)
-    slim["statement"] = written.described(finding, lang) or plain(slim["statement"], lang)
-    kept = [s for s in slim["statistics"] if not s["name"].startswith(TECHNICAL)
-            and not s["name"].endswith("p_value")]
+    slim = {**_slim(finding, lang), "statement": written.short(finding, pack, lang)}
+    if finding.get("impact"):
+        slim["estimand"] = finding["impact"]["estimand"]
+    given = next((names for block, names in GIVEN.items() if finding.get(block)), None)
+    kept = [s for s in slim["statistics"]
+            if (s["name"] in given if given else not s["name"].startswith(TECHNICAL))]
     slim["statistics"] = [s if s.get("withheld") else {**s, "value": rounded(float(s["value"]))}
                           for s in kept[:MOST_FIGURES]]
     return slim
@@ -50,10 +60,15 @@ def _lines(finding: dict[str, Any], lang: str) -> list[str]:
     for s in finding["statistics"]:
         label = s["name"].replace("_", " ") + (f", {s['group']}" if s.get("group") else "")
         if not s.get("withheld"):
-            out.append(f"- {s['id']} {label}: {printed(s['value'], lang)} {s.get('unit') or ''}".rstrip())
+            out.append(f"- {label}: {printed(s['value'], lang)} {s.get('unit') or ''}".rstrip())
     effect = finding.get("effect")
     if effect:
         out.append("- effect detected" if effect["detected"] else "- no effect was detected")
+        about = finding["estimand"]
+        out += [f"- {name}: {text}" for name, text in (
+            ("what it is", written.pick(about.get("text"), lang)),
+            ("for whom", written.pick(about.get("population"), lang)),
+            ("period", " to ".join(v for v in dict.fromkeys(about.get("period", {}).values()) if v))) if text]
     if finding.get("must_say"):
         out.append(f"- nature: {MUST_SAY[finding['must_say']][0]}")
     return [*out, ""]
@@ -67,8 +82,9 @@ def chosen_of(answer: dict[str, Any], may_wait: bool = False) -> list[dict[str, 
 
 
 def supply(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str, context_tokens: int,
-           may_wait: bool = False) -> tuple[dict[str, Any], str] | None:
-    """The results of a question that fit in a short request, as an evidence pack and as text."""
+           may_wait: bool = False, *, whole: bool = False) -> tuple[dict[str, Any], str] | None:
+    """The results of a question that fit in a short request, as an evidence pack and as text. `whole`: all of
+    them, to check what a person wrote."""
     chosen = release_findings(chosen_of(answer, may_wait), min_cell)
     if not chosen:
         return None
@@ -76,9 +92,9 @@ def supply(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str, context
     kept: list[dict[str, Any]] = []
     lines: list[str] = []
     for finding in chosen:
-        slim = _result(finding, lang)
+        slim = _result(finding, pack, lang)
         more = _lines(slim, lang)
-        if kept and sum(map(len, lines)) + sum(map(len, more)) > budget:
+        if kept and not whole and sum(map(len, lines)) + sum(map(len, more)) > budget:
             break
         kept.append(slim)
         lines += more
@@ -91,14 +107,12 @@ def supply(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str, context
 
 def answer_format(evidence: dict[str, Any], template: Template, points: list[Point],
                   wanted: tuple[str, ...]) -> dict[str, Any]:
+    """Sentences with the results they cite, by identifier. Figures are read in the sentences themselves."""
     findings = [f["id"] for f in evidence["findings"]]
-    figures = [s["id"] for f in evidence["findings"] for s in f["statistics"] if not s.get("withheld")]
     claim: dict[str, Any] = {
         "type": "object", "additionalProperties": False, "required": ["text", "cites"], "properties": {
             "text": {"type": "string", "minLength": 1},
-            "cites": {"type": "array", "minItems": 1, "items": {"type": "string", "enum": findings}},
-            **({"figures": {"type": "array", "items": {"type": "string", "enum": figures}}} if figures
-               else {})}}
+            "cites": {"type": "array", "minItems": 1, "items": {"type": "string", "enum": findings}}}}
     step = {**claim, "required": ["point", *claim["required"]], "properties": {
         "point": {"type": "string", "enum": [p.id for p in points]}, **claim["properties"]}}
     parts = {"brief": (claim, 1), "observed": (claim, template.max_observed), "next": (step, MAX_NEXT)}
@@ -109,8 +123,7 @@ def answer_format(evidence: dict[str, Any], template: Template, points: list[Poi
 
 def check(claim: dict[str, Any], rules: Rules) -> list[Violation]:
     """Every check of generated text, on the claim as it is displayed: with the mention that follows it."""
-    item = InsightItem(claims=[Claim(text=claim["text"], cites=claim["cites"],
-                                     figures=claim.get("figures") or [])])
+    item = InsightItem(claims=[Claim(text=claim["text"], cites=claim["cites"], figures=[])])
     return check_item(item, rules, mentioned=True)
 
 
@@ -118,6 +131,14 @@ def bare(claim: dict[str, Any], rules: Rules) -> dict[str, Any]:
     """A suggestion that passes every check on its own needs no method nor interval after it."""
     item = InsightItem(claims=[Claim(text=claim["text"], cites=claim["cites"], figures=[])])
     return {**claim, "bare": True} if not check_item(item, rules) else claim
+
+
+def _asked(name: str, template: Template) -> str:
+    if name == "next":
+        return ("one or two suggestions. Choose the points of the list POINTS that matter most given the "
+                "results. For each, give its identifier in `point` and one sentence that says what to look "
+                "at or to document for this policy. Do not say what would work.")
+    return f"{template.brief}." if name == "brief" else f"{template.observed}. Do not repeat `brief`."
 
 
 def _read(raw: str, wanted: tuple[str, ...], points: set[str]) -> dict[str, list[dict[str, Any]]]:
@@ -138,7 +159,6 @@ def _read(raw: str, wanted: tuple[str, ...], points: set[str]) -> dict[str, list
             out.setdefault(name, []).append({
                 "text": " ".join(said.split()),
                 "cites": [str(c) for c in dict.fromkeys(item["cites"])],
-                "figures": [str(f) for f in item.get("figures") or []],
                 **({"point": item["point"]} if name == "next" else {})})
     return out
 
@@ -153,14 +173,18 @@ def write(client: Client, answer: dict[str, Any], pack: Pack, min_cell: int, lan
     template = template_of(answer["type"], pack.readings.templates)
     points = points_of(template.id, pack.policy.kind, pack.readings)
     changes = pack.readings.templates.get(template.id)
-    wanted = tuple(s for s in WORDED if not changes or s not in changes.leave_out)
-    named = " ".join(filter(None, (written.pick(t, lang) for t in (pack.policy.title, pack.policy.summary))))
+    # With a single result, "what was observed" would only repeat the answer in brief.
+    left_out: set[str] = {*(changes.leave_out if changes else ()),
+                          *(["observed"] if len(evidence["findings"]) == 1 else [])}
+    wanted = tuple(s for s in WORDED if s not in left_out)
+    # The title only: facts of the summary came back as if a result had given them.
+    named = written.pick(pack.policy.title, lang) or written.pick(pack.title, lang)
     messages = [
         {"role": "system", "content": _fill(_template("system_reading"), {
             "language_name": LANGUAGE_NAMES.get(lang, lang), "min_cell": str(min_cell)})},
         {"role": "user", "content": _fill(_template("reading"), {
-            "question": written.pick(answer["text"], lang), "brief": template.brief,
-            "observed": template.observed, "policy": named or "not described", "results": results,
+            "question": written.pick(answer["text"], lang), "policy": named, "results": results,
+            "parts": "\n".join(f"- `{name}`: {_asked(name, template)}" for name in wanted),
             "points": "\n".join(f"- {p.id}: {written.pick(p.text, lang)}" for p in points)})}]
     schema, rules = answer_format(evidence, template, points, wanted), rules_of(evidence, pack)
     kept: dict[str, list[dict[str, Any]]] = {}
@@ -229,14 +253,14 @@ def draft_readings(run_dir: Path, pack: Pack, client: Client, answers: list[dict
 def check_edited(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str,
                  texts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Claims edited by a reviewer: the same checks as for the model, against every accepted result."""
-    supplied = supply(answer, pack, min_cell, lang, 1_000_000)
+    supplied = supply(answer, pack, min_cell, lang, 0, whole=True)
     if supplied is None:
         raise ReadingError("this question has no accepted result")
     rules = rules_of(supplied[0], pack)
     out = []
     for text in texts:
         claim = {"text": " ".join(str(text.get("text", "")).split()),
-                 "cites": [str(c) for c in text.get("cites") or []], "figures": [],
+                 "cites": [str(c) for c in text.get("cites") or []],
                  **({"point": str(text["point"])} if text.get("point") else {})}
         if not claim["text"]:
             raise ReadingError("a sentence is empty")

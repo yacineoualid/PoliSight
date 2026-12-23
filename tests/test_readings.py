@@ -24,7 +24,7 @@ from polisight.jobs.queue import run_next
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.effects import of_finding, refusal
 from polisight.llm.lint import causal_issues
-from polisight.llm.readings import check, check_edited, draft_readings, supply
+from polisight.llm.readings import check, check_edited, draft_readings, supply, write
 from polisight.llm.stub import StubServer
 from polisight.readings import rules
 from polisight.readings.assemble import readings
@@ -239,18 +239,24 @@ def test_the_scale_speaks_of_the_evidence(found: list[dict[str, Any]], verdict: 
     assert said["reasons"] and not re.search(r"\b(score|rank|grade)\b", json.dumps(said))
 
 
-def test_a_simulation_or_a_scenario_is_never_solid() -> None:
+def test_what_rests_on_a_supposition_is_never_solid() -> None:
     base = {"id": "F-0001", "statistics": [], "limits": [], "questions": ["EQ1"], "status": "validated"}
     simulation = {**base, "simulation": {"coverage": "wider", "take_up": {"source": "full"}}}
-    assert rules.certainty([simulation], {}, {}, "en")["step"] == "reserved"                 # type: ignore[index]
+    assert rules.certainty([simulation], {}, {}, "en")["step"] == "reserved"  # type: ignore[index]
     narrow = {**base, "simulation": {"coverage": "beneficiaries", "take_up": {"source": "full"}}}
-    assert rules.certainty([narrow], {}, {}, "en")["step"] == "fragile"                      # type: ignore[index]
+    assert rules.certainty([narrow], {}, {}, "en")["step"] == "fragile"     # type: ignore[index]
     scenario = {**base, "cost": {"basis": "assumption", "rests_on": [], "entered": []}}
-    assert rules.certainty([scenario], {}, {}, "en")["step"] == "fragile"                    # type: ignore[index]
+    assert rules.certainty([scenario], {}, {}, "en")["step"] == "fragile"   # type: ignore[index]
+    # What documents provide for is not what is done, and those who answer are not everybody.
+    document = {**base, "document": {"claim": "x"}}
+    assert rules.certainty([document], {}, {}, "en")["step"] == "reserved"  # type: ignore[index]
+    for kappa, step in ((0.95, "reserved"), (0.7, "fragile")):
+        theme = {**base, "qualitative": {"agreement": {"kappa": kappa}}}
+        assert rules.certainty([theme], {}, {}, "en")["step"] == step       # type: ignore[index]
     # A cost cannot be surer than the effect it rests on.
     rests = {**base, "id": "F-0002", "cost": {"basis": "finding", "rests_on": ["F-0001"], "entered": []}}
     weak = _effect(status="exploratory")
-    assert rules.certainty([rests], {}, {"F-0001": weak}, "en")["step"] == "fragile"         # type: ignore[index]
+    assert rules.certainty([rests], {}, {"F-0001": weak}, "en")["step"] == "fragile"  # type: ignore[index]
 
 
 # ------------------------------------------------------------------ the mention added after a claim
@@ -322,6 +328,27 @@ def test_a_model_receives_released_and_rounded_figures(reviewed: dict[str, dict[
                         count = s.get("numerator_n")
                         assert count is None or count == 0 or count >= study["min_cell"]
             assert len(text) <= 6000 + 4000     # one result always enters; the others while there is room
+
+
+@guardrails
+def test_a_model_is_not_given_what_a_real_one_misused(reviewed: dict[str, dict[str, Any]],
+                                                      stub: StubServer) -> None:
+    """Seen with a light model: the smallest detectable effect quoted as the estimate, the parts of a time
+    series quoted as results, a fact of the policy's description attributed to a result."""
+    for study in reviewed.values():
+        for answer in answers_of(study["pack"], study["run"])[0]:
+            made = write(client(stub), answer, study["pack"], study["min_cell"], "en")
+            if made is None:
+                continue
+            asked = made["log"]["messages"][1]["content"]
+            summary = study["pack"].policy.summary.get("en", "")
+            assert not summary or summary not in asked
+            assert not re.search("detectable|slope|level change|bandwidth|placebo", asked)
+            effects = [f for f in supply(answer, study["pack"], study["min_cell"], "en", 8192)[0]["findings"]
+                       if f.get("effect")]                                            # type: ignore[index]
+            assert all({s["name"] for s in f["statistics"]} <= {"effect", "treated_units", "comparison_units"}
+                       for f in effects)
+            assert all(f"for whom: {f['estimand']['population']['en']}" in asked for f in effects)
 
 
 # ------------------------------------------------------------------ with a model
@@ -406,6 +433,16 @@ def test_results_not_accepted_are_worded_only_when_descriptive_and_asked(studies
     found = sections(written(waiting, inside=True)["EQ2"])["brief"]
     assert found["draft"]["waiting"] and found["claims"] == []
     assert set(sections(written(waiting)["EQ2"])) == {"state"}           # nothing for a decision-maker
+
+
+def test_a_reviewer_may_cite_a_result_that_did_not_fit_in_the_request(study: dict[str, Any]) -> None:
+    answer = answer_of(study, "EQ1")
+    fitted, _ = supply(answer, study["pack"], study["min_cell"], "en", 3300) or ({"findings": []}, "")
+    everything = {f["id"] for f in rules.choose(answer)}
+    left_out = sorted(everything - {f["id"] for f in fitted["findings"]})
+    assert fitted["findings"] and left_out
+    text = {"text": "No effect was detected in this group.", "cites": left_out[-1:]}
+    assert check_edited(answer, study["pack"], study["min_cell"], "en", [text])[0]["cites"] == left_out[-1:]
 
 
 def test_a_pack_leaves_a_section_out(study: dict[str, Any], stub: StubServer) -> None:
@@ -541,3 +578,18 @@ def test_shipped_packs_load_with_their_points() -> None:
             assert len(points) >= 2, (folder.name, question.id)
             assert not [p.id for p in points for text in p.text.values()
                         if any(i.rule == "labelling" for i in causal_issues(text))]
+
+
+def test_the_page_submitted_to_the_author_is_up_to_date() -> None:
+    import importlib.util
+
+    import yaml
+
+    spec = importlib.util.spec_from_file_location("page", REPO / "tools" / "build_readings_doc.py")
+    assert spec is not None and spec.loader is not None
+    page = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(page)
+    text = page.TARGET.read_text("utf-8")
+    assert page.build() == text, "run python tools/build_readings_doc.py"
+    example = yaml.safe_load(text.split("```yaml\n")[1].split("```")[0])
+    assert ReadingSpec.model_validate(example["readings"]).templates["effect"].leave_out == ["next"]

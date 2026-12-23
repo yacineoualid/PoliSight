@@ -6,6 +6,7 @@ import math
 import re
 
 # A decimal figure of a statement: 4.058, -1.299. Years, identifiers and grouped thousands are left alone.
+_NAME = re.compile(r"`([^`]+)`")
 _DECIMAL = re.compile(r"(?<![\w.,])(\d+)\.(\d+)(?!\.?\d|\w)")
 
 
@@ -42,5 +43,6 @@ def printed(value: float, lang: str, like: float | None = None) -> str:
 
 
 def plain(text: str, lang: str) -> str:
-    """A statement with its decimal figures rounded for a reader."""
+    """A statement with its decimal figures rounded for a reader, and names in quotation marks."""
+    text = _NAME.sub("« \\1 »" if lang == "fr" else "“\\1”", text)
     return _DECIMAL.sub(lambda m: printed(float(m.group(0)), lang), text)

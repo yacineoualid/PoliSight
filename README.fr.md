@@ -208,6 +208,11 @@ plausible.
   acceptés ; la politique et sa théorie du changement ; la matrice d'évaluation ; pour chaque
   question, la méthode, les résultats et ce qui ne peut pas être conclu. En français et en
   anglais, en HTML, Word et PDF.
+- **Un texte pour chaque question** : la réponse en bref, ce qui a été observé, quelle confiance y
+  accorder, ce qui ne peut pas être conclu, ce qu'il faut regarder ensuite. PoliSight l'écrit à partir
+  des résultats acceptés, en français et en anglais, sans qu'aucun modèle soit nécessaire.
+- **Des points à examiner** pour chaque type de politique : le recours, les comportements autour d'un
+  seuil, l'entretien. L'évaluateur les coche, les commente, et choisit ce que montre le rapport.
 - **Vue du décideur** : ce qui a une réponse, ce qui attend un relecteur, ce que les données ne
   peuvent pas dire. Les résultats et textes acceptés, et rien d'autre.
 - **Recommandations** : responsable, échéance, état, et chaque changement avec son auteur.
@@ -218,15 +223,18 @@ plausible.
 ### Utiliser un modèle de langue local, si vous le souhaitez
 
 Si l'organisation exploite un modèle sur son propre réseau (Ollama, serveur llama.cpp, vLLM), il
-peut rédiger des enseignements et des recommandations, répondre à partir des documents, coder des
-réponses ouvertes, et proposer des valeurs à la création d'une étude. Un serveur situé hors du
-réseau est refusé.
+peut formuler les textes des questions, rédiger des enseignements et des recommandations, répondre à
+partir des documents, coder des réponses ouvertes, et proposer des valeurs à la création d'une étude.
+Un serveur situé hors du réseau est refusé. Un modèle léger sur un ordinateur ordinaire suffit :
+PoliSight a été essayé avec Gemma 4 E2B et E4B, sans carte graphique.
 
 - Il reçoit des résultats agrégés acceptés, des passages de documents, des contributions sans
   coordonnées et des résumés de colonnes. Jamais une ligne d'un fichier.
 - Chaque chiffre qu'il écrit est vérifié par rapport aux éléments de preuve, et chaque citation par
   rapport au texte. Une formulation qui affirme un effet non établi ou étiquette des personnes est
   refusée.
+- PoliSight écrit la méthode et l'intervalle après chacune de ses phrases. Le modèle n'écrit jamais
+  quelle confiance accorder à un résultat, ni ce qui ne peut pas être conclu.
 - Ce qu'il rédige reste un brouillon tant qu'un relecteur ne l'a pas accepté, et ce qu'il propose
   attend un clic.
 
@@ -413,6 +421,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
 | Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
+| Chaque question a son texte, aucun brouillon n'est montré avant d'être accepté, et un texte tombe avec ses résultats | `pytest -m readings` |
 | L'historique d'une recommandation ne peut pas être réécrit | `pytest tests/test_followup.py` |
 | Une extension est trouvée, conseillée et exécutée sans changer le moteur | `pytest tests/test_plugins.py` |
 | Pas de codage sans grille approuvée, accord mesuré, aucune citation dans un export | `pytest -m qualitative` |
@@ -428,7 +437,8 @@ Chaque promesse est un test exécuté à chaque changement.
 | Guide de l'utilisateur, rôle par rôle | [USER_GUIDE.fr.md](docs/USER_GUIDE.fr.md) | [USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Guide de l'administrateur | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) |
 | La méthode | | [METHOD.md](docs/METHOD.md) |
-| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md) |
+| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md) |
+| Textes par question : modèles de texte, échelle, points | | [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) |
 | Modèle de langue local | | [LLM.md](docs/LLM.md) |
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
@@ -442,11 +452,11 @@ n'est encore publiée (le code est en `0.1.0.dev0`). Deux vérifications restent
 première publication :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
-- les tâches du modèle de langue sur un vrai modèle : elles n'ont été testées jusqu'ici qu'avec un
-  serveur factice.
+- la couche de langue avec un grand modèle sur un serveur : elle n'a été essayée jusqu'ici qu'avec deux
+  modèles légers (`docs/SPEC_PHASE3.md` donne les mesures).
 
-`docs/PROGRESS.md` indique où en est le travail. Les deux spécifications sont `docs/SPEC.md` et
-`docs/SPEC_PHASE2.md` (en anglais).
+`docs/PROGRESS.md` indique où en est le travail. Les trois spécifications sont `docs/SPEC.md`,
+`docs/SPEC_PHASE2.md` et `docs/SPEC_PHASE3.md` (en anglais).
 
 ## Contribuer
 
