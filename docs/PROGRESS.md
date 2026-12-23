@@ -274,6 +274,7 @@ Milestone 18 (assistant of the language model)
 - Installer: entry in the menu, offer at the end, model deleted with the program. Workflow `real-gemma`.
 - Tests: 606 (`tests/test_setup.py` is new). The thesis study gives the same results: 57 files, 51 identical, the others differ by code version, run and date.
 - Decisions and measures: `docs/SPEC_PHASE3.md` section 16.
+- The README was rewritten in both languages around its two uses (one computer, a server), the texts by question and the local model as it was measured, with new screenshots (`web/e2e/screenshots.cjs`).
 
 ## Waiting for the author
 

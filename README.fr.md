@@ -14,8 +14,8 @@ qui ne peut pas être conclu. Aucun résultat n'atteint un décideur avant qu'un
 accepté.
 
 Il fonctionne sur **l'ordinateur portable d'un évaluateur** ou sur **le serveur d'une organisation**.
-Un modèle de langue local, Gemma 4, peut formuler les textes. Il est facultatif, et rien de ce que
-vous lui donnez ne quitte la machine.
+Un modèle de langue local, Gemma 4, peut formuler les textes. Il est facultatif, et ce que vous lui
+donnez reste sur votre ordinateur ou sur le réseau de l'organisation.
 
 ![Une question d'évaluation telle qu'un décideur la lit : la réponse en bref, ce qui a été observé, quelle confiance accorder, ce qui ne peut pas être conclu](docs/images/questions.png)
 

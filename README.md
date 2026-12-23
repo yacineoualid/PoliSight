@@ -13,7 +13,8 @@ answer, how sure we are, and what cannot be concluded. No result reaches a decis
 a reviewer has accepted it.
 
 It runs on **one evaluator's laptop** or on **an organisation's server**. A local language model,
-Gemma 4, can word the texts. It is optional, and nothing you give it leaves the machine.
+Gemma 4, can word the texts. It is optional, and what you give it stays on your computer or on the
+organisation's network.
 
 ![An evaluation question as a decision-maker reads it: the answer in brief, what was observed, how sure we are, what cannot be concluded](docs/images/questions.png)
 
