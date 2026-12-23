@@ -20,6 +20,7 @@ from polisight.llm.client import TABLE_CHARS, AnswerCut, Client, LLMError, room
 from polisight.llm.evidence import MUST_SAY, _slim, complete
 from polisight.llm.generate import LANGUAGE_NAMES, REPAIR_MARKER, _fill, _log, _template, rules_of
 from polisight.llm.guardrails import Rules, Violation, check_item
+from polisight.llm.numbers import extract
 from polisight.llm.schema import Claim, InsightItem
 from polisight.readings import rules as written
 from polisight.readings.figures import printed, rounded
@@ -39,6 +40,7 @@ GIVEN = {
              "threshold", "benefit", "net_present_value", "net_present_value_low", "net_present_value_high",
              "benefit_cost_ratio"),
     "qualitative": ("share of contributions",)}
+KIND_GIVEN = {"anomaly_profile": ("atypical_cases", "atypical_share")}
 # Of a description: what belongs to the method and not to the population.
 # Identifiers written in a sentence: they are in `cites`, and PoliSight writes them after the sentence.
 _IDENTIFIERS = re.compile(r"\s*[(\[]\s*F-\d+(?:\s*(?:[,;]|and|et)\s*F-\d+)*\s*[)\]]")
@@ -54,7 +56,8 @@ def _result(finding: dict[str, Any], pack: Pack, lang: str, whole: bool) -> dict
         slim |= {"estimand": finding["impact"]["estimand"], "group": written.group_of(finding, lang)}
     if finding.get("cost"):
         slim["horizon"] = finding["cost"]["horizon"]
-    given = next((names for block, names in GIVEN.items() if finding.get(block)), None)
+    given = next((names for block, names in GIVEN.items() if finding.get(block)),
+                 KIND_GIVEN.get(finding["kind"]))
     kept = [s for s in slim["statistics"]
             if (s["name"] in given if given else not s["name"].startswith(TECHNICAL))
             and (whole or s["name"] != "effect" or finding["impact"]["detected"])]
@@ -63,14 +66,35 @@ def _result(finding: dict[str, Any], pack: Pack, lang: str, whole: bool) -> dict
     return slim
 
 
+# Names of figures that a light model misread: the whole cost given as the cost of one unit.
+NAMES = {"cost": "total cost, for every unit reached",
+         "threshold": "threshold declared for one unit of result",
+         "net_present_value": "net value", "net_present_value_low": "net value, low",
+         "net_present_value_high": "net value, high", "benefit_cost_ratio": "gained for 1 spent"}
+
+
+def _label(s: dict[str, Any], finding: dict[str, Any]) -> str:
+    """The name of a figure in words. The group of an effect or of a profile is said once, elsewhere."""
+    name, _, measure = s["name"].partition(":")
+    group = str(s.get("group") or "")
+    if "group" in finding:
+        group = ""
+    elif finding["kind"] == "segment_profile":
+        group = group.partition("|")[2]
+        group = "" if measure == "rate_pct" else group
+    measure = {"share_pct": "share", "rate_pct": "share", "rate": "share"}.get(measure, measure)
+    return ", ".join(x.replace("_", " ") for x in (NAMES.get(name, name), group, measure) if x)
+
+
 def _lines(finding: dict[str, Any], lang: str) -> list[str]:
     out = [f"RESULT {finding['id']}", finding["statement"]]
     for s in finding["statistics"]:
-        # The group of an effect is said once, in words.
-        group = s.get("group") if "group" not in finding else ""
-        label = s["name"].replace("_", " ") + (f", {group}" if group else "")
         if not s.get("withheld"):
-            out.append(f"- {label}: {printed(s['value'], lang)} {s.get('unit') or ''}".rstrip())
+            value, unit = s["value"], s.get("unit") or ""
+            out.append(f"- {_label(s, finding)}: {printed(value, lang)} {unit}".rstrip())
+            if s["name"] == "effect" and value:
+                out.append(f"- direction: {'an increase' if value > 0 else 'a decrease'} of "
+                           f"{printed(abs(value), lang)} {unit}".rstrip())
     effect = finding.get("effect")
     if effect:
         out.append("- effect detected" if effect["detected"] else "- no effect was detected")
@@ -146,10 +170,32 @@ def answer_format(evidence: dict[str, Any], template: Template, points: list[Poi
         for name in wanted}}
 
 
-def check(claim: dict[str, Any], rules: Rules) -> list[Violation]:
+_ONE_UNIT = re.compile(
+    r"\b(?:per|each|one|a single|additional|par|chaque|d['’]une?|pour une?|de plus|supplémentaire)\b", re.I)
+_ASKS = re.compile(r"\b(?:whether|if|si|s['’]ils?|s['’]elles?)\b[^.;]*\b(?:would|aurai(?:t|ent))\b", re.I)
+_NOT_GIVEN = re.compile(r"\b(?:no cost|not|cannot|without|aucun coût|ne|sans)\b", re.I)
+
+
+def check(claim: dict[str, Any], rules: Rules, evidence: dict[str, Any]) -> list[Violation]:
     """Every check of generated text, on the claim as it is displayed: with the mention that follows it."""
     item = InsightItem(claims=[Claim(text=claim["text"], cites=claim["cites"], figures=[])])
-    return check_item(item, rules, mentioned=True)
+    found = check_item(item, rules, mentioned=True)
+    if claim.get("point") and _ASKS.search(claim["text"]):
+        # "Examine whether they would have done the same without it" asks; it is a point of our own list.
+        found = [v for v in found if not (v.check == "causal" and v.message.startswith("counterfactual"))]
+    for finding in evidence["findings"]:
+        names = {s["name"]: s for s in finding["statistics"]}
+        if finding["id"] in claim["cites"] and "horizon" in finding and "cost" in names \
+                and not {"cost_per_unit", "net_present_value"} & set(names):
+            total = float(names["cost"].get("value") or 0)
+            for sentence in re.split(r"(?<=[.;!?])\s+", claim["text"]):
+                if _ONE_UNIT.search(sentence) and not _NOT_GIVEN.search(sentence) and any(
+                        abs(value - total) < 1 for n in extract(sentence) for reading in n.readings
+                        for value, _ in reading):
+                    found.append(Violation(
+                        "figure_attribution", "this is the total cost, not the cost of one unit of result: "
+                                              "no cost of one unit can be given"))
+    return found
 
 
 def bare(claim: dict[str, Any], rules: Rules) -> dict[str, Any]:
@@ -164,7 +210,8 @@ def _asked(name: str, template: Template) -> str:
                 "results. For each, give its identifier in `point` and one sentence that says what to look "
                 "at or to document for this policy. The points are questions: do not write as a fact what "
                 "they ask. Do not say what would work.")
-    return f"{template.brief}." if name == "brief" else f"{template.observed}. Do not repeat `brief`."
+    return f"{template.brief}." if name == "brief" else \
+        f"{template.observed}. Each one states a result. Do not repeat `brief`."
 
 
 def _read(raw: str, wanted: tuple[str, ...], points: set[str]) -> dict[str, list[dict[str, Any]]]:
@@ -225,7 +272,7 @@ def write(client: Client, answer: dict[str, Any], pack: Pack, min_cell: int, lan
             claims = _read(result.text, wanted, {p.id for p in points})
             problems = [] if claims else ["the answer did not follow the format"]
             for name, listed in claims.items():
-                judged = [(c, check(c, rules)) for c in listed]
+                judged = [(c, check(c, rules, evidence)) for c in listed]
                 proposed += len(judged) if attempt == 0 else 0
                 good = [bare(c, rules) if name == "next" else c for c, violations in judged if not violations]
                 if good and len(good) >= len(kept.get(name, [])):
@@ -290,7 +337,7 @@ def check_edited(answer: dict[str, Any], pack: Pack, min_cell: int, lang: str,
                  **({"point": str(text["point"])} if text.get("point") else {})}
         if not claim["text"]:
             raise ReadingError("a sentence is empty")
-        violations = check(claim, rules)
+        violations = check(claim, rules, supplied[0])
         if violations:
             raise ReadingError(f"\"{str(claim['text'])[:120]}\": {violations[0].message}")
         out.append(bare(claim, rules) if text.get("point") else claim)

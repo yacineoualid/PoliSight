@@ -22,7 +22,7 @@ from polisight.core.pack import load_pack
 from polisight.evaluation.answers import answers_of
 from polisight.jobs.queue import run_next
 from polisight.llm.client import Client, LLMConfig
-from polisight.llm.effects import of_finding, refusal
+from polisight.llm.effects import denied, of_finding, refusal
 from polisight.llm.lint import causal_issues
 from polisight.llm.readings import check, check_edited, draft_readings, supply, write
 from polisight.llm.stub import StubServer
@@ -293,19 +293,20 @@ def test_a_mention_does_not_excuse_a_wrong_claim(reviewed: dict[str, dict[str, A
     known, cite = rules_of(evidence, study["pack"]), [evidence["findings"][0]["id"]]
     good = {"text": "The trial did not detect an effect of the letter on returns filed on time.",
             "cites": cite}
-    assert check(good, known) == []
+    assert check(good, known, evidence) == []
     for text, kind in (("The letter raised the share of returns filed on time.", "causal"),
                        ("The letter reduced late returns.", "causal"),
                        ("The trial did not detect an effect; 83.7 % came on time.", "figure_existence"),
                        ("Late taxpayers are fraudsters.", "labelling")):
-        assert kind in {v.check for v in check({"text": text, "cites": cite}, known)}, text
+        assert kind in {v.check for v in check({"text": text, "cites": cite}, known, evidence)}, text
         with pytest.raises(ReadingError):
             check_edited(answer, study["pack"], study["min_cell"], "en", [{"text": text, "cites": cite}])
     # Without a result that gives an effect, causal wording is refused as before.
     described = answer_of(study, "EQ2")
     evidence, _ = supply(described, study["pack"], study["min_cell"], "en", 8192) or ({}, "")
     known, cite = rules_of(evidence, study["pack"]), [evidence["findings"][0]["id"]]
-    assert check({"text": "The letter increased the share of the first group.", "cites": cite}, known)
+    increased = {"text": "The letter increased the share of the first group.", "cites": cite}
+    assert check(increased, known, evidence)
     # An effect that was not accepted cannot be worded, mention or not.
     first = next(f for f in answer["findings"] if f.get("impact"))
     effect = {**(of_finding(first) or {}), "validated": False}
@@ -360,10 +361,11 @@ def test_the_group_of_an_effect_is_written_in_words_after_the_sentence(reviewed:
                                                                        ) -> None:
     """A light model read `rural_school: 0` as the rural schools: right figure, opposite meaning."""
     finding = {**_effect(), "subject": {"subgroup": "rural_school=0"}}
-    assert rules.group_of(finding, "en") == "rural school: no"
-    assert rules.group_of(finding, "fr") == "rural school : non"
+    assert rules.group_of(finding, "en") == "not “rural school”"
+    assert rules.group_of(finding, "fr") == "hors « rural school »"
+    assert rules.group_of({"subject": {"subgroup": "rural_school=1"}}, "en") == "“rural school”"
     known = {finding["id"]: finding}
-    assert "rural school: no" in rules.mentions(["F-0001"], known, "en")
+    assert "; not “rural school”; 95 % interval" in rules.mentions(["F-0001"], known, "en")
     study = reviewed[TRAINING]
     answer = answer_of(study, "EQ2")
     _, text = supply(answer, study["pack"], study["min_cell"], "en", 8192) or ({}, "")
@@ -387,7 +389,7 @@ def test_numbers_of_a_name_or_a_population_are_no_false_alarms(reviewed: dict[st
     for said, passes in (("The yearly mean of particulate matter 10 fell in the 6 treated places.", True),
                          ("The yearly mean of particulate matter 25 fell in the 6 treated places.", False),
                          ("The yearly mean of particulate matter 10 fell in the 7 treated places.", False)):
-        assert (check({"text": said, "cites": [synthetic]}, known) == []) is passes, said
+        assert (check({"text": said, "cites": [synthetic]}, known, evidence) == []) is passes, said
     raw = json.dumps({"brief": [{"text": "It fell (F-0001, F-0002) in the places covered [F-0001].",
                                  "cites": ["F-0001"]}]})
     assert _read(raw, ("brief",), set())["brief"][0]["text"] == "It fell in the places covered."
@@ -635,6 +637,64 @@ def test_the_page_submitted_to_the_author_is_up_to_date() -> None:
     assert page.build() == text, "run python tools/build_readings_doc.py"
     example = yaml.safe_load(text.split("```yaml\n")[1].split("```")[0])
     assert ReadingSpec.model_validate(example["readings"]).templates["effect"].leave_out == ["next"]
+
+
+@guardrails
+def test_no_sentence_says_that_there_is_no_effect(reviewed: dict[str, dict[str, Any]]) -> None:
+    """Not detected is not none: a light model added, after a right sentence, that there was no effect."""
+    for said in ("Le traitement reçu au seuil n'a eu aucun effet sur ce résultat.",
+                 "The letter had no effect on returns.", "There was no effect on attendance.",
+                 "The grant did not have any effect on enrolment.", "La mesure est sans effet.",
+                 "La politique n'a pas eu d'effet.", "Il n'y a aucun effet sur les crédits.",
+                 "The letter showed no significant effect.",
+                 "No effect was detected. The treatment had no effect on credits."):
+        assert denied(said), said
+    for said in ("No effect was detected on the share of returns.", "The trial did not detect an effect.",
+                 "Aucun effet n'a été détecté sur les crédits.", "There was no effect detected on credits.",
+                 "This does not mean that there is no effect.", "Cela ne prouve pas qu'il n'y a pas d'effet.",
+                 "Examine whether the letter had no effect on late filers.",
+                 "No comparison group: nothing here measures an effect."):
+        assert denied(said) is None, said
+    study = reviewed[TRIAL]
+    answer = answer_of(study, "EQ1")
+    with pytest.raises(ReadingError, match="nothing here proves"):
+        check_edited(answer, study["pack"], study["min_cell"], "en", [
+            {"text": "The letter had no effect.", "cites": [rules.choose(answer)[0]["id"]]}])
+
+
+@guardrails
+def test_a_point_of_the_list_may_ask_what_would_have_happened(reviewed: dict[str, dict[str, Any]]) -> None:
+    from polisight.llm.generate import rules_of
+
+    study = reviewed[TRIAL]
+    evidence, _ = supply(answer_of(study, "EQ2"), study["pack"], study["min_cell"], "en", 8192) or ({}, "")
+    known, cite = rules_of(evidence, study["pack"]), [evidence["findings"][0]["id"]]
+    for said, asks in (("Examine whether taxpayers would have filed on time without the letter.", True),
+                       ("Vérifier si les contribuables auraient déclaré à temps sans la lettre.", True),
+                       ("Without the letter, taxpayers would have filed late.", False)):
+        assert (check({"text": said, "cites": cite, "point": "anyway"}, known, evidence) == []) is asks, said
+        assert check({"text": said, "cites": cite}, known, evidence), "only in a suggestion"
+
+
+@guardrails
+def test_a_total_cost_is_not_the_cost_of_one_unit() -> None:
+    """A light model gave the whole cost as the cost of one more student."""
+    from polisight.llm.guardrails import Rules
+
+    cost = {"id": "F-0001", "horizon": [2022, 2023], "statistics": [
+        {"id": "F-0001.s1", "name": "cost", "value": 4827184.0, "unit": "u"},
+        {"id": "F-0001.s2", "name": "threshold", "value": 60000.0, "unit": "u"}]}
+    index = [{"ref": s["id"], "value": s["value"], "unit": "u", "finding": "F-0001"}
+             for s in cost["statistics"]]                                           # type: ignore[attr-defined]
+    known = Rules({"F-0001"}, set(), set(), set(), index, set(), 5, task="reading")
+    for said, passes in (
+            ("Le coût d'un étudiant de plus est de 4 827 184 unités fictives.", False),
+            ("The cost per additional student is 4,827,184.", False),
+            ("In total, 4,827,184 were spent.", True),
+            ("No cost per additional student can be given; in total, 4,827,184 were spent.", True)):
+        found = [v for v in check({"text": said, "cites": ["F-0001"]}, known, {"findings": [cost]})
+                 if "total cost" in v.message]
+        assert (not found) is passes, said
 
 
 @guardrails

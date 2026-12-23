@@ -31,9 +31,10 @@ per_unit:
   en: 'The cost is {value} {currency} per {unit} (range {low} to {high}).'
   fr: 'Le coût est de {value} {currency} par {unit} (de {low} à {high}).'
 no_per_unit:
-  en: 'The cost is {value} {currency}. No cost per {unit} is given: the effect it rests on does not allow one.'
-  fr: 'Le coût est de {value} {currency}. Aucun coût par {unit} n''est donné : l''effet sur lequel il repose ne le
-    permet pas.'
+  en: 'No cost per {unit} can be given: the effect it would rest on does not allow one. In total, {value} {currency}
+    were spent.'
+  fr: 'Aucun coût par {unit} ne peut être donné : l''effet sur lequel il reposerait ne le permet pas. Au total, {value}
+    {currency} ont été dépensés.'
 threshold:
   en: ' The threshold declared is {value}.'
   fr: ' Le seuil déclaré est de {value}.'
@@ -48,12 +49,12 @@ themes:
   fr: 'Les sujets les plus évoqués sont : {list}.'
 
 # Mentions written after a claim, by rules or by a model
-"yes":
-  en: "yes"
-  fr: oui
-"no":
-  en: "no"
-  fr: non
+with:
+  en: '“{name}”'
+  fr: '« {name} »'
+without:
+  en: 'not “{name}”'
+  fr: 'hors « {name} »'
 interval:
   en: 95 % interval {low} to {high}{unit}
   fr: 'intervalle à 95 % : {low} à {high}{unit}'

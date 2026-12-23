@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from polisight.llm.effects import refusal
+from polisight.llm.effects import denied, refusal
 from polisight.llm.evidence import MUST_SAY
 from polisight.llm.lint import causal_issues, labelling_issues
 from polisight.llm.numbers import Number, extract, mask_identifiers, matches
@@ -201,6 +201,9 @@ def check_item(item: _Item, rules: Rules, position: int | None = None, *,
 
     for text, cites in item.units():                                            # 3-6
         found.extend(figure_violations(text, cites, rules))
+        absent = denied(text)
+        if absent:
+            found.append(Violation("causal", absent))
         causal = causal_issues(text, rules.policy_terms)
         if causal and rules.effects:
             figures = [ref for claim in item.claims_list() if claim.text == text for ref in claim.figures]

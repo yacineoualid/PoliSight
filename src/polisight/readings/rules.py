@@ -82,14 +82,17 @@ def _flat(label: str) -> str:
 
 
 def group_of(finding: dict[str, Any], lang: str) -> str:
-    """The group that a result is about, in words: `some_flag=0` is "some flag: no".
+    """The group that a result is about, in words: `some_flag=0` is "not “some flag”".
 
-    A light model read a code 0 as the group that has the property, and wrote the opposite of the result."""
+    A light model read a code 0, then "some flag: no", as the group that has the property, and wrote the
+    opposite of the result."""
     name, _, value = str(finding.get("subject", {}).get("subgroup") or "").partition("=")
     if not name:
         return ""
-    value = say({"0": "no", "1": "yes"}[value], lang) if value in ("0", "1") else value
-    return f"{name.replace('_', ' ')}{' : ' if lang == 'fr' else ': '}{value}"
+    name = name.replace("_", " ")
+    if value in ("0", "1"):
+        return say("with" if value == "1" else "without", lang, name=name)
+    return f"{name}{' : ' if lang == 'fr' else ': '}{value}"
 
 
 def mention(finding: dict[str, Any], lang: str, group: bool = True) -> str:

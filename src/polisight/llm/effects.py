@@ -36,6 +36,21 @@ _WIDER = re.compile(
     r"|\ball (?:citizens|people|units)\b|\bthe country\b"
     r"|\btoute la population\b|\bensemble de la population\b|\btout le pays\b"
     r"|\btous les (?:citoyens|habitants)\b", _I)
+# An effect said to be absent. Nothing here can prove that: a study detects an effect, or does not detect one.
+_SEEN = r"(?:detected|found|observed|measured|established|shown)"
+_VU = r"(?:détecté|observé|mesuré|établi|constaté|trouvé)"
+_ABSENT = re.compile(
+    r"\b(?:had|has|have|having|with|shows?|showed|produce[sd]?|is|was|are|were) no (?:\w+ )?"
+    r"(?:effect|impact)s?\b"
+    rf"(?! (?:(?:was|were|is|has been|have been|could be|that could be) )?{_SEEN}\b)"
+    r"|\b(?:did|does|do) not (?:have|produce|show) (?:an?|any) (?:\w+ )?(?:effect|impact)s?\b"
+    r"|\bwithout (?:an?|any) (?:effect|impact)s?\b|\b(?:is|was|were|proved) ineffective\b"
+    r"|\bn['’](?:y )?(?:a|ont|avait|avaient|aura)(?: eu)? (?:pas|aucun|aucune)(?: eu)? (?:d['’])?"
+    rf"(?:effet|impact|incidence)s?\b(?! {_VU})"
+    r"|\bsans (?:aucun )?(?:effet|impact)\b|\b(?:est|était|sont|été) inefficaces?\b", _I)
+_NOT_PROOF = re.compile(
+    r"\bnot (?:mean|prove|imply|show|a proof)\b|\bcannot (?:conclude|say|prove)\b|\bwhether\b"
+    r"|\bne (?:signifie|prouve|veut|montre|permet) pas\b|\bne prouve\b|\bsi\b", _I)
 _YEAR = re.compile(r"(?<![\d.,])(?:19|20)\d{2}(?![\d.,]\d)")
 
 
@@ -61,6 +76,16 @@ def _states(value: float | None, text: str) -> bool:
         return False
     return any(all(matches(v, decimals, float(value)) for v, decimals in reading)
                for number in extract(text) for reading in number.readings)
+
+
+def denied(text: str) -> str | None:
+    """Why a sentence may not say that there is no effect, or None when it does not say so."""
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        found = _ABSENT.search(sentence)
+        if found and not _NOT_PROOF.search(sentence[:found.start()]):
+            return (f"\"{found.group(0)}\": nothing here proves that there is no effect. Write that no "
+                    "effect was detected")
+    return None
 
 
 def refusal(text: str, cites: Sequence[str], figures: Sequence[str], effects: dict[str, dict[str, Any]],

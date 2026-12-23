@@ -380,8 +380,11 @@ Texts by evaluation question. No new dependency.
 | M16-11 | Decision-maker's page | The text first; the detailed results are folded, with their number | They repeated the text line by line |
 | M16-12 | Limit "expert review has not taken place" | Removed from a result once somebody decided on it, and from the study once the review is signed off: screens, reports, material of the model | It was still printed in the reports after review, where it was false. Older than this milestone |
 | M16-13 | Points kept from one run to the next | A new run of the study starts with the notes of the one before it | Section 6.5: "they stay with the study" |
-| M16-14 | The group of an effect | Written in words, also after the sentence: `rural_school=0` is "rural school: no" (0 and 1 read as no and yes) | E2B wrote "rural schools" for the schools that are not: right figure, opposite meaning. Now the reader sees the group next to the sentence |
+| M16-14 | The group of an effect | Written in words, also after the sentence: `rural_school=0` is "not “rural school”" (0 and 1 are read as without and with) | E2B wrote "rural schools" for the schools that are not: right figure, opposite meaning. "Rural school: no" was still misread once. The reader sees the group next to the sentence |
 | M16-15 | False alarms | Numbers that belong to the name of an outcome ("PM10") or to a population ("the 6 treated places") may be written. Identifiers written inside a sentence are removed: they are in the citation, and PoliSight writes them | Three correct sentences out of the first ten were refused |
+| M16-16 | "No effect" | A sentence that says that there is no effect is refused in every generated text, and in what a reviewer edits, whatever it cites: "had no effect", "n'a eu aucun effet", "without effect". "No effect was detected" is the form asked for | E2B wrote it twice in French after a right sentence. The older checks let negated forms pass, by design |
+| M16-17 | Names of figures | In words, with the direction of an effect. A total cost cited as the cost of one unit is refused | E2B gave 4.8 million as the cost of one more student; E4B wrote "lowered by -4.3" |
+| M16-18 | A suggestion may ask | "Examine whether they would have done the same without it" is accepted in "What to look at next" only | It is a point of PoliSight's own list, and was refused as an unsupported claim |
 
 ### 14.1 Claims kept on real models
 
