@@ -148,7 +148,7 @@ export function Setup({ code }: { code: string }) {
       <div className="page-head"><h1>{t("setupTitle")}</h1></div>
       <p className="note">{t("setupNote")}</p>
       {error && <p className="error" role="alert">{error}</p>}
-      {state.work.error && <p className="error" role="alert" data-testid="work-error">{state.work.error}</p>}
+      {state.work.error && <p className="error" role="alert" data-testid="work-error">{state.work.problem && <>{tk("problem_", state.work.problem)}<br /></>}<span className="small">{state.work.error}</span></p>}
       {state.work.stopped && <p className="banner" data-testid="work-stopped">{t("workStopped")}</p>}
       {busy && <section className="card"><Working state={state} stop={() => void act(api.stop)} /></section>}
       {installed && !busy && (

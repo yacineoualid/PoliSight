@@ -25,13 +25,17 @@ PASSWORD = "smoke-test-only-password"          # noqa: S105
 
 
 class Program:
-    def __init__(self, python: str, home: Path) -> None:
+    """`personal`, or `setup`: the assistant of the language model."""
+
+    def __init__(self, python: str, home: Path, command: str = "personal") -> None:
         # Run away from the repository, so that only the installed copy can answer.
         env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONHOME"}}
-        self.log = home.parent / "window.txt"
+        self.log = home.parent / f"window-{command}.txt"
+        self.mark = {"personal": "/#/welcome/", "setup": "/#/setup/"}[command]
+        self.code = ""
         self.out = self.log.open("w", encoding="utf-8")
         self.process = subprocess.Popen(
-            [python, "-m", "polisight.cli", "personal", "--home", str(home), "--no-browser"],
+            [python, "-m", "polisight.cli", command, "--home", str(home), "--no-browser"],
             cwd=home.parent, stdout=self.out, stderr=subprocess.STDOUT,
             env={**env, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"})
         self.opener = urllib.request.build_opener(
@@ -42,16 +46,16 @@ class Program:
         return self.log.read_text(encoding="utf-8", errors="replace")
 
     def wait_for_address(self) -> str:
-        """The code of the first start, once the window shows it and the program answers."""
+        """The code of the address, once the window shows it and the program answers."""
         for _ in range(240):
             if self.process.poll() is not None:
                 raise SystemExit(f"the program stopped:\n{self.said()}")
-            if "/#/welcome/" in self.said():
-                line = next(x for x in self.said().split() if "/#/welcome/" in x)
-                self.address, code = line.split("/#/welcome/")
+            if self.mark in self.said():
+                line = next(x for x in self.said().split() if self.mark in x)
+                self.address, self.code = line.split(self.mark)
                 try:
-                    if self.call("GET", "/api/personal")["first_start"]:
-                        return code
+                    if self.call("GET", "/api/personal")["personal"]:
+                        return self.code
                 except (urllib.error.URLError, OSError):
                     pass
             time.sleep(0.5)
@@ -60,7 +64,8 @@ class Program:
     def call(self, method: str, path: str, body: Any = None) -> Any:
         request = urllib.request.Request(          # noqa: S310
             self.address + path, method=method, data=None if body is None else json.dumps(body).encode(),
-            headers={"X-Requested-With": "polisight", "Content-Type": "application/json"})
+            headers={"X-Requested-With": "polisight", "Content-Type": "application/json",
+                     "X-Setup-Code": self.code})
         with self.opener.open(request, timeout=60) as response:
             text = response.read().decode()
         return json.loads(text) if text[:1] in "{[" else text
@@ -74,6 +79,27 @@ class Program:
                 return
             time.sleep(0.5)
         raise SystemExit("a job did not end")
+
+
+def try_the_assistant(python: str, home: Path) -> None:
+    """It opens, says what it would download, and closes. Nothing is downloaded."""
+    program = Program(python, home, "setup")
+    try:
+        program.wait_for_address()
+        state = program.call("GET", "/api/setup")
+        assert "assets/" in program.call("GET", "/"), "the page of the assistant is not in the installation"
+        sizes = [sum(item["size"] for item in model["consent"]) / 1e9 for model in state["models"]]
+        assert state["computer"]["memory_gb"] and state["installed"] is None and min(sizes) > 3
+        print(f"assistant: {len(sizes)} models offered, {', '.join(f'{s:.1f}' for s in sizes)} GB, "
+              f"advised here: {state['recommended']}")
+        program.call("POST", "/api/setup/close")
+        assert program.process.wait(timeout=60) == 0, "the assistant did not stop properly"
+        print("the assistant opens, downloads nothing, and closes: PASS")
+    finally:
+        if program.process.poll() is None:
+            program.process.kill()
+        program.process.wait(timeout=30)
+        program.out.close()
 
 
 def main() -> int:
@@ -121,6 +147,7 @@ def main() -> int:
             program.process.kill()
         program.process.wait(timeout=30)
         program.out.close()
+    try_the_assistant(args.python, home)
     return 0
 
 

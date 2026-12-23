@@ -26,7 +26,11 @@ Told = Callable[[int], None]                # bytes that have just been written
 
 
 class FetchError(RuntimeError):
-    """The file could not be brought, or is not the one expected."""
+    """The file could not be brought ("connection"), or is not the one expected ("file")."""
+
+    def __init__(self, message: str, kind: str = "connection") -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 class StopAsked(Exception):
@@ -74,7 +78,7 @@ def download(sites: Sites, url: str, target: Path, size: int, sha256: str, told:
                     told(-have)
                     have = 0
                 if answer.total not in (None, size):
-                    raise FetchError(f"{target.name}: {answer.total} bytes instead of {size}")
+                    raise FetchError(f"{target.name}: {answer.total} bytes instead of {size}", "file")
                 with partial.open("ab" if have else "wb") as out:
                     while have < size and (block := answer.read(BLOCK)):
                         out.write(block)
@@ -95,7 +99,8 @@ def download(sites: Sites, url: str, target: Path, size: int, sha256: str, told:
     if fingerprint(partial) != sha256:
         partial.unlink()
         told(-have)
-        raise FetchError(f"{target.name}: the fingerprint is not the recorded one; the file was deleted")
+        raise FetchError(f"{target.name}: the fingerprint is not the recorded one; the file was deleted",
+                         "file")
     os.replace(partial, target)
 
 
@@ -131,7 +136,8 @@ class _Distant(io.RawIOBase):
                     if answer.status != 206:
                         raise FetchError("the site does not give parts of a file")
                     if answer.total != self.size:
-                        raise FetchError(f"the archive has {answer.total} bytes instead of {self.size}")
+                        raise FetchError(f"the archive has {answer.total} bytes instead of {self.size}",
+                                         "file")
                     data = b""
                     while block := answer.read(end + 1 - self.at - len(data)):
                         data += block
@@ -149,7 +155,7 @@ class _Distant(io.RawIOBase):
 
 def _keep(data: bytes, part: Part, folder: Path) -> None:
     if len(data) != part.size or hashlib.sha256(data).hexdigest() != part.sha256:
-        raise FetchError(f"{part.path}: the fingerprint is not the recorded one")
+        raise FetchError(f"{part.path}: the fingerprint is not the recorded one", "file")
     target = folder / part.path
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
@@ -174,7 +180,7 @@ def unpack(sites: Sites, archive: Archive, folder: Path, told: Told, stop: threa
                 _keep(content.read(part.path), part, folder)
                 told(part.size)
     except (zipfile.BadZipFile, KeyError) as exc:
-        raise FetchError(f"the archive of the engine is not the one expected: {exc}") from exc
+        raise FetchError(f"the archive of the engine is not the one expected: {exc}", "file") from exc
 
 
 def copy(source: Path, target: Path, size: int, sha256: str, told: Told, stop: threading.Event) -> None:
@@ -183,7 +189,7 @@ def copy(source: Path, target: Path, size: int, sha256: str, told: Told, stop: t
         told(size)
         return
     if not source.is_file() or source.stat().st_size != size:
-        raise FetchError(f"{source.name} is missing from the folder, or incomplete")
+        raise FetchError(f"{source.name} is missing from the folder, or incomplete", "file")
     target.parent.mkdir(parents=True, exist_ok=True)
     partial, digest = target.with_name(target.name + ".part"), hashlib.sha256()
     with source.open("rb") as given, partial.open("wb") as out:
@@ -195,7 +201,7 @@ def copy(source: Path, target: Path, size: int, sha256: str, told: Told, stop: t
             told(len(block))
     if digest.hexdigest() != sha256:
         partial.unlink()
-        raise FetchError(f"{source.name}: the fingerprint is not the recorded one")
+        raise FetchError(f"{source.name}: the fingerprint is not the recorded one", "file")
     os.replace(partial, target)
 
 
@@ -210,4 +216,4 @@ def delete(folder: Path) -> None:
         if not folder.exists():
             return
         time.sleep(0.25)
-    raise FetchError(f"{folder} could not be deleted: a program still uses it")
+    raise FetchError(f"{folder} could not be deleted: a program still uses it", "delete")

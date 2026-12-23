@@ -60,7 +60,7 @@ class Work:
         self.setup = setup
         self.engine = Engine(setup.root)
         self.state: dict[str, Any] = {"doing": "", "item": "", "done": 0, "total": 0, "speed": 0.0,
-                                      "error": "", "stopped": False}
+                                      "error": "", "problem": "", "stopped": False}
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
 
@@ -72,7 +72,8 @@ class Work:
         with self._lock:
             if self.busy:
                 raise HTTPException(409, "something is in progress")
-            self.state.update(doing=what, item="", done=0, total=0, speed=0.0, error="", stopped=False)
+            self.state.update(doing=what, item="", done=0, total=0, speed=0.0, error="", problem="",
+                              stopped=False)
             self.setup.stop.clear()
             self._thread = threading.Thread(target=self._run, args=(work,), daemon=True)
             self._thread.start()
@@ -84,6 +85,8 @@ class Work:
             self.state["stopped"] = True
         except (InstallError, FetchError, EngineError, LLMError, OSError) as exc:
             self.state["error"] = str(exc)
+            self.state["problem"] = getattr(exc, "kind", "start" if isinstance(exc, EngineError)
+                                            else "answer" if isinstance(exc, LLMError) else "disk")
         except Exception as exc:                            # shown to the person, not lost in a thread
             self.state["error"] = f"{type(exc).__name__}: {exc}"[:500]
         finally:
@@ -113,7 +116,7 @@ class Work:
         """Start the engine, run the quality test, keep its verdicts, stop the engine."""
         installed = read_installed(self.setup.root)
         if installed is None:
-            raise InstallError("no model is installed")
+            raise InstallError("no model is installed", "none")
 
         def told(done: int, total: int) -> None:
             if self.setup.stop.is_set():

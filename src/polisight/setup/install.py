@@ -39,7 +39,11 @@ Progress = Callable[[str, int, int], None]                      # what, bytes do
 
 
 class InstallError(RuntimeError):
-    """The installation cannot go on. The message is for the person."""
+    """The installation cannot go on: too little disk, a folder that is something else, no engine."""
+
+    def __init__(self, message: str, kind: str) -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 @dataclass(frozen=True)
@@ -115,7 +119,7 @@ class Setup:
         free = shutil.disk_usage(place).free
         if free < needed + SPARE_DISK:
             raise InstallError(f"{(needed + SPARE_DISK) / 1e9:.0f} GB of free disk are needed in {place}, "
-                               f"and {free / 1e9:.0f} GB are free")
+                               f"and {free / 1e9:.0f} GB are free", "disk")
 
     # ---- bringing --------------------------------------------------------------------
 
@@ -171,7 +175,8 @@ class Setup:
             name = str(json.loads((folder / PREPARED).read_text(encoding="utf-8"))["model"])
             return catalogue().model(name)
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise InstallError(f"{folder} is not a folder prepared by this version of PoliSight") from exc
+            raise InstallError(f"{folder} is not a folder prepared by this version of PoliSight",
+                               "folder") from exc
 
     def prepare(self, folder: Path, model: ModelInfo, progress: Progress) -> None:
         """Write a folder for a Windows computer without internet access: engine, model, licences."""
@@ -205,7 +210,7 @@ class Setup:
         program = self.engine_program()
         if program is None or not Path(program).is_file():
             raise InstallError("the engine is missing. On this system, install Ollama first (ollama.com), "
-                               "then start the assistant again: it will use it without changing it")
+                               "then start the assistant again: it will use it without changing it", "engine")
         return program
 
     def _finish(self, model: ModelInfo) -> Installed:

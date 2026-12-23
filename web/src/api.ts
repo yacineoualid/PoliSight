@@ -247,7 +247,7 @@ export interface SetupState {
   computer: { memory_gb: number | null; cores: number; free_disk: number; card: string }; recommended: string | null;
   engine: { windows: boolean; program: string | null; version: string }; models: SetupModel[]; installed: InstalledModel | null;
   folder: string; used: number;
-  work: { doing: string; item: string; done: number; total: number; speed: number; error: string; stopped: boolean; busy: boolean };
+  work: { doing: string; item: string; done: number; total: number; speed: number; error: string; problem: string; stopped: boolean; busy: boolean };
 }
 export const setupApi = (code: string) => {
   const send = <T,>(method: string, path: string, body?: unknown) => call<T>(method, `/api/setup${path}`, body, { "X-Setup-Code": code });

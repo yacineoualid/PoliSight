@@ -625,7 +625,20 @@ def test_the_page_answers_only_to_the_browser_of_the_person(page: dict[str, Any]
     assert "not a folder prepared" in finished(page["client"])["work"]["error"]
     # What fails is said on the page.
     page["client"].post("/api/setup/test")
-    assert "no model is installed" in finished(page["client"])["work"]["error"]
+    work = finished(page["client"])["work"]
+    assert "no model is installed" in work["error"] and work["problem"] == "none"
+
+
+def test_each_problem_has_its_sentence_in_both_languages() -> None:
+    """What the page says of a failure is written in the language of the person, before the detail."""
+    kinds = {"start", "answer"}
+    for name in ("fetch.py", "install.py", "server.py"):
+        for node in ast.walk(ast.parse((LIBRARY / "setup" / name).read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") in {"FetchError", "InstallError"}:
+                kinds.add(node.args[1].value if len(node.args) > 1 else "connection")    # type: ignore[attr-defined]
+    words = (REPO / "web/src/i18n.tsx").read_text(encoding="utf-8")
+    assert kinds == {"connection", "file", "delete", "disk", "folder", "engine", "start", "answer", "none"}
+    assert all(words.count(f"problem_{kind}: ") == 2 for kind in kinds)
 
 
 # ------------------------------------------------------------------ the command
