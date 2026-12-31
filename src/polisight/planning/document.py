@@ -136,7 +136,7 @@ def _sizes(report: Report, plan: Planned, content: dict[str, Any], lang: str) ->
     rows: list[list[str]] = []
     notes: dict[str, None] = {}
     for s in shown:
-        matters = entries[s["indicator"]].matters
+        matters = entries[s["indicator"]].matters if s["indicator"] in entries else None
         rows.append([s["question"], words(titles[s["design"]], lang), _outcome(plan, s["indicator"], lang),
                      smallest(plan, s, lang),
                      f"{entered(matters, lang)} {_unit(plan, s, lang)}".strip() if matters else "–",

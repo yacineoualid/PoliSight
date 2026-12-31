@@ -11,7 +11,7 @@ from polisight.advisor.table import DESIGNS, WINDOW, judge
 from polisight.advisor.thresholds import Thresholds
 from polisight.core.evaluation import Question
 from polisight.methods.registry import Registry
-from polisight.planning.declared import SHAPES, Expected, Planned, Version, later
+from polisight.planning.declared import SHAPES, Expected, Planned, Size, Version, later
 from polisight.planning.facts import version_facts
 from polisight.planning.size import SERIES, WITH_FIGURE, study_size
 
@@ -51,9 +51,12 @@ def advice(plan: Planned, version: Version, today: date, methods: Registry,
     by_id = {q.id: q for q in plan.evaluation.questions}
     for question in questions:
         named = by_id[question["question"]]
-        for size in version.sizes:
-            if size.indicator not in (named.primary_outcome, *named.secondary_outcomes):
+        entered = {s.indicator: s for s in version.sizes}
+        for name in filter(None, (named.primary_outcome, *named.secondary_outcomes)):
+            if name not in entered and name != named.primary_outcome:
                 continue
+            # A main outcome of which nothing is said yet: the answer says what to enter.
+            size = entered.get(name) or Size(indicator=name, kind="share")
             file = files.get(plan.evaluation.indicator(size.indicator).dataset)
             for found in question["feasible"]:
                 if file is not None and found["design"] in (*WITH_FIGURE, *SERIES):
