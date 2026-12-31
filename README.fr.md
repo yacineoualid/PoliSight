@@ -570,7 +570,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | État d'avancement | | [PROGRESS.md](docs/PROGRESS.md) |
-| Notes de version | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
+| Notes de la prochaine version, en brouillon | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
 | Changements | | [CHANGELOG.md](CHANGELOG.md) |
 
 ## État du projet
@@ -582,11 +582,11 @@ d'autres outils). Tout est testé sur des données synthétiques, sous Linux et 
 contient tout cela. Quatre vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
-- le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls
-  des tests automatiques les ont utilisés jusqu'ici ;
+- le programme d'installation et l'assistant entre les mains d'autres personnes : jusqu'ici, seul l'auteur a
+  installé la version `0.2.0` et Gemma 4 E4B sur son propre PC, et les deux ont fonctionné ;
 - la couche de langue avec un grand modèle sur un serveur : elle n'a été essayée jusqu'ici qu'avec deux
   modèles légers ;
-- ce qui est nouveau dans cette version entre les mains d'évaluateurs, avec leurs propres fichiers de Stata ou de
+- ce que la version `0.2.0` a apporté entre les mains d'évaluateurs, avec leurs propres fichiers de Stata ou de
   SPSS et l'un de leurs collègues.
 
 `docs/PROGRESS.md` indique où en est le travail. Les quatre spécifications sont `docs/SPEC.md`,
