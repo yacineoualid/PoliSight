@@ -61,6 +61,7 @@ class Tools:
     uploads: bool                                   # whether files can be sent from the browser
     model: Callable[[str], LLMConfig | None]        # the model server for a use, when one serves it
     new_run: Callable[..., dict[str, Any]]          # a run of a study, in the queue: its number and its job
+    visible: Callable[[Run, User], dict[str, Any]]  # the results that an account may read
     refresh: Callable[[Run], None]                  # writes the reports after review again, once signed off
 
     @staticmethod

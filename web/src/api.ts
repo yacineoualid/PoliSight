@@ -47,7 +47,7 @@ export interface Finding {
   filters: Record<"statistical" | "robustness" | "interpretability" | "expert", FilterState>;
   expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
   robustness: Record<string, unknown>;
-  questions?: string[]; simulation?: Simulation; cost?: Cost;
+  questions?: string[]; simulation?: Simulation; cost?: Cost; mention?: Localised;
   document?: DocumentEvidence; qualitative?: Theme;
   family?: string; impact?: Impact; plan?: { status: string; role: string };
   signatures?: { given: number; needed: number };
@@ -105,7 +105,7 @@ export interface PlanOptions {
 }
 export interface PlanBody { entries: PlanEntry[]; amends: number | null; reason: string }
 /** A study being declared: the policy, the files and their columns, the questions. */
-export interface DraftColumn { header: string; name: string; use: boolean; type: string; identifier: string; role: string; when: string; yes: string; no: string }
+export interface DraftColumn { header: string; name: string; use: boolean; type: string; identifier: string; role: string; when: string; yes: string; no: string; description?: string }
 export interface DraftTable {
   id: string; file: string; shape: string; columns: DraftColumn[]; sheet?: string | null; skip_rows?: number; description?: string;
   frequency?: string | null; entity?: Localised; entity_kind?: string; publication?: string; separator?: string; decimal?: string;
@@ -147,7 +147,9 @@ export interface SinceProtocol {
     analyses: { what: string; question: string; method: string; fields: string[] }[] };
 }
 export interface FileInfo { name: string; size: number; kind: string; at: string }
-export interface ColumnInfo { header: string; name: string; type: string; empty_pct: number; distinct: number; period: boolean; identifier: string; reasons: string[]; yes?: string; no?: string }
+export interface ColumnInfo { header: string; name: string; type: string; empty_pct: number; distinct: number; period: boolean; identifier: string; reasons: string[]; yes?: string; no?: string;
+  /** What a file of Stata, SPSS or Parquet says of its own column, and what was done to its values. */
+  label?: string; declared_missing?: number; labelled?: boolean; codes_left?: number }
 export interface Proposal { field: string; value: string; span: string }
 export interface Vocabulary {
   kinds: string[]; mechanisms: string[]; criteria: string[]; levels: string[]; question_types: string[]; roles: Record<string, string[]>;
@@ -372,7 +374,7 @@ export const api = {
   deleteFile: (draft: number, name: string) => call<{ ok: boolean }>("DELETE", fileOf(draft, name)),
   sheets: (draft: number, name: string) => call<{ sheets: string[] }>("GET", `${fileOf(draft, name)}/sheets`),
   columns: (draft: number, name: string, where: Where) =>
-    call<{ rows: number; columns: ColumnInfo[]; separator?: string; decimal?: string; encoding?: string }>("POST", `${fileOf(draft, name)}/columns`, where),
+    call<{ rows: number; columns: ColumnInfo[]; unread: { header: string; reason: string }[]; separator?: string; decimal?: string; encoding?: string }>("POST", `${fileOf(draft, name)}/columns`, where),
   columnValues: (draft: number, name: string, where: Where) => call<Values>("POST", `${fileOf(draft, name)}/values`, where),
   suggestColumns: (draft: number, name: string, where: Where) =>
     call<{ suggestions: { header: string; role: string; when: string }[]; reason: string }>("POST", `${fileOf(draft, name)}/suggest`, where),
@@ -383,6 +385,9 @@ export const api = {
   planningWords: () => call<{ roles: Record<string, string[]>; versions: number; pdf: boolean }>("GET", "/api/planning/vocabulary"),
   planning: (draft: number) => call<PlanningState>("GET", `/api/drafts/${draft}/planning`),
   sealProtocol: (draft: number, reason: string) => call<{ seal: { number: number } }>("POST", `/api/drafts/${draft}/protocol`, { reason }),
+  takePicture: (run: number, body: { chart: string; kind: string; result: string }) => call<{ ok: boolean }>("POST", `/api/runs/${run}/pictures`, body),
+  tableFile: (run: number, name: string, kind: "xlsx" | "csv", lang: string) => `/api/runs/${run}/tables/${name}/file?kind=${kind}&lang=${lang}`,
+  workbook: (run: number, lang: string) => `/api/runs/${run}/workbook?lang=${lang}`,
   exchange: (run: number) => call<Exchange>("GET", `/api/runs/${run}/exchange`),
   askReview: (run: number, quotes: boolean) => call<{ round: number; size: number }>("POST", `/api/runs/${run}/exchange/requests`, { quotes }),
   requestFile: (run: number, round: number) => `/api/runs/${run}/exchange/requests/${round}`,

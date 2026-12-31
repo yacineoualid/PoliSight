@@ -1,7 +1,8 @@
 // Small shared pieces: data loading, tables, badges.
-import { useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { api, waitForJob, type Cell, type Job, type Row, type Table } from "./api";
 import { useI18n } from "./i18n";
+import { Origins } from "./picture";
 
 export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
 
@@ -125,7 +126,8 @@ export function DataTable({ columns, rows, caption, limit = 12 }:
 }
 
 export function TableCard({ table, open = false }: { table: Table; open?: boolean }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const origin = useContext(Origins);
   return (
     <details className="card table-card" open={open}>
       <summary>
@@ -134,6 +136,8 @@ export function TableCard({ table, open = false }: { table: Table; open?: boolea
           {table.withheld_cells > 0 && <> · {table.withheld_cells} {t("withheld")}</>}</span>
       </summary>
       <DataTable columns={table.columns} rows={table.rows} />
+      {origin && <p className="take"><span>{t("takeTable")}</span>
+        <a href={api.tableFile(origin.run, table.name, "xlsx", lang)} download data-testid="take-xlsx">Excel</a> <a href={api.tableFile(origin.run, table.name, "csv", lang)} download data-testid="take-csv">CSV</a></p>}
     </details>
   );
 }

@@ -19,10 +19,11 @@ import pandas as pd
 
 from polisight.core.datasets import DatasetSpec
 from polisight.library.extract import KINDS, DocumentError, read_document
+from polisight.prep.formats import FORMATS, FormatError, load
 from polisight.prep.text import ORDER, strip_contact_details, strip_names
 
 DIRECTORY = "qualitative"
-TABLES = {".csv", ".xlsx"}
+TABLES = {".csv", ".xlsx", ".xls", *FORMATS}
 MAX_GROUPS = 30
 
 
@@ -44,8 +45,15 @@ def folder(run_dir: Path) -> Path:
 
 
 def _table(path: Path, spec: DatasetSpec) -> pd.DataFrame:
-    read = pd.read_excel if path.suffix.lower() == ".xlsx" else pd.read_csv
-    table = read(path, dtype=str, keep_default_na=False)
+    kind = path.suffix.lower()
+    if kind in FORMATS:
+        try:
+            table = load(path).table.astype("string").fillna("")
+        except FormatError as exc:
+            raise QualitativeError(str(exc)) from exc
+    else:
+        read = pd.read_csv if kind == ".csv" else pd.read_excel
+        table = read(path, dtype=str, keep_default_na=False)
     missing = sorted(set(spec.columns.values()) - set(table.columns))
     if missing:
         raise QualitativeError(f"{path.name}: no column {missing}")
@@ -65,7 +73,8 @@ def read_contributions(name: str, spec: DatasetSpec, files: list[Path], data_dir
     if text is not None:
         wrong = [p.name for p in files if p.suffix.lower() not in TABLES]
         if wrong:
-            raise QualitativeError(f"dataset `{name}`: {len(wrong)} files are not tables (CSV or XLSX)")
+            raise QualitativeError(f"dataset `{name}`: {len(wrong)} files are not tables "
+                                   f"({', '.join(sorted(TABLES))})")
         for path in files:
             for row in _table(path, spec).to_dict("records"):
                 group, language = (str(row[v]).strip() if (v := spec.one(role)) else ""

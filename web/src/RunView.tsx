@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
   api, can, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
@@ -7,6 +7,7 @@ import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint
   type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { ExchangeTab } from "./Exchange";
 import { useI18n } from "./i18n";
+import { Origins, Picture } from "./picture";
 import { PlanEditor } from "./PlanEditor";
 import { SinceProtocolCard } from "./Planning";
 import { PolicyTab, QuestionsTab } from "./Questions";
@@ -84,6 +85,7 @@ function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
         <Tile label={t("findings")} value={Object.values(overview.finding_counts).reduce((a, b) => a + b, 0)} />
         <Tile label={t("withheldCells")} value={overview.withheld_cells} />
       </div>
+      {overview.tables.length > 0 && <p><a href={api.workbook(run, lang)} download data-testid="workbook">{t("takeWorkbook")}</a> <span className="muted small">{t("takeWorkbookHelp")}</span></p>}
       <Note>{t("minCellNote", { n: overview.min_cell })}</Note>
       <div className="columns">
         <section className="card">
@@ -293,7 +295,11 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
       onChange();
     } catch (caught) { setError((caught as Error).message); }
   };
+  const page = useContext(Origins);
+  // A picture of this result says its status, and what it must be read with.
+  const origin = page && { ...page, result: { id: finding.id, status: finding.status, mention: finding.mention ? pick(finding.mention) : "" } };
   return (
+    <Origins.Provider value={origin}>
     <article className="card finding" data-testid={`finding-${finding.id}`} data-status={finding.status}>
       <header className="card-head">
         <div>
@@ -376,6 +382,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
         </details>
       ) : <p className="muted">{t("notReviewable")}</p>)}
     </article>
+    </Origins.Provider>
   );
 }
 
@@ -504,7 +511,7 @@ function ThemeDetail({ finding, block }: { finding: Finding; block: Theme }) {
 
 /** What an effect must be read with: interval, design, diagnostics, assumptions. */
 function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact }) {
-  const { t, num, lang } = useI18n();
+  const { t, num, lang, pick } = useI18n();
   const value = (id: string) => finding.statistics.find((s) => s.id === id)?.value ?? null;
   const estimate = value(effect.estimate);
   const [low, high] = effect.uncertainty.interval.map(value);
@@ -530,7 +537,7 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
   return (
     <div data-testid="effect" data-design={effect.design.id}>
       {broken && <p className="banner" data-testid="not-credible">{t("notCredibleNote")}</p>}
-      {drawing}
+      {drawing && <Picture quiet title={pick(finding.statement.text)} subtitle={t("intervalDrawing")}><div data-drawing>{drawing}</div></Picture>}
       {effect.uncertainty.inference.note && <p className="muted">{effect.uncertainty.inference.note[lang]}</p>}
       {periods && periods.length > 2 && (
         <EventStudyChart title={t("eventStudy")} subtitle={t("eventStudyNote")} rows={periods} xLabel={t("sinceEntry")} />)}
@@ -1007,8 +1014,9 @@ export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: s
       // A decision-maker opens a study on what it says, question by question.
       const first = me.role === "decision_maker" && tabs.includes("questions") ? "questions" : "overview";
       const current = (tabs.includes(tab as Tab) ? tab : first) as Tab;
+      const origin = { run, source: `${data.study.title}, ${t("run").toLowerCase()} ${data.id}`, reviewed: data.signoff ? data.signoff.reviewer : null };
       return (
-        <>
+        <Origins.Provider value={origin}>
           <div className="page-head">
             <div>
               <p className="eyebrow"><a href="#/">{t("studies")}</a> / {pick(data.study.pack)}</p>
@@ -1046,7 +1054,7 @@ export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: s
           {current === "library" && <LibraryTab run={run} me={me} onChange={reload} />}
           {current === "voices" && <VoicesTab run={run} me={me} onChange={reload} />}
           {current === "linkage" && <LinkageTab run={run} />}
-        </>
+        </Origins.Provider>
       );
     }}</Async>
   );

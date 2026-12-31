@@ -47,6 +47,7 @@ class DraftColumn(_Model):
     # Characteristic recorded before, what the policy gives, or result measured after. It is never assumed:
     # a result taken for a characteristic would describe the population by what the policy did to it.
     when: Literal["", "before", "policy", "after"] = ""
+    description: str = Field(default="", max_length=300)  # in words: proposed from the label of the file
     yes: str = ""  # the word that means yes, when the column is not written 1 and 0
     no: str = ""
 
@@ -243,7 +244,8 @@ def _register(draft: Draft, table: DraftTable, pack: dict[str, Any]) -> None:
     block_of = {"before": "A", "policy": "B", "after": "C"}
     pack["dictionary"] = [{
         "variable": c.name, "block": block_of[c.when], "source": origin[c.name],
-        "transformation": said[c.type], **({} if c.when == "policy" else {"measured": c.when})} for c in kept]
+        "transformation": said[c.type], **({"note": c.description} if c.description else {}),
+        **({} if c.when == "policy" else {"measured": c.when})} for c in kept]
     equity = [c.name for c in kept if c.role == "equity_dimension"]
     if equity:
         pack["equity_dimensions"] = equity

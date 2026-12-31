@@ -325,3 +325,36 @@ def test_a_review_goes_to_another_computer_and_back(studies: dict[str, dict[str,
             server.should_exit = True
     page = (run / "reviewed" / "report_fr.html").read_text("utf-8")
     assert "depuis un autre ordinateur" in page and "même personne" not in page
+
+
+def test_what_is_taken_away_and_brought_in_the_browser(studies: dict[str, dict[str, Any]],
+                                                       tmp_path: Path) -> None:
+    """Pictures and tables carry their source and their state; a file of SPSS becomes a study."""
+    pytest.importorskip("pyreadstat")
+    from openpyxl import load_workbook
+
+    from tests.test_formats import SHORT, TRIAL, save
+
+    files, runs = tmp_path / "files", []
+    files.mkdir()
+    for name in ("reminder_letter_trial", "training_jobseekers", "clean_air_regulation"):
+        runs.append((PACK_DIR.parent / name, tmp_path / name))
+        shutil.copytree(studies[name]["run"], tmp_path / name)
+    reviewed = tmp_path / TRIAL
+    for finding in reviewed_findings(reviewed)["findings"]:
+        if finding["status"] == "candidate":
+            yes = {item: {"answer": "yes", "comment": ""} for item in CHECKLIST}
+            record_review(reviewed, finding["id"], "accepted", "reviewer",
+                          checklist=yes if finding.get("impact") else None)
+    sign_off(reviewed, "reviewer")
+    register = pd.read_csv(next(generate(TRIAL, tmp_path / "source", n_units=300, seed=5).out_dir.glob(
+        "*.csv"))).rename(columns=SHORT)
+    register["turnover"] = register["turnover"].astype(float).mask(register.index % 40 == 7)
+    save(register, files / "register.sav")
+    assert _drive("takeaway.cjs", tmp_path, [files], runs)["steps"] >= 16
+    said = {name: load_workbook(files / f"{name}.xlsx") for name in ("reviewed", "open", "decider")}
+    assert "Signed off by reviewer" in str(said["reviewed"].worksheets[0]["B5"].value)
+    assert "Non relu" in str(said["open"].worksheets[0]["B5"].value)
+    status = {row[1] for row in said["decider"]["Results"].iter_rows(min_row=2, values_only=True)}
+    assert status == {"accepted by a reviewer"}
+    assert len({row[1] for row in said["reviewed"]["Results"].iter_rows(min_row=2, values_only=True)}) > 1

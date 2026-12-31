@@ -15,8 +15,10 @@ from typing import Any
 
 import pandas as pd
 
+from polisight.prep.formats import FORMATS, FormatError, Loaded, load
 from polisight.prep.text import PATTERNS
 
+WORKBOOKS = (".xlsx", ".xls")
 SAMPLE = 50_000  # rows read to describe a file
 MANY = 0.95  # share of distinct values above which a column may identify a row
 TYPES = ("number", "yes_no", "date", "label", "text", "empty")
@@ -73,7 +75,7 @@ def dialect(path: Path) -> dict[str, str]:
 
 
 def sheets(path: Path) -> list[str]:
-    if path.suffix != ".xlsx":
+    if path.suffix not in WORKBOOKS:
         return []
     try:
         with pd.ExcelFile(path) as book:
@@ -84,8 +86,24 @@ def sheets(path: Path) -> list[str]:
 
 def read(path: Path, sheet: str | None = None, skip_rows: int = 0) -> pd.DataFrame:
     """The beginning of a table, as the preparation will read it."""
+    return _read(path, sheet, skip_rows)[0]
+
+
+def _read(path: Path, sheet: str | None, skip_rows: int) -> tuple[pd.DataFrame, Loaded | None]:
+    if path.suffix not in FORMATS:
+        return _plain_table(path, sheet, skip_rows), None
+    if skip_rows:
+        raise ColumnsError(f"{path.name} has no line above its headers")
     try:
-        if path.suffix == ".xlsx":
+        loaded = load(path, rows=SAMPLE)
+    except FormatError as exc:
+        raise ColumnsError(str(exc)) from exc
+    return loaded.table, loaded
+
+
+def _plain_table(path: Path, sheet: str | None, skip_rows: int) -> pd.DataFrame:
+    try:
+        if path.suffix in WORKBOOKS:
             return pd.read_excel(path, sheet_name=sheet or 0, nrows=SAMPLE, skiprows=skip_rows)
         how = dialect(path)
         return pd.read_csv(path, sep=how["separator"], decimal=how["decimal"], encoding=how["encoding"],
@@ -122,9 +140,16 @@ def _words(filled: pd.Series) -> dict[str, str]:
 
 
 def describe(path: Path, sheet: str | None = None, skip_rows: int = 0) -> dict[str, Any]:
-    """Columns of a file: type, share of empty cells, number of distinct values, and what each may be."""
-    table = read(path, sheet, skip_rows)
+    """Columns of a file: type, share of empty cells, number of distinct values, and what each may be. A file
+    of Stata, SPSS or Parquet also gives its columns in words, and what was done to their values."""
+    return _describe(*_read(path, sheet, skip_rows), path, sheet, skip_rows)
+
+
+def _describe(table: pd.DataFrame, loaded: Loaded | None, path: Path, sheet: str | None, skip_rows: int
+              ) -> dict[str, Any]:
     if table.empty or not len(table.columns):
+        if loaded is not None and loaded.unread:
+            raise ColumnsError(f"{path.name}: this version can read none of its columns. Save it as CSV")
         raise ColumnsError(f"{path.name} holds no row")
     rows, taken, out = len(table), set[str](), []
     repeated = [str(h) for h in table.columns if str(h).startswith("Unnamed:")]
@@ -152,10 +177,17 @@ def describe(path: Path, sheet: str | None = None, skip_rows: int = 0) -> dict[s
             "header": str(header), "name": variable_name(str(header), taken), "type": kind,
             "empty_pct": round(100 * float(values.isna().mean()), 1), "distinct": int(filled.nunique()),
             "period": period, "identifier": "direct" if direct else "none", "reasons": reasons,
-            **(_words(filled) if kind == "yes_no" else {})})
+            **(_words(filled) if kind == "yes_no" else {}), **(_said(str(header), loaded) if loaded else {})})
     return {"file": path.name, "sheet": sheet, "skip_rows": skip_rows,
             "rows": rows, "complete": rows < SAMPLE, "columns": out,
+            "unread": [{"header": h, "reason": why} for h, why in loaded.unread.items()] if loaded else [],
             **(dialect(path) if path.suffix == ".csv" else {})}
+
+
+def _said(header: str, loaded: Loaded) -> dict[str, Any]:
+    """What the file says of a column. Counts and the words of its author, never a value."""
+    return {"label": loaded.labels.get(header, ""), "declared_missing": loaded.missing.get(header, 0),
+            "labelled": header in loaded.replaced, "codes_left": loaded.codes_left.get(header, 0)}
 
 
 def frequent(path: Path, sheet: str | None, headers: list[str], min_cell: int, skip_rows: int = 0,
@@ -163,8 +195,8 @@ def frequent(path: Path, sheet: str | None, headers: list[str], min_cell: int, s
     """Frequent values of the columns that the analyst declared not to identify anybody: labels given to at
     least `min_cell` rows, quartiles of numbers. A column whose content looks like a contact detail, or whose
     values are nearly all different, is not shown whatever was declared."""
-    table = read(path, sheet, skip_rows)
-    described = {c["header"]: c for c in describe(path, sheet, skip_rows)["columns"]}
+    table, loaded = _read(path, sheet, skip_rows)
+    described = {c["header"]: c for c in _describe(table, loaded, path, sheet, skip_rows)["columns"]}
     table.columns = [str(c) for c in table.columns]
     out: dict[str, dict[str, Any]] = {}
     for header in headers:
