@@ -286,9 +286,20 @@ Milestone 19 (planning before the data)
 - Version number: `0.2.0.dev0`, with draft release notes.
 - Decisions and measures: `docs/SPEC_PHASE4.md` section 13.
 
+Milestone 20 (evidence along the theory of change)
+
+- `src/polisight/evaluation/theory.py`: what an accepted result says of a link or of a factor, the reviewer's decision, the state of each link, what is refused. History in `<run>/evaluation/theory.json`.
+- `src/polisight/readings/how.py`, `templates/how.yaml`: the text of a question on how the policy works, by rules only. `src/polisight/reports/theory.py`: the drawing with signs and the tables of the report.
+- `web/src/Theory.tsx`; three routes in `api/study_views.py`. No new library, no change of the database.
+- `clean_air_regulation` and `school_meals_rollout` ask how the policy works (EQ5).
+- Tests: `tests/test_theory.py` (24, new); `web/e2e/texts.cjs` places, refuses, accepts and reads evidence in both languages.
+- Decisions: `docs/SPEC_PHASE4.md` section 14. Milestone 20 was started without the pause foreseen after milestone 19, at the author's request.
+
 ## Waiting for the author
 
 0. Read `docs/TEXTS_BY_QUESTION.md` (milestone 16): the scale of certainty and the 34 points by kind of policy, in both languages. They are proposals until the author has read them. Corrections go in the YAML files of `src/polisight/readings/`, or in a list sent back.
+
+0a'. Read the words of "How it works" (milestone 20): `docs/TEXTS_BY_QUESTION.md`, in both languages. They are a closed list, and they are evaluation practice more than software.
 
 0a. Read the headings and the words of the protocol (milestone 19): plan an invented evaluation (`docs/USER_GUIDE.md`, "Planning an evaluation before the data"), open the document, and say which headings your funders or ministries expect and do not find. Every word is in `src/polisight/planning/wording.py`.
 
@@ -359,7 +370,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 
 Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 (`docs/SPEC_PHASE3.md`): milestones 15 to 18 are built, none is left. A correction followed (section 17): the labels of the figures no longer look like segments, and a figure given to the wrong group is refused. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
-Phase 4 is specified in `docs/SPEC_PHASE4.md` (approved with its defaults, 31 December 2026): plan an evaluation before the data (milestone 19), evidence along the theory of change (20), a review from another computer (21), Stata, SPSS, `.xls` and Parquet files, tables and charts to take away (22). Milestone 19 is built. A pause follows, to look at what two or three evaluators said (question P1): what stops them may change the order of the three others.
+Phase 4 is specified in `docs/SPEC_PHASE4.md` (approved with its defaults, 31 December 2026): plan an evaluation before the data (milestone 19), evidence along the theory of change (20), a review from another computer (21), Stata, SPSS, `.xls` and Parquet files, tables and charts to take away (22). Milestones 19 and 20 are built. The pause to look at what two or three evaluators said (question P1) is still to come: what stops them may change the order of the two others.
 
 The trials behind it found one weakness in the product: the smallest detectable effect of the advisor, for difference in differences and staggered entry, is too optimistic when an outcome moves slowly (share of studies that find it: 0.60 to 0.94 instead of 0.80, `docs/SPEC_PHASE4.md` section 1.2). No result depended on it. Corrected in milestone 19 (section 13.1).
 

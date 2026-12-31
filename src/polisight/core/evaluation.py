@@ -6,7 +6,7 @@ docs/SPEC_PHASE2.md, section 6. The evaluation matrix is derived from these
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -22,7 +22,10 @@ QuestionType = Literal[
     "value_for_money",
     "perception_and_experience",
     "persistence",
+    "mechanism",
 ]
+# What a type of question asks of the theory of change, and not of a method (docs/SPEC_PHASE4.md, section 5).
+MECHANISM = "mechanism"
 CRITERIA: tuple[str, ...] = (
     "relevance",
     "coherence",
@@ -51,10 +54,22 @@ class Link(_Model):
     assumption: dict[str, str] = {}
 
 
+class Factor(BaseModel):
+    """Something other than the policy that could explain what is observed."""
+
+    model_config = ConfigDict(extra="allow")        # the list was free before it received evidence
+    id: str = ""                    # F1, F2… in the order of the list when it is not given
+    text: dict[str, str] = {}
+
+
+def link_id(link: Link) -> str:
+    return f"{link.source}>{link.target}"
+
+
 class TheoryOfChange(_Model):
     nodes: list[Node] = []
     links: list[Link] = []
-    external_factors: list[dict[str, Any]] = []
+    external_factors: list[Factor] = []
 
     @model_validator(mode="after")
     def _graph(self) -> TheoryOfChange:
@@ -66,6 +81,12 @@ class TheoryOfChange(_Model):
                 raise ValueError(f"link {link.source} -> {link.target} names an undeclared node")
             if level[link.target] < level[link.source]:
                 raise ValueError(f"link {link.source} -> {link.target} goes back a level")
+        if len({link_id(link) for link in self.links}) != len(self.links):
+            raise ValueError("a link of the theory of change is declared once")
+        for number, factor in enumerate(self.external_factors, start=1):
+            factor.id = factor.id or f"F{number}"
+        if len({factor.id for factor in self.external_factors}) != len(self.external_factors):
+            raise ValueError("the factors outside the policy have identifiers of their own")
         # Links inside one level could still form a cycle.
         after: dict[str, set[str]] = {node: set() for node in level}
         for link in self.links:

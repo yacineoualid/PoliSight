@@ -143,6 +143,38 @@ Every figure of a plan is a projection. None appears among the results.
 with the nearest ones. Choose the unit you recognise, or say that there is none. Your decisions
 apply to the next run of the study, where they can still be corrected.
 
+## Saying how the policy works (analyst, reviewer)
+
+The tab *Policy and theory of change* draws the steps by which the policy is expected to work. An effect
+measured at the end does not say through which step it came. Evidence is placed on each link for that.
+
+- **The analyst** opens *Place a result here* on a link, chooses a result that a reviewer accepted (an effect, what a
+  document says, a theme of the contributions), says whether it is for the link, against it or does not settle it, and
+  why, in one sentence. A factor outside the policy receives evidence in the same way.
+- **The reviewer** accepts or rejects it. Only then does the state of the link change.
+
+A link has one of five states, and no score:
+
+- *Documented by accepted evidence*
+- *Accepted evidence goes against it*
+- *Accepted evidence points both ways*
+- *Examined, and not settled*
+- *Nobody has examined it*
+
+The links that nobody has examined come first in the table: they show where to look next.
+
+PoliSight refuses four things.
+
+- "No effect detected" cannot stand against a link: it does not mean that there is none.
+- An effect is that of the whole policy. It can speak for or against a link only when that link goes straight from what
+  the policy does to the outcome that was measured. Elsewhere, it can be placed without settling the link.
+- The same result cannot stand on every link of a path: what is seen at its end says nothing of its middle.
+- A sentence that states an effect needs a result that measures one.
+
+If a result changes or is no longer accepted, the evidence that rests on it falls. A question of the type
+*how it works, step by step* gets its text from the links: it is never surer than "with reservations", because no
+design has estimated a link.
+
 ## Reviewer
 
 The fourth filter of the method is yours: no finding is validated without you.

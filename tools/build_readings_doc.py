@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from polisight.readings.rules import KAPPA_ENOUGH, SCALE
+from polisight.readings.rules import KAPPA_ENOUGH, SCALE, T
 from polisight.readings.template import SECTIONS, TITLES, WORDED, points_by_kind, templates
 
 TARGET = Path(__file__).resolve().parents[1] / "docs" / "TEXTS_BY_QUESTION.md"
@@ -73,6 +73,29 @@ A model may choose one or two of them and word them for the policy; without a mo
 The evaluator has the whole list next to each question. In the last column, the text a point suits best comes
 first.
 """
+HOW_HEAD = """
+## How it works: the words of the theory of change
+
+A question on how the policy works is answered from the results that an analyst placed on the links of the
+theory of change and that a reviewer accepted. **No model words it**: these sentences are a closed list. A
+link has one of five states, and no count nor score. The scale stops at "With "
+                                                                        "reservations", since no design has
+estimated a link, and falls to "Fragile" as long as one of the links asked about is not documented.
+
+| Where | Sentence | In French |
+|---|---|---|
+"""
+HOW = {"how_supported": "a link that a result speaks for, and none against",
+       "how_contradicted": "a link that a result speaks against, and none for", "how_mixed": "a link with "
+                                                                                             "both",
+       "how_unsettled": "a link where results were placed and none settles it",
+       "how_unexamined": "a link on which nothing was accepted",
+       "how_supports": "a result placed for a link", "how_against": "a result placed against it",
+       "how_leaves": "a result that does not settle it", "how_factor_supports": "a factor outside the policy",
+       "how_factor_against": "a factor outside the policy", "how_factor_leaves": "a factor outside the "
+                                                                                 "policy",
+       "how_no_design": "how sure we are", "how_open": "how sure we are", "how_weak": "how sure we are",
+       "how_next": "what to look at next", "how_next_factor": "what to look at next"}
 PACK = """
 ## What a study pack may change
 
@@ -107,7 +130,9 @@ def build() -> str:
         own = [(f"`{name}`", t) for name, listed in template.cannot.by_method.items() for t in listed]
         rows += [(template.title["en"], name, t["en"], t["fr"])
                  for name, t in [*own, *(("any other", t) for t in template.cannot.always)]]
-    out += CANNOT_HEAD + _table(rows) + POINTS_HEAD
+    out += CANNOT_HEAD + _table(rows)
+    out += HOW_HEAD + _table([(where, T[key]["en"], T[key]["fr"]) for key, where in HOW.items()])
+    out += POINTS_HEAD
     titles = {t.id: t.title["en"] for t in templates()}
     for kind, listed in points_by_kind().items():
         out += f"\n### {KINDS[kind]}\n\n| Point | Question | In French | Used for |\n|---|---|---|---|\n"

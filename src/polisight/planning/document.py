@@ -84,6 +84,8 @@ def _judged(version: dict[str, Any], question: str, design: str, lang: str) -> t
     """Title, verdict and reasons of the design chosen for a question."""
     said = {d["design"]: d for d in version["advice"]["designs"]}
     asked = next((q for q in version["advice"]["questions"] if q["question"] == question), None)
+    if asked and asked["answerable"] and not asked["feasible"]:
+        return t("on_links", lang), "–", t("on_links_why", lang)
     if not design or design not in said:
         possible = bool(asked and asked["feasible"])
         return t("not_chosen" if possible else "no_design", lang), "–", "–"

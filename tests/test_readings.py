@@ -100,7 +100,7 @@ def answer_of(study: dict[str, Any], question: str) -> dict[str, Any]:
 def test_each_type_of_question_has_one_template() -> None:
     served = [q for t in templates() for q in t.questions]
     assert sorted(served) == sorted(get_args(QuestionType))
-    assert {t.id for t in templates()} == {"reached", "effect", "rule", "value", "voices"}
+    assert {t.id for t in templates()} == {"reached", "effect", "rule", "value", "voices", "how"}
 
 
 def test_every_sentence_exists_in_both_languages_with_the_same_blanks() -> None:
@@ -169,7 +169,9 @@ def test_each_question_has_its_text_without_a_model(reviewed: dict[str, dict[str
             assert {"brief", "certainty", "cannot", "next"} <= set(by_name) and "state" not in by_name
             assert by_name["brief"]["claims"] and by_name["certainty"]["reasons"]
         else:
-            assert by_name["state"]["items"] and not {"brief", "observed", "next"} & set(by_name)
+            # How a policy works: where to look for evidence is said before there is any.
+            told = {"brief", "observed", *(["next"] if reading["template"] != "how" else [])}
+            assert by_name["state"]["items"] and not told & set(by_name)
         assert all(s["by"] == "rules" for s in by_name.values())
         said = json.dumps(reading, ensure_ascii=False)
         assert not re.search(r"\{\w+\}", said), "a blank was not filled in"

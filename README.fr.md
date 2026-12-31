@@ -33,6 +33,7 @@ décideur.*
 | Est-elle efficace, et pour qui ? | Sept plans d'évaluation, de l'expérience randomisée à la série chronologique interrompue, sous un plan d'analyse verrouillé à l'avance |
 | Que changerait une autre règle ? | Qui entrerait, qui sortirait, et ce que cela coûterait |
 | Vaut-elle son coût ? | Coût-efficacité et coûts-avantages, à partir des coûts que vous déclarez |
+| Comment agit-elle, et quelle étape n'est pas étayée ? | La théorie du changement, avec les résultats acceptés placés sur chaque lien et ce que personne n'a examiné |
 | Que disent les lois et les rapports passés ? | Des réponses qui citent les documents, avec l'article et la page |
 | Qu'en disent les gens ? | Les thèmes des réponses ouvertes, avec une mesure de la confiance à accorder au codage |
 | Qu'est-ce que tout cela veut dire, en langage clair ? | Un texte pour chaque question, en français et en anglais, avec la confiance à lui accorder et ce qui ne peut pas être conclu |
@@ -263,6 +264,19 @@ coûts et les résultats, les documents et les voix.
 
 [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) (dans les deux langues) donne les modèles de texte,
 l'échelle et les points.
+
+### Dire comment la politique agit, étape par étape
+
+Un effet au bout d'un chemin ne dit pas par quelle étape il est passé. Des résultats acceptés sont placés sur
+chaque lien de la théorie du changement : en sa faveur, à son encontre ou sans conclure, avec une phrase qui dit
+pourquoi. Un relecteur décide.
+
+- **Un état, jamais une note** : étayé, contredit, dans les deux sens, sans conclusion, ou examiné par personne.
+- **Les autres explications** reçoivent des éléments de la même façon.
+- Un élément tombe avec le résultat sur lequel il repose. Aucun texte ne dit que la politique « a contribué » :
+  ces mots sont réservés à un effet mesuré.
+
+![Théorie du changement avec l'état de chaque lien, et les éléments qui y sont placés](docs/images/theory.png)
 
 ### Rapporter, et suivre
 
@@ -514,6 +528,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Avant les données, le conseil dit la même chose qu'avec elles, les tailles tiennent dans des études simulées, et un protocole scellé ne se modifie pas | `pytest -m planning` |
+| Un élément placé sur un lien de la théorie du changement n'est jamais formulé comme un effet, jamais noté, et tombe avec son résultat | `pytest -m theory` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
 | Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
 | Chaque question a son texte, aucun brouillon n'est montré avant d'être accepté, et un texte tombe avec ses résultats | `pytest -m readings` |
@@ -549,8 +564,8 @@ Chaque promesse est un test exécuté à chaque changement.
 Les trois phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, puis les
 textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
 synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Une
-quatrième phase a commencé par la préparation avant les données ; elle est dans le code, pas dans cette
-version. Trois vérifications n'ont pas encore été faites :
+quatrième phase a commencé : la préparation avant les données, et les éléments placés sur la théorie du
+changement. Elles sont dans le code, pas dans cette version. Trois vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
 - le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls

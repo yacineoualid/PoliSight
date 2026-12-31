@@ -21,6 +21,7 @@ from polisight.reports import charts, write_reviewed_reports
 from polisight.reports.build import build_report
 from polisight.reports.model import Figure, Heading, Report, Table
 from polisight.reports.questions import T
+from polisight.reports.theory import T as WITH_EVIDENCE
 from polisight.validation.checklist import CHECKLIST
 from polisight.validation.review import record_review, reviewed_findings, sign_off
 from tests.conftest import STUDIES
@@ -148,7 +149,8 @@ def test_the_state_of_a_question(studies: dict[str, dict[str, Any]]) -> None:
     rows = build_matrix(pack, load_registry(entry_points=[]), run)
     findings = json.loads((run / "exports" / "findings.json").read_text("utf-8"))["findings"]
     states = {a["question"]: a["state"] for a in by_question(pack, rows, findings)}
-    assert states == {"EQ1": "can_be_run", "EQ2": "awaiting", "EQ3": "unanswerable", "EQ4": "awaiting"}
+    assert states == {"EQ1": "can_be_run", "EQ2": "awaiting", "EQ3": "unanswerable", "EQ4": "awaiting",
+                      "EQ5": "can_be_run"}
     for status, state in (("validated", "answered"), ("not_credible", "not_credible"),
                           ("rejected", "not_retained")):
         changed = [{**f, "status": status} for f in findings]
@@ -169,9 +171,12 @@ def test_the_theory_of_change_is_drawn_whole() -> None:
 def test_the_diagram_has_its_table(studies: dict[str, dict[str, Any]]) -> None:
     study = studies["clean_air_regulation"]
     blocks = study["report"].blocks
-    at = next(i for i, b in enumerate(blocks) if isinstance(b, Figure) and b.caption == T["h_theory"][0])
+    at = next(i for i, b in enumerate(blocks) if isinstance(b, Figure)
+              and b.caption == WITH_EVIDENCE["h_theory"][0])
     table = blocks[at + 1]
     theory = study["pack"].evaluation.theory_of_change
-    assert isinstance(table, Table) and len(table.rows) >= len(theory.nodes)
+    assert isinstance(table, Table) and len(table.rows) == len(theory.links)
     said = " ".join(cell for row in table.rows for cell in row)
     assert all(link.assumption["en"] in said for link in theory.links if link.assumption)
+    # The study asks how the policy works: the state of each link is there, before any evidence.
+    assert said.count(WITH_EVIDENCE["unexamined"][0]) == len(theory.links)

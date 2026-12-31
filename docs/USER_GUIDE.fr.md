@@ -152,6 +152,38 @@ aucune unité sont listés avec les plus proches. Choisissez l'unité que vous r
 qu'il n'y en a pas. Vos décisions s'appliquent à la prochaine exécution de l'étude, où elles
 peuvent encore être corrigées.
 
+## Dire comment la politique agit (analyste, expert relecteur)
+
+L'onglet *Politique et théorie du changement* dessine les étapes par lesquelles la politique est censée agir. Un effet
+mesuré au bout ne dit pas par quelle étape il est passé. C'est pour cela que l'on place des éléments sur chaque lien.
+
+- **L'analyste** ouvre *Placer un résultat ici* sur un lien, choisit un résultat qu'un relecteur a accepté (un effet, ce
+  que dit un document, un thème des contributions), indique s'il est en faveur du lien, à son encontre ou sans conclure,
+  et pourquoi, en une phrase. Un facteur extérieur à la politique reçoit des éléments de la même façon.
+- **Le relecteur** l'accepte ou le rejette. L'état du lien ne change qu'à ce moment.
+
+Un lien a l'un de cinq états, et aucune note :
+
+- *Étayé par des éléments validés*
+- *Des éléments validés vont à son encontre*
+- *Des éléments validés vont dans les deux sens*
+- *Examiné, sans conclusion*
+- *Personne ne l'a examiné*
+
+Les liens que personne n'a examinés viennent en tête du tableau : ils montrent où chercher ensuite.
+
+PoliSight refuse quatre choses.
+
+- « Aucun effet détecté » ne peut pas aller à l'encontre d'un lien : cela ne veut pas dire qu'il n'y en a pas.
+- Un effet est celui de toute la politique. Il ne peut parler en faveur d'un lien, ou à son encontre, que si ce lien va
+  directement de ce que fait la politique au résultat mesuré. Ailleurs, on peut le placer sans conclure.
+- Le même résultat ne peut pas figurer sur tous les liens d'un chemin : ce que l'on observe au bout ne dit rien du milieu.
+- Une phrase qui énonce un effet demande un résultat qui en mesure un.
+
+Si un résultat change ou n'est plus accepté, l'élément qui repose sur lui tombe. Une question du type
+*comment elle agit, étape par étape* tire son texte des liens : elle n'est jamais plus sûre que « avec des réserves »,
+car aucune méthode n'a estimé un lien.
+
 ## Expert relecteur
 
 Le quatrième filtre de la méthode est le vôtre : aucun constat n'est validé

@@ -132,7 +132,7 @@ export interface AskedFile { file: string; shape: string; description: string; h
                              missing: { roles: string[]; questions: string[] }[] }
 export interface PlanningState {
   versions: { id: string; name: Localised; data: AskedFile[]; advice: { if: Localised; designs: PlannedDesign[]; sizes: SizeFound[]; unanswerable: string[];
-    questions: { question: string; text: Localised; type: string; feasible: { design: string; verdict: string }[]; not_feasible: { design: string; reason: Localised; remedy: Said; time: Said }[] }[] } }[];
+    questions: { question: string; text: Localised; type: string; answerable: boolean; feasible: { design: string; verdict: string }[]; not_feasible: { design: string; reason: Localised; remedy: Said; time: Said }[] }[] } }[];
   retained: string; open: { id: string; about: string; text: Localised; blocking: boolean }[]; changed: boolean;
   seals: { number: number; at: string; by: string; hash: string; reason: string }[];
 }
@@ -230,7 +230,17 @@ export interface PolicyIntake {
 }
 export interface Theory {
   nodes: { id: string; level: "input" | "activity" | "output" | "outcome" | "impact"; text: Localised }[];
-  links: { source: string; target: string; assumption: Localised }[]; external_factors: { text: Localised }[];
+  links: { source: string; target: string; assumption: Localised }[]; external_factors: { id: string; text: Localised }[];
+}
+/** The theory of change with what a reviewer accepted on each link: states of a closed list, never a score. */
+export type LinkState = "unexamined" | "contradicted" | "mixed" | "unsettled" | "supported";
+export interface PlacedEvidence {
+  id: string; target: string; finding: string; says: string; why: Partial<Localised>; by: string; at: string; state: string; reviewer: string; comment: string;
+  mention: Localised; certainty: Partial<Localised>;
+}
+export interface TheoryState {
+  theory: Theory; links: Record<string, LinkState>; factors: Record<string, LinkState>; steps: Record<string, { state: string; findings: string[] }>;
+  evidence: PlacedEvidence[]; alone: string[]; findings: { id: string; statement: Localised; kind: string; detected: boolean | null; settles: string[] | null }[]; states: LinkState[]; says: string[];
 }
 /** A recommendation that is followed up, as it stands, with every change made to it. */
 export interface Followed {
@@ -355,6 +365,9 @@ export const api = {
   planningWords: () => call<{ roles: Record<string, string[]>; versions: number; pdf: boolean }>("GET", "/api/planning/vocabulary"),
   planning: (draft: number) => call<PlanningState>("GET", `/api/drafts/${draft}/planning`),
   sealProtocol: (draft: number, reason: string) => call<{ seal: { number: number } }>("POST", `/api/drafts/${draft}/protocol`, { reason }),
+  theory: (run: number) => call<TheoryState>("GET", `/api/runs/${run}/theory`),
+  placeEvidence: (run: number, body: { target: string; finding: string; says: string; why: Partial<Localised> }) => call<{ id: string }>("POST", `/api/runs/${run}/theory`, body),
+  actOnEvidence: (run: number, id: string, action: "accept" | "reject" | "withdraw") => call<{ ok: boolean }>("POST", `/api/runs/${run}/theory/${id}/${action}`, {}),
   sinceProtocol: (run: number) => call<SinceProtocol>("GET", `/api/runs/${run}/protocol`),
   library: (run: number) => call<LibraryState>("GET", `/api/runs/${run}/library`),
   addDocument: (run: number, file: File) => send<{ id: string }>(`/api/runs/${run}/library/files`, file),

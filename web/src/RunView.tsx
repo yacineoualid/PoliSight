@@ -1022,7 +1022,7 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
             { name: data.same_person.people.join(", "), n: data.same_person.findings.length, total: data.same_person.accepted })}</p>}
           {current === "overview" && <OverviewTab run={run} overview={data} />}
           {current === "questions" && <QuestionsTab run={run} me={me} />}
-          {current === "policy" && <PolicyTab run={run} />}
+          {current === "policy" && <PolicyTab run={run} me={me} />}
           {current === "quality" && <QualityTab run={run} overview={data} />}
           {current === "structure" && <StructureTab run={run} overview={data} />}
           {current === "atypical" && <AtypicalTab run={run} overview={data} />}

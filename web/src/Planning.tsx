@@ -190,7 +190,7 @@ export function DesignsStep(props: Props) {
           const mine = version.chosen[q.question] ?? "", said_ = design(mine);
           return (
             <article key={q.question} className="card nested" data-testid={`planned-${q.question}`}><p><strong>{q.question}.</strong> {pick(q.text)}</p>
-              {q.feasible.length === 0 ? <p><Badge tone="rejected">{t("noDesign")}</Badge></p> : <Field label={t("designChosen")}><select name={`design-${q.question}`} value={mine} onChange={(e) => pickDesign(q.question, e.target.value)}><option value="">{t("choose")}</option>
+              {q.feasible.length === 0 ? <p>{q.answerable ? t("onLinks") : <Badge tone="rejected">{t("noDesign")}</Badge>}</p> : <Field label={t("designChosen")}><select name={`design-${q.question}`} value={mine} onChange={(e) => pickDesign(q.question, e.target.value)}><option value="">{t("choose")}</option>
                 {q.feasible.map((d) => <option key={d.design} value={d.design}>{pick(design(d.design)?.title)} ({tk("verdict_", d.verdict)})</option>)}</select></Field>}
               {said_ && <><p><Badge tone={TONE[said_.verdict] ?? "neutral"}>{tk("verdict_", said_.verdict)}</Badge> {pick(said_.reason)}</p>
                 {said_.conditions.length > 0 && <ul>{said_.conditions.map((c) => <li key={c.row}>{pick(c.text)} {c.time.en && <em>{pick(c.time as Localised)}</em>}</li>)}</ul>}</>}

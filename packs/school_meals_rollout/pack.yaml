@@ -102,6 +102,9 @@ evaluation:
     links:
       - {source: A1, target: P1}
       - {source: P1, target: R1, assumption: {en: The meal is a reason to come to school}}
+    external_factors:
+      - id: F1
+        text: {en: School buses were reorganised in some districts, fr: Les transports scolaires ont été réorganisés dans certains districts}
   indicators:
     - {id: IND1, label: {en: attendance rate, fr: taux de présence}, dataset: schools_by_year, variable: attendance_rate_pct,
        unit: "%", direction: increase}
@@ -128,6 +131,12 @@ evaluation:
         en: "What does one point of attendance cost, and is it worth it?"
         fr: "Combien coûte un point de présence, et cela en vaut-il la peine ?"
       primary_outcome: IND1
+    - id: EQ5
+      criterion: effectiveness
+      type: mechanism
+      text:
+        en: "How would the meals bring pupils to school?"
+        fr: "Par quel chemin les repas feraient-ils venir les élèves ?"
 
 # Figures that a cost analysis needs. All are invented for this fictional case.
 economics:

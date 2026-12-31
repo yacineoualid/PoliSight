@@ -1,0 +1,15 @@
+id: how
+version: 1
+questions: [mechanism]
+title: {en: How it works, fr: Comment cela fonctionne}
+# The words of this template are a closed list (`how_…` in `sentences.yaml`): no model writes them again.
+worded: false
+brief: the state of each link of the theory of change
+observed: what each accepted result says of a link, or of a factor outside the policy
+max_observed: 6
+cannot:
+  always:
+    - en: This describes how well each step is documented. It does not measure an effect of the policy.
+      fr: Ceci décrit à quel point chaque étape est étayée. Cela ne mesure pas un effet de la politique.
+    - en: What is seen at the end of a path says nothing of its middle.
+      fr: Ce que l'on observe au bout d'un chemin ne dit rien de son milieu.

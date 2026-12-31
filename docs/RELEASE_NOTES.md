@@ -12,6 +12,9 @@ data stay there. This version also helps before there are any data.
 - **Plan an evaluation before the data**: compare up to four ways of doing it, see which designs are possible, how many
   units are needed and which data to ask for. The protocol is a Word, HTML or PDF document, sealed with its hash and its
   time. When the data arrive, the report says what changed since.
+- **Say how the policy works, step by step**: accepted results are placed on each link of the theory of change, for it,
+  against it or without settling it. The links that nobody has examined come first. It is a state, never a score, and
+  never the claim of an effect.
 - **The smallest detectable effect is corrected** for difference in differences and staggered entry. It was too
   optimistic when an outcome changes slowly from one period to the next, and too cautious when it does not. No estimate
   and no verdict changes.

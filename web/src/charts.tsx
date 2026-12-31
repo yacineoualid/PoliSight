@@ -319,9 +319,12 @@ const wrapped = (text: string, width = 24, lines = 5): string[] => {
 };
 
 /** Theory of change: a column per level, a box per element, an arrow per link. The table below it holds every word. */
-export function TheoryChart({ title, subtitle, theory }: { title: string; subtitle: string; theory: Theory }) {
+/** The sign on a link, by state. With its dashes, it says the state without the colour. */
+export const SIGN: Record<string, string> = { supported: "+", contradicted: "\u2212", mixed: "\u00b1", unsettled: "?", unexamined: "" };
+
+export function TheoryChart({ title, subtitle, theory, states }: { title: string; subtitle: string; theory: Theory; states?: Record<string, string> }) {
   const { t, pick } = useI18n();
-  const box = 172, gap = 44, top = 40, line = 15;
+  const box = 172, gap = states ? 66 : 44, top = 40, line = 15;      // room for the sign on a link
   const columns = LEVELS.map((level) => ({ level, nodes: theory.nodes.filter((node) => node.level === level) }))
     .filter((column) => column.nodes.length > 0);
   const texts = new Map(theory.nodes.map((node) => [node.id, wrapped(pick(node.text))]));
@@ -346,13 +349,21 @@ export function TheoryChart({ title, subtitle, theory }: { title: string; subtit
     <Frame title={title} subtitle={subtitle}>
       <div className="plot wide">
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} style={{ minWidth: Math.min(width, 640) }}>
-          <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
             <path d="M0,0 L8,4 L0,8 z" className="arrow-head" /></marker></defs>
           {columns.map((column, index) => (
             <text key={column.level} x={12 + index * (box + gap) + box / 2} y={20} textAnchor="middle" className="tick strong">
               {t(`level_${column.level}`)}</text>))}
-          {theory.links.map((link) => (
-            <path key={`${link.source}-${link.target}`} d={path(link.source, link.target)} className="link" markerEnd="url(#arrow)" />))}
+          {theory.links.map((link) => {
+            const state = states?.[`${link.source}>${link.target}`], a = place.get(link.source), b = place.get(link.target);
+            const inside = a?.column === b?.column, x = (a?.x ?? 0) + box + (inside ? 20 : gap / 2);
+            const y = ((a?.y ?? 0) + tall(link.source) / 2 + (b?.y ?? 0) + tall(link.target) / 2) / 2;
+            return (
+              <g key={`${link.source}-${link.target}`} data-state={state}>
+                <path d={path(link.source, link.target)} className={`link link-${state ?? "plain"}`} markerEnd="url(#arrow)" />
+                {state && SIGN[state] && <><circle cx={x} cy={y} r={9} className={`sign sign-${state}`} /><text x={x} y={y + 5} textAnchor="middle" className={`sign-text sign-${state}`}>{SIGN[state]}</text></>}
+              </g>);
+          })}
           {theory.nodes.map((node) => {
             const at = place.get(node.id);
             return at && (

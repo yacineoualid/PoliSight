@@ -8,7 +8,8 @@
 //     POLISIGHT_ASSISTANT_URL=<address that the assistant prints> node web/e2e/screenshots.cjs docs/images
 //
 // The reviewer accepts every finding of the first instance and signs off, so that the
-// decision-maker's view can be shown. Use throwaway demonstration instances. The model is a real one, on this
+// decision-maker's view can be shown. `POLISIGHT_ONLY=theory` or `planning` takes one picture on the second instance: the
+// picture of the theory of change is taken on `clean_air_regulation`, where a document says something of a link. Use throwaway demonstration instances. The model is a real one, on this
 // computer: the texts of the pictures are what it wrote, read before they are published. Without a model, or without
 // the assistant, their pictures are not taken.
 const { chromium } = require("playwright");
@@ -73,6 +74,43 @@ async function planning(page, shot) {
   await shot("planning");
 }
 
+/** Accepted results placed on the links of the theory of change, then the drawing with its signs. What a document says is
+ * placed on the first link that has an assumption; the effect, on the link before its outcome, which it cannot settle. */
+async function theory(page, shot) {
+  const post = (path, data = {}) => page.request.post(`${SECOND}/api/runs/1/${path}`, { headers: HEADERS, data });
+  await signIn(page, SECOND, "analyst");
+  const { findings, theory: declared } = await (await page.request.get(`${SECOND}/api/runs/1/theory`)).json();
+  const effect = findings.find((f) => f.detected), said = findings.find((f) => f.settles === null), placed = [];
+  const last = declared.links.find((l) => declared.nodes.find((n) => n.id === l.target).indicator), first = declared.links.find((l) => l.assumption.en);
+  const place = async (link, finding, says, why) => { const { id } = await (await post("theory", { target: `${link.source}>${link.target}`, finding: finding.id, says, why })).json(); placed.push(id); };
+  if (said) await place(first, said, "supports", { en: "The decree names the authority that carries out the controls" });
+  if (effect) await place(last, effect, "unsettled", { en: "An effect was detected at the end, and it is that of the whole policy" });
+  await signOut(page);
+  await signIn(page, SECOND, "reviewer");
+  for (const id of placed) await post(`theory/${id}/accept`);
+  await openRun(page, "policy", '[data-testid="evidence"][data-state="accepted"]');
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('[data-testid="theory"]').getBoundingClientRect().top + window.scrollY - 76));
+  await page.waitForTimeout(200);
+  await shot("theory");
+  await signOut(page);
+}
+
+/** The analyses of the second instance run and accepted, through its routes: for a single picture. */
+async function prepared(page) {
+  const run = `${SECOND}/api/runs/1`, post = (path, data = {}) => page.request.post(`${run}/${path}`, { headers: HEADERS, data });
+  await signIn(page, SECOND, "analyst");
+  const { entries, lock } = await (await page.request.get(`${run}/plan`)).json();
+  const { job } = lock ? {} : await (await post("plan", { entries: entries.filter((e) => e.method.startsWith("impact.")) })).json();
+  while (job && ["queued", "running"].includes((await (await page.request.get(`${SECOND}/api/jobs/${job}`)).json()).status)) await page.waitForTimeout(500);
+  await signOut(page);
+  await signIn(page, SECOND, "reviewer");
+  const doc = await (await page.request.get(`${run}/findings`)).json();
+  const checklist = Object.fromEntries(Object.keys(doc.checklist ?? {}).map((item) => [item, { answer: "yes" }]));
+  for (const finding of doc.findings.filter((f) => f.status === "candidate")) await post(`findings/${finding.id}/review`, { decision: "accepted", comment: "", name: "", ...(finding.impact ? { checklist } : {}) });
+  await post("signoff");
+  await signOut(page);
+}
+
 (async () => {
   if (!PASSWORD) throw new Error("set POLISIGHT_PASSWORD to the password of the demonstration accounts");
   const browser = await chromium.launch();
@@ -85,6 +123,11 @@ async function planning(page, shot) {
   if (process.env.POLISIGHT_ONLY === "planning") {
     await signIn(page, SECOND, "analyst");
     await planning(page, shot);
+    return browser.close();
+  }
+  if (process.env.POLISIGHT_ONLY === "theory") {
+    await prepared(page);
+    await theory(page, shot);
     return browser.close();
   }
   await signIn(page, FIRST, "analyst");
@@ -167,6 +210,7 @@ async function planning(page, shot) {
   }
   await page.request.post(`${SECOND}/api/runs/1/signoff`, { headers: HEADERS });
   await signOut(page);
+  await theory(page, shot);
   const toQuestion = () => page.evaluate((card) => window.scrollTo(0, document.querySelector(card).getBoundingClientRect().top + window.scrollY - 76), QUESTION);
   await page.setViewportSize({ width: 1280, height: 1000 });
   if (MODEL_URL && MODEL) {

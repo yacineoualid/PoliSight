@@ -46,6 +46,7 @@ class Template(_Model):
     brief: str
     observed: str
     max_observed: int = Field(ge=1, le=6)
+    worded: bool = True                         # whether a local model may word it
     cannot: Cannot
 
 

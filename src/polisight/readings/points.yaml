@@ -16,7 +16,7 @@ any:
       en: Do women and men, territories or income groups gain from it in the same way?
       fr: Les femmes et les hommes, les territoires ou les groupes de revenu en bénéficient-ils de la même façon ?
   - id: same_time
-    for: [effect]
+    for: [effect, how]
     title: {en: Other changes, fr: Autres changements}
     text:
       en: What else changed at the same time, for the same people or places?
@@ -34,7 +34,7 @@ any:
       en: Which costs or benefits are borne by others and appear in no account?
       fr: Quels coûts ou quels avantages sont supportés par d'autres et ne figurent dans aucun compte ?
   - id: practice
-    for: [voices]
+    for: [voices, how]
     title: {en: Text and practice, fr: Texte et pratique}
     text:
       en: Is what the text provides for done in the same way everywhere?

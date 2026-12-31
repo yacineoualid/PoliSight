@@ -6,7 +6,7 @@ import csv
 import io
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +15,13 @@ from pydantic import BaseModel, Field
 
 from polisight.core.pack import Pack
 from polisight.evaluation.answers import answers_of
+from polisight.evaluation.theory import SAYS, TheoryError, decide, place, settles, theory_view, withdraw
+from polisight.evaluation.theory import STATES as THEORY_STATES
 from polisight.llm.client import LLMConfig
 from polisight.llm.generate import released_drafts
 from polisight.methods.registry import load_registry
+from polisight.readings.how import own_step
+from polisight.readings.rules import SCALE, mentions
 from polisight.reports.strings import LANGUAGES
 from polisight.store.db import Database, Run, User, holds
 from polisight.store.recommendations import STATUSES, FollowUpError, change, listed, open_recommendation
@@ -70,6 +74,22 @@ def _cell(value: object) -> str:
     return f"'{text}" if text[:1] in "=+-@\t\r" and text else text
 
 
+class EvidenceBody(BaseModel):
+    target: str = Field(max_length=200)
+    finding: str = Field(max_length=40)
+    says: str
+    why: dict[str, str]
+
+
+class EvidenceDecision(BaseModel):
+    comment: str = ""
+
+
+def _advised(run_dir: Path) -> list[dict[str, Any]]:
+    path = run_dir / "evaluation" / "advice.json"
+    return list(json.loads(path.read_text(encoding="utf-8"))["designs"]) if path.is_file() else []
+
+
 def add_study_views(app: FastAPI, tools: Tools) -> None:
     db, everyone = tools.db, tools.require(*tools.study_roles)
 
@@ -101,6 +121,75 @@ def add_study_views(app: FastAPI, tools: Tools) -> None:
                 outcome["label"] = indicator.label or {"en": indicator.variable}
                 outcome["unit"] = indicator.unit
         return {"policy": policy, "theory": theory, "questions": answers}
+
+    # ---- evidence along the theory of change ----------------------------------------
+
+    @app.get("/api/runs/{run_pk}/theory")
+    def theory(run_pk: int, user: User = Depends(everyone)) -> dict[str, Any]:
+        """The state of each link, factor and step. A decision-maker reads accepted evidence only."""
+        run = tools.get_run(run_pk, user, "theory")
+        directory, pack = Path(run.directory), tools.pack_of(run)
+        findings = reviewed_findings(directory)["findings"]
+        view = theory_view(pack, directory, findings)
+        inside = user.role != "decision_maker"
+        by_id = {f["id"]: f for f in findings}
+        sure = {d["design"]: d["verdict"] for d in _advised(directory)}
+        shown = []
+        for item in view.evidence:
+            if item.state != "accepted" and not inside:
+                continue
+            finding = by_id.get(item.finding)
+            step = own_step(finding, sure, by_id) if finding else None
+            shown.append({**{k: v for k, v in asdict(item).items() if k != "content"},
+                          "mention": {lang: mentions([item.finding], by_id, lang) for lang in LANGUAGES},
+                          "certainty": SCALE[step][1] if step else {}})
+        usable = [{"id": f["id"], "statement": f["statement"]["text"], "kind": f["kind"],
+                   "detected": f["impact"]["detected"] if f.get("impact") else None,
+                   "settles": settles(f, pack)}
+                  for f in findings if f["status"] == "validated"] if inside else []
+        return {"theory": pack.evaluation.theory_of_change.model_dump(mode="json"), "links": view.links,
+                "factors": view.factors, "steps": view.steps, "evidence": shown, "alone": view.alone,
+                "findings": usable, "states": list(THEORY_STATES), "says": list(SAYS)}
+
+    @app.post("/api/runs/{run_pk}/theory")
+    def place_evidence(run_pk: int, body: EvidenceBody, user: User = Depends(tools.require("analyst"))
+                       ) -> dict[str, str]:
+        """An analyst says what an accepted result means for a link. It waits for a reviewer."""
+        run = tools.get_run(run_pk, user, "theory")
+        directory = Path(run.directory)
+        try:
+            name = place(directory, tools.pack_of(run), reviewed_findings(directory)["findings"],
+                         target=body.target, finding=body.finding, says=body.says, why=body.why,
+                         by=user.username)
+        except TheoryError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        db.audit(user.username, user.role, "evidence_placed", study_id=run.study_id, run_pk=run.id,
+                 evidence=name, target=body.target, finding=body.finding, says=body.says)
+        return {"id": name}
+
+    @app.post("/api/runs/{run_pk}/theory/{name}/{action}")
+    def act_on_evidence(run_pk: int, name: str, action: str, body: EvidenceDecision,
+                        user: User = Depends(tools.require("analyst", "reviewer"))) -> dict[str, bool]:
+        """A reviewer accepts or rejects a piece of evidence; an analyst withdraws it."""
+        role = {"accept": "reviewer", "reject": "reviewer", "withdraw": "analyst"}.get(action)
+        if role is None:
+            raise HTTPException(404, "no such action")
+        if not holds(user.role, role):
+            raise HTTPException(403, "a reviewer decides on evidence, and an analyst withdraws it")
+        run = tools.get_run(run_pk, user, "theory")
+        directory = Path(run.directory)
+        findings = reviewed_findings(directory)["findings"]
+        try:
+            if action == "withdraw":
+                withdraw(directory, findings, name, user.username)
+            else:
+                decide(directory, findings, name, f"{action}ed", user.username, comment=body.comment)
+        except TheoryError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        tools.refresh(run)                  # accepted evidence is part of the reports after review
+        db.audit(user.username, user.role, f"evidence_{action}", study_id=run.study_id, run_pk=run.id,
+                 evidence=name)
+        return {"ok": True}
 
     # ---- recommendations ----------------------------------------------------------
 
