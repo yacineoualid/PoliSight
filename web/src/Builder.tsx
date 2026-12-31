@@ -2,11 +2,14 @@
 import { useState, type ReactNode } from "react";
 import { api, type ColumnInfo, type DraftColumn, type DraftContent, type DraftTable, type FileInfo, type Lang, type Localised, type Proposal, type Vocabulary } from "./api";
 import { useI18n } from "./i18n";
+import { DesignsStep, ExpectedStep, ProtocolStep } from "./Planning";
 import { RuleEditor, type RuleTree } from "./rules";
 import { Async, Badge, DataTable, useLoad } from "./ui";
 
-const STEPS = ["policy", "files", "columns", "questions", "check"] as const;
-type Step = (typeof STEPS)[number];
+const WITH_DATA = ["policy", "files", "columns", "questions", "check"] as const, PLANNED = ["policy", "expected", "questions", "designs", "protocol"] as const;
+type Step = (typeof WITH_DATA)[number] | (typeof PLANNED)[number];
+/** A planned study has its own steps, until its data arrive: the usual ones then follow. */
+const stepsOf = (content: DraftContent): readonly Step[] => !content.planning ? WITH_DATA : content.tables ? [...PLANNED, "files", "columns", "check"] : PLANNED;
 const SHAPES = ["register", "linked", "unit_panel", "place_panel", "time_series", "survey", "contributions"] as const;
 const PERIODIC = ["unit_panel", "place_panel", "time_series"];
 // When a column was recorded, for the roles that leave no doubt.
@@ -19,13 +22,13 @@ type Policy = Record<string, unknown> & {
   assignment?: Record<string, unknown> & { mechanism?: string }; applies_to?: { level: string; eligibility?: { text?: Localised; rule?: RuleTree } };
   objectives?: { id: string; text: Localised }[]; intended_outcomes?: { id: string; text: Localised; direction: string }[];
 };
-interface Common { content: DraftContent; set: (next: DraftContent) => void; vocabulary: Vocabulary; draft: number; files: FileInfo[]; reload: () => void }
+export interface Common { content: DraftContent; set: (next: DraftContent) => void; vocabulary: Vocabulary; draft: number; files: FileInfo[]; reload: () => void }
 
-const Field = ({ label, children, help }: { label: string; children: ReactNode; help?: string }) =>
+export const Field = ({ label, children, help }: { label: string; children: ReactNode; help?: string }) =>
   <label>{label}{children}{help && <small>{help}</small>}</label>;
 
 /** A list of short declarations, one line each, that can be added and removed. */
-function Lines<T>({ title, items, make, add, onChange, children, testid }:
+export function Lines<T>({ title, items, make, add, onChange, children, testid }:
   { title: string; items: T[]; make: () => T; add: string; onChange: (items: T[]) => void; children: (item: T, change: (patch: Partial<T>) => void) => ReactNode; testid?: string }) {
   const { t } = useI18n();
   return (
@@ -41,20 +44,49 @@ function Lines<T>({ title, items, make, add, onChange, children, testid }:
 }
 
 /** What a field shows: the text in the language of the interface, or the English one. */
-const said = (text: Localised | undefined, lang: Lang): string => text?.[lang] ?? text?.en ?? "";
+export const said = (text: Localised | undefined, lang: Lang): string => text?.[lang] ?? text?.en ?? "";
 
 /** English is always there. A text written in French first stands for both until English is written. */
-const write = (text: Localised | undefined, lang: Lang, value: string): Localised => {
+export const write = (text: Localised | undefined, lang: Lang, value: string): Localised => {
   const borrowed = text?.fr !== undefined && text.en === text.fr;
   if (lang === "en") return borrowed || text?.fr === undefined ? { en: value } : { en: value, fr: text.fr };
   return { en: text?.en && !borrowed ? text.en : value, fr: value };
 };
 
-const nextId = (prefix: string, items: { id: string }[]) => {
+export const nextId = (prefix: string, items: { id: string }[]) => {
   let number = items.length + 1;
   while (items.some((item) => item.id === `${prefix}${number}`)) number += 1;
   return `${prefix}${number}`;
 };
+
+/** What is asked of each way of deciding who receives the policy. */
+export const assignedBy = (next: string): Record<string, unknown> & { mechanism: string } => ({ mechanism: next,
+  ...(next === "randomised" ? { randomisation: { level: "unit", compliance: "full" } } : {}),
+  ...(next === "threshold" ? { threshold: { running_variable: "", cutoff: 0, side: "below" } } : {}),
+  ...(next === "phased_rollout" ? { rollout: { level: "place", order_decided_by: "unknown" } } : {}) });
+
+export function AssignmentDetail({ assignment, detail }: { assignment: Record<string, unknown> & { mechanism?: string }; detail: (name: string, patch: Record<string, unknown>) => void }) {
+  const { t, tk } = useI18n();
+  const mechanism = assignment.mechanism ?? "undeclared";
+  const threshold = (assignment.threshold ?? {}) as { running_variable?: string; cutoff?: number; side?: string; compliance?: string };
+  const lottery = (assignment.randomisation ?? {}) as { level?: string; compliance?: string };
+  const rollout = (assignment.rollout ?? {}) as { level?: string; order_decided_by?: string };
+  return (
+    <>
+      {mechanism === "randomised" && <div className="row">
+        <Field label={t("drawnBy")}><select value={lottery.level} onChange={(e) => detail("randomisation", { level: e.target.value })}><option value="unit">{t("unitByUnit")}</option><option value="cluster">{t("byGroup")}</option></select></Field>
+        <Field label={t("compliance")}><select value={lottery.compliance} onChange={(e) => detail("randomisation", { compliance: e.target.value })}><option value="full">{t("complianceFull")}</option><option value="partial">{t("compliancePartial")}</option></select></Field></div>}
+      {mechanism === "threshold" && <div className="row">
+        <Field label={t("runningVariable")}><input list="variables" value={threshold.running_variable ?? ""} onChange={(e) => detail("threshold", { running_variable: e.target.value })} /></Field>
+        <Field label={t("cutoff")}><input inputMode="decimal" defaultValue={threshold.cutoff ?? ""} onBlur={(e) => detail("threshold", { cutoff: Number(e.target.value) })} /></Field>
+        <Field label={t("entitledSide")}><select value={threshold.side} onChange={(e) => detail("threshold", { side: e.target.value })}><option value="below">{t("below")}</option><option value="above">{t("above")}</option></select></Field>
+        <Field label={t("ruleRespected")}><select value={threshold.compliance ?? "full"} onChange={(e) => detail("threshold", { compliance: e.target.value })}><option value="full">{t("complianceFull")}</option><option value="partial">{t("compliancePartial")}</option></select></Field></div>}
+      {mechanism === "phased_rollout" && <div className="row"><Field label={t("phasedBy")}><select value={rollout.level} onChange={(e) => detail("rollout", { level: e.target.value })}>
+        <option value="place">{t("placeByPlace")}</option><option value="unit">{t("unitByUnit")}</option></select></Field><Field label={t("orderDecided")}><select value={rollout.order_decided_by} onChange={(e) => detail("rollout", { order_decided_by: e.target.value })}>
+        {["lottery", "criteria", "convenience", "unknown"].map((name) => <option key={name} value={name}>{tk("order_", name)}</option>)}</select></Field></div>}
+    </>
+  );
+}
 
 // ---- 1. the policy -------------------------------------------------------------------
 
@@ -67,10 +99,7 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
   const put = (patch: Partial<Policy>) => set({ ...content, policy: { ...policy, ...patch } });
   const timing = policy.timing ?? {}, assignment = policy.assignment ?? {};
   const mechanism = assignment.mechanism ?? "undeclared";
-  const assign = (next: string) => put({ ...(policy.applies_to ? { applies_to: { ...policy.applies_to, level: LEVEL[next] ?? "unit" } } : {}), assignment: { mechanism: next,
-    ...(next === "randomised" ? { randomisation: { level: "unit", compliance: "full" } } : {}),
-    ...(next === "threshold" ? { threshold: { running_variable: "", cutoff: 0, side: "below" } } : {}),
-    ...(next === "phased_rollout" ? { rollout: { level: "place", order_decided_by: "unknown" } } : {}) } });
+  const assign = (next: string) => put({ ...(policy.applies_to ? { applies_to: { ...policy.applies_to, level: LEVEL[next] ?? "unit" } } : {}), assignment: assignedBy(next) });
   const detail = (name: string, patch: Record<string, unknown>) =>
     put({ assignment: { ...assignment, [name]: { ...(assignment[name] as object), ...patch } } });
   const accept = (item: Proposal) => {
@@ -82,9 +111,6 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
     else if (item.field === "threshold.cutoff") put({ assignment: { mechanism: "threshold", threshold: { running_variable: "", side: "below", ...(assignment.threshold as object), cutoff: Number(item.value) } } });
     setProposals((now) => now?.filter((x) => x !== item) ?? null);
   };
-  const threshold = (assignment.threshold ?? {}) as { running_variable?: string; cutoff?: number; side?: string };
-  const lottery = (assignment.randomisation ?? {}) as { level?: string; compliance?: string };
-  const rollout = (assignment.rollout ?? {}) as { level?: string; order_decided_by?: string };
   return (
     <section className="card form" data-testid="step-policy">
       <h2>{t("step_policy")}</h2><p className="muted">{t("policyHelp")}</p>
@@ -108,18 +134,10 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
           <input type="date" name={name} value={timing[name] ?? ""} onChange={(e) => { const next = { ...timing, [name]: e.target.value }; if (!e.target.value) delete next[name]; put({ timing: next }); }} /></Field>))}</div>
       <Field label={t("policyCovers")}><input name="covers" value={said(policy.applies_to?.eligibility?.text, lang)} maxLength={600}
         onChange={(e) => put({ applies_to: { level: LEVEL[mechanism] ?? "unit", eligibility: { ...policy.applies_to?.eligibility, text: write(policy.applies_to?.eligibility?.text, lang, e.target.value) } } })} /></Field>
-      <Field label={t("assignment")} help={t("assignmentHelp")}><select name="mechanism" value={mechanism} onChange={(e) => assign(e.target.value)}>
+      {content.planning && !content.tables && <p className="note">{t("assignedByVersion")}</p>}
+      {(!content.planning || content.tables) && <><Field label={t("assignment")} help={t("assignmentHelp")}><select name="mechanism" value={mechanism} onChange={(e) => assign(e.target.value)}>
         {vocabulary.mechanisms.map((name) => <option key={name} value={name}>{name === "undeclared" ? t("undeclared") : tk("assigned_", name)}</option>)}</select></Field>
-      {mechanism === "randomised" && <div className="row">
-        <Field label={t("drawnBy")}><select value={lottery.level} onChange={(e) => detail("randomisation", { level: e.target.value })}><option value="unit">{t("unitByUnit")}</option><option value="cluster">{t("byGroup")}</option></select></Field>
-        <Field label={t("compliance")}><select value={lottery.compliance} onChange={(e) => detail("randomisation", { compliance: e.target.value })}><option value="full">{t("complianceFull")}</option><option value="partial">{t("compliancePartial")}</option></select></Field></div>}
-      {mechanism === "threshold" && <div className="row">
-        <Field label={t("runningVariable")}><input list="variables" value={threshold.running_variable ?? ""} onChange={(e) => detail("threshold", { running_variable: e.target.value })} /></Field>
-        <Field label={t("cutoff")}><input inputMode="decimal" defaultValue={threshold.cutoff ?? ""} onBlur={(e) => detail("threshold", { cutoff: Number(e.target.value) })} /></Field>
-        <Field label={t("entitledSide")}><select value={threshold.side} onChange={(e) => detail("threshold", { side: e.target.value })}><option value="below">{t("below")}</option><option value="above">{t("above")}</option></select></Field></div>}
-      {mechanism === "phased_rollout" && <div className="row"><Field label={t("phasedBy")}><select value={rollout.level} onChange={(e) => detail("rollout", { level: e.target.value })}>
-        <option value="place">{t("placeByPlace")}</option><option value="unit">{t("unitByUnit")}</option></select></Field><Field label={t("orderDecided")}><select value={rollout.order_decided_by} onChange={(e) => detail("rollout", { order_decided_by: e.target.value })}>
-        {["lottery", "criteria", "convenience", "unknown"].map((name) => <option key={name} value={name}>{tk("order_", name)}</option>)}</select></Field></div>}
+      <AssignmentDetail assignment={assignment} detail={detail} /></>}
       <datalist id="variables">{(content.tables ?? []).flatMap((table) => table.columns).filter((c) => c.use).map((c) => <option key={c.name} value={c.name} />)}</datalist>
       <Lines title={t("objectives")} items={policy.objectives ?? []} add={t("addObjective")} onChange={(objectives) => put({ objectives })}
         make={() => ({ id: nextId("O", policy.objectives ?? []), text: { en: "" } })}>
@@ -281,9 +299,17 @@ function ColumnsStep(props: Common) {
     {tables.length === 0 ? <p className="empty">{t("noTable")}</p> : tables.map((table) => <TableColumns key={table.id} table={table} {...props} />)}</div>;
 }
 
+/** Outcomes that the files expected would hold, whatever the version of the plan. */
+const expectedOutcomes = (content: DraftContent) => {
+  const found = new Map<string, { dataset: string; variable: string }>();
+  for (const file of (content.planning?.versions ?? []).flatMap((version) => version.files))
+    for (const record of file.records) if (record.role === "outcome" && record.name) found.set(`${file.id}/${record.name}`, { dataset: file.id, variable: record.name });
+  return [...found.values()];
+};
+
 // ---- 4. the questions ----------------------------------------------------------------
 
-interface Framework {
+export interface Framework {
   indicators?: { id: string; label: Localised; dataset: string; variable: string; unit: string; direction: string }[];
   questions?: { id: string; criterion: string; type: string; text: Localised; primary_outcome?: string | null }[];
   theory_of_change?: { nodes: { id: string; level: string; text: Localised }[]; links: { source: string; target: string; assumption: Localised }[] };
@@ -297,7 +323,7 @@ function QuestionsStep(props: Common) {
   const put = (patch: Partial<Framework>) => set({ ...content, evaluation: { ...plan, ...patch } });
   const policy = (content.policy ?? {}) as Policy;
   const tables = content.tables ?? [];
-  const outcomes = tables.flatMap((table) => table.columns.filter((c) => c.use && c.role === "outcome").map((c) => ({ dataset: table.shape === "linked" ? tables.find((x) => x.shape === "register")?.id ?? "" : table.id, variable: c.name })));
+  const outcomes = tables.flatMap((table) => table.columns.filter((c) => c.use && c.role === "outcome").map((c) => ({ dataset: table.shape === "linked" ? tables.find((x) => x.shape === "register")?.id ?? "" : table.id, variable: c.name }))).concat(content.tables ? [] : expectedOutcomes(content));
   const recorded = tables.filter((x) => ["register", "linked", "survey"].includes(x.shape)).flatMap((x) => x.columns.filter((c) => c.use && c.role && c.identifier !== "direct" && !["outcome", "treatment", "treatment_received"].includes(c.role)).map((c) => c.name));
   return (
     <section className="card" data-testid="step-questions">
@@ -410,21 +436,25 @@ export function Builder({ draft }: { draft: number }) {
   return (
     <Async value={loaded}>{(data) => (
       <Async value={vocabulary}>{(words) => {
-        const now = content ?? data.content, at = STEPS.indexOf(step);
+        const now = content ?? data.content, steps = stepsOf(now), at = steps.indexOf(step);
         const common: Common = { content: now, set: setContent, vocabulary: words, draft, files: data.files, reload };
+        const planning = { ...common, study: data.study, save: async (next: DraftContent) => { setContent(next); await api.saveDraft(draft, next); } };
         return (
           <div data-testid="builder" data-step={step}>
             <div className="page-head"><div><p className="eyebrow"><a href="#/">{t("studies")}</a> / {t("newStudy")}</p><h1>{data.title}</h1></div></div>
-            <nav className="tabs" aria-label={t("newStudy")}>{STEPS.map((name, index) => (
+            <nav className="tabs" aria-label={t("newStudy")}>{steps.map((name, index) => (
               <button key={name} type="button" className="tab" aria-current={name === step ? "step" : undefined} data-testid={`go-${name}`} onClick={() => void go(name)}>{index + 1}. {t(`step_${name}`)}</button>))}</nav>
             {step === "policy" && <PolicyStep {...common} />}
+            {step === "expected" && <ExpectedStep {...planning} />}
+            {step === "designs" && <DesignsStep {...planning} />}
+            {step === "protocol" && <ProtocolStep {...planning} />}
             {step === "files" && <FilesStep {...common} />}
             {step === "columns" && <ColumnsStep {...common} />}
             {step === "questions" && <QuestionsStep {...common} />}
             {step === "check" && <CheckStep draft={draft} onCreated={() => { window.location.hash = "#/"; }} />}
             {error && <p className="error" role="alert">{error}</p>}
-            <div className="actions">{at > 0 && <button type="button" onClick={() => void go(STEPS[at - 1] ?? "policy")}>{t("back")}</button>}
-              {at < STEPS.length - 1 && <button type="button" className="primary" data-testid="next-step" onClick={() => void go(STEPS[at + 1] ?? "check")}>{t("saveAndContinue")}</button>}</div>
+            <div className="actions">{at > 0 && <button type="button" onClick={() => void go(steps[at - 1] ?? "policy")}>{t("back")}</button>}
+              {at < steps.length - 1 && <button type="button" className="primary" data-testid="next-step" onClick={() => void go(steps[at + 1] ?? "check")}>{t("saveAndContinue")}</button>}</div>
           </div>);
       }}</Async>)}</Async>
   );

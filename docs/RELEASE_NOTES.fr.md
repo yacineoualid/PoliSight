@@ -1,9 +1,20 @@
-# PoliSight 0.1.0
+# PoliSight 0.2.0
 
 [English](RELEASE_NOTES.md)
 
-Première version publique. PoliSight évalue une politique publique avec les données que vous détenez déjà, sur votre
-ordinateur ou sur le serveur de votre organisation. Vos données y restent.
+*Brouillon : cette version n'est pas encore publiée.*
+
+PoliSight évalue une politique publique avec les données que vous détenez, sur votre ordinateur ou sur le serveur de
+votre organisation. Vos données y restent. Cette version aide aussi avant qu'il y ait des données.
+
+## Nouveau dans cette version
+
+- **Préparer une évaluation avant les données** : comparer jusqu'à quatre façons de faire, voir quelles méthodes sont
+  possibles, combien d'unités il faut et quelles données demander. Le protocole est un document Word, HTML ou PDF,
+  scellé avec son empreinte et son heure. Quand les données arrivent, le rapport dit ce qui a changé depuis.
+- **Le plus petit effet détectable est corrigé** pour la différence de différences et les entrées échelonnées. Il était
+  trop optimiste quand un résultat change lentement d'une période à l'autre, et trop prudent dans le cas contraire.
+  Aucune estimation ni aucun verdict ne change.
 
 ## Ce que vous pouvez faire
 
@@ -28,12 +39,12 @@ accompagnent PoliSight, pour l'essayer.
 
 | Pour | Fichier | Guide |
 |---|---|---|
-| Une personne, sous Windows 10 ou 11 | `PoliSight-0.1.0-windows-x64.exe` (75 Mo ; 350 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/docs/PERSONAL_GUIDE.fr.md) |
-| Une personne, sur un Mac ou sous Linux | `polisight-0.1.0-py3-none-any.whl`, avec Python 3.11 à 3.13 | [Le même guide, dernière section](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/docs/PERSONAL_GUIDE.fr.md) |
-| Une organisation, sur son serveur | le code source de cette version, avec Docker Compose | [Guide de l'administrateur](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/docs/ADMIN_GUIDE.fr.md) |
+| Une personne, sous Windows 10 ou 11 | `PoliSight-0.2.0-windows-x64.exe` (75 Mo ; 350 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
+| Une personne, sur un Mac ou sous Linux | `polisight-0.2.0-py3-none-any.whl`, avec Python 3.11 à 3.13 | [Le même guide, dernière section](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
+| Une organisation, sur son serveur | le code source de cette version, avec Docker Compose | [Guide de l'administrateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/ADMIN_GUIDE.fr.md) |
 
 Le programme d'installation n'est pas signé : Windows peut dire qu'il ne connaît pas l'éditeur. Comparez son empreinte
-à celle du fichier `PoliSight-0.1.0-windows-x64.exe.sha256` avant de l'ouvrir. Le guide dit comment faire.
+à celle du fichier `PoliSight-0.2.0-windows-x64.exe.sha256` avant de l'ouvrir. Le guide dit comment faire.
 
 ## Un modèle de langue, si vous le souhaitez
 
@@ -79,7 +90,7 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
 ## Licence, citation, problèmes
 
 Le code est sous licence MIT, la documentation sous CC BY 4.0. Pour citer PoliSight, utilisez
-[CITATION.cff](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/CITATION.cff). Signalez un problème dans les
+[CITATION.cff](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/CITATION.cff). Signalez un problème dans les
 [tickets](https://github.com/yacineoualid/PoliSight/issues), jamais avec des données réelles ; un problème de sécurité
-passe par le [canal privé](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/SECURITY.md). Tous les changements sont
-dans le [journal des changements](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/CHANGELOG.md).
+passe par le [canal privé](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/SECURITY.md). Tous les changements sont
+dans le [journal des changements](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/CHANGELOG.md).

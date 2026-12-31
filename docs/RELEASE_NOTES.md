@@ -1,9 +1,20 @@
-# PoliSight 0.1.0
+# PoliSight 0.2.0
 
 [Français](RELEASE_NOTES.fr.md)
 
-First public version. PoliSight evaluates a public policy with the data you already hold, on your own computer or on
-your organisation's server. Your data stay there.
+*Draft: this version is not published yet.*
+
+PoliSight evaluates a public policy with the data you hold, on your own computer or on your organisation's server. Your
+data stay there. This version also helps before there are any data.
+
+## New in this version
+
+- **Plan an evaluation before the data**: compare up to four ways of doing it, see which designs are possible, how many
+  units are needed and which data to ask for. The protocol is a Word, HTML or PDF document, sealed with its hash and its
+  time. When the data arrive, the report says what changed since.
+- **The smallest detectable effect is corrected** for difference in differences and staggered entry. It was too
+  optimistic when an outcome changes slowly from one period to the next, and too cautious when it does not. No estimate
+  and no verdict changes.
 
 ## What you can do with it
 
@@ -25,12 +36,12 @@ PoliSight, to try it.
 
 | For | File | Guide |
 |---|---|---|
-| One person, on Windows 10 or 11 | `PoliSight-0.1.0-windows-x64.exe` (75 MB; 350 MB once installed) | [On your own computer](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/docs/PERSONAL_GUIDE.md) |
-| One person, on a Mac or on Linux | `polisight-0.1.0-py3-none-any.whl`, with Python 3.11 to 3.13 | [The same guide, last section](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/docs/PERSONAL_GUIDE.md) |
-| An organisation, on its server | the source code of this version, with Docker Compose | [Administrator guide](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/docs/ADMIN_GUIDE.md) |
+| One person, on Windows 10 or 11 | `PoliSight-0.2.0-windows-x64.exe` (75 MB; 350 MB once installed) | [On your own computer](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.md) |
+| One person, on a Mac or on Linux | `polisight-0.2.0-py3-none-any.whl`, with Python 3.11 to 3.13 | [The same guide, last section](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.md) |
+| An organisation, on its server | the source code of this version, with Docker Compose | [Administrator guide](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/ADMIN_GUIDE.md) |
 
 The installer is not signed: Windows may say that it does not know the publisher. Compare its fingerprint with the
-one in `PoliSight-0.1.0-windows-x64.exe.sha256` before you open it. The guide says how.
+one in `PoliSight-0.2.0-windows-x64.exe.sha256` before you open it. The guide says how.
 
 ## A language model, if you wish
 
@@ -73,7 +84,7 @@ These verdicts were obtained on four cores without a graphics card, on a few inv
 ## Licence, citation, problems
 
 The code is under the MIT licence, the documentation under CC BY 4.0. To cite PoliSight, use
-[CITATION.cff](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/CITATION.cff). Report a problem in the
+[CITATION.cff](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/CITATION.cff). Report a problem in the
 [issues](https://github.com/yacineoualid/PoliSight/issues), never with real data; a security problem goes through the
-[private channel](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/SECURITY.md). Every change is in the
-[changelog](https://github.com/yacineoualid/PoliSight/blob/v0.1.0/CHANGELOG.md).
+[private channel](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/SECURITY.md). Every change is in the
+[changelog](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/CHANGELOG.md).

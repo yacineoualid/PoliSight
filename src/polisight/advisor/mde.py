@@ -16,7 +16,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from polisight.advisor.facts import CYCLE, Facts, dataset_path
+from polisight.advisor.drift import observed, standard_error
+from polisight.advisor.facts import CYCLE, Facts, dataset_path, entries
 from polisight.advisor.thresholds import Thresholds
 from polisight.core.datasets import DatasetSpec
 from polisight.core.pack import Pack
@@ -141,6 +142,50 @@ def _projected_series(table: pd.DataFrame, spec: DatasetSpec, start: int, limits
                     "seasons_modelled": bool(seasonal)})
 
 
+def _followed(table: pd.DataFrame, spec: DatasetSpec, facts: Facts, pack: Pack, limits: Thresholds
+              ) -> dict[str, Any] | None:
+    """Units or places followed over time: difference in differences and staggered entry. The variance is that
+    of the comparison which the estimator makes, with the drift of the outcome seen before the start."""
+    assert spec.period is not None
+    entity, outcome = str(spec.one("place_id") or spec.one("unit_id")), spec.many("outcome")[0]
+    frequency, timing = spec.period.frequency, pack.policy.timing
+    table = table.assign(_o=to_periods(table[str(spec.one("period"))], frequency).map(lambda p: p.ordinal))
+    entry = entries(spec, table, entity, table["_o"])
+    every = sorted(int(o) for o in table["_o"].unique())
+    if entry is None or entry.notna().sum() == 0:
+        return None
+    first = int(entry.min()) if timing.start is None else min(
+        int(period_of(timing.start, frequency).ordinal), int(entry.min()))
+    earlier = table[table["_o"] < first]        # of the later periods, only the dates are used
+    drift = observed(earlier, entity, "_o", outcome) if len(earlier) else None
+    reference = 1
+    if timing.announced and timing.start and timing.announced < timing.start:
+        reference += max(int(period_of(timing.start, frequency).ordinal
+                             - period_of(timing.announced, frequency).ordinal), 0)
+    sizes = entry.dropna().astype(int).value_counts().sort_index()
+    cohorts = [(int(n), int(when) - every[0]) for when, n in sizes.items()]
+    inputs: dict[str, Any] = {"treated": facts.n_treated, "comparison": facts.n_comparison}
+    if drift is None:
+        return _result(float("nan"), None, "", "no pair of periods before the start", inputs)
+    deff, cluster = 1.0, spec.one("cluster")
+    if cluster and spec.shape == "unit_panel":
+        changes = earlier.sort_values([entity, "_o"]).groupby(entity)[outcome].diff()
+        clusters = earlier.groupby(entity)[cluster].first().value_counts()
+        icc = intra_cluster_correlation(changes, earlier[cluster])
+        deff = design_effect(float(clusters.mean()), icc)
+        inputs |= {"clusters": len(clusters), "intra_cluster_correlation": round(icc, 3),
+                   "design_effect": round(deff, 2)}
+    inputs |= {"periods_before": earlier["_o"].nunique(), "left_after_one_period": round(drift.fade, 2)}
+    centred = pd.to_numeric(earlier[outcome], errors="coerce")
+    sd = float((centred - centred.groupby(earlier["_o"]).transform("mean")).std())
+    se = standard_error(cohorts, facts.n_comparison, every[-1] - every[0] + 1, drift, reference=reference,
+                        design_effect=deff)
+    value = multiplier(limits.alpha, limits.power) * se
+    basis = "drift of the outcome over the periods before the start" if drift.known else \
+        "two periods before the start: how the outcome drifts beyond is unknown, and read in the cautious way"
+    return _result(value / sd if sd > 0 else float("nan"), sd, "", basis, inputs)
+
+
 def minimum_detectable_effect(
     design: str, facts: Facts, pack: Pack, run_dir: Path, thresholds: Thresholds | None = None
 ) -> dict[str, Any] | None:
@@ -167,32 +212,7 @@ def minimum_detectable_effect(
     common = {"alpha": limits.alpha, "power": limits.power}
     cluster = spec.one("cluster")
     if spec.shape in ("unit_panel", "place_panel"):
-        assert spec.period is not None
-        entity = str(spec.one("place_id") or spec.one("unit_id"))
-        start = pack.policy.timing.start
-        periods = to_periods(table[str(spec.one("period"))], spec.period.frequency)
-        if start is not None:
-            cut = period_of(start, spec.period.frequency)
-            table = table[periods.map(lambda p: p < cut).to_numpy()]
-        # Changes between consecutive earlier periods: the variance a difference in differences meets.
-        changes = table.sort_values([entity, str(spec.one("period"))]).groupby(entity)[outcomes[0]].diff()
-        sd = float(changes.std()) if changes.notna().sum() > 2 else None
-        deff = 1.0
-        inputs: dict[str, Any] = {"treated": facts.n_treated, "comparison": facts.n_comparison}
-        if cluster and spec.shape == "unit_panel":
-            units = table.groupby(entity)[cluster].first()
-            sizes = units.value_counts()
-            icc = intra_cluster_correlation(changes, table[cluster])
-            deff = design_effect(float(sizes.mean()), icc)
-            inputs.update(
-                {
-                    "clusters": len(sizes),
-                    "intra_cluster_correlation": round(icc, 3),
-                    "design_effect": round(deff, 2),
-                }
-            )
-        value = two_groups(facts.n_treated, facts.n_comparison, design_effect=deff, **common)
-        return _result(value, sd, "", "change of the outcome between periods before the start", inputs)
+        return _followed(table, spec, facts, pack, limits)
     before = [name for name in outcomes if name not in spec.measured_after]
     column = before[0] if before else outcomes[0]
     # With no earlier outcome, the pooled outcome is used; the treatment column is not read here.
@@ -217,7 +237,7 @@ def minimum_detectable_effect(
             rd_inputs["jump_in_share_treated"] = jump
         return _result(value, sd, "", basis, rd_inputs)
     deff = 1.0
-    inputs = {"treated": facts.n_treated, "comparison": facts.n_comparison}
+    inputs: dict[str, Any] = {"treated": facts.n_treated, "comparison": facts.n_comparison}
     if cluster and cluster in table.columns:
         sizes = table[cluster].value_counts()
         icc = intra_cluster_correlation(table[column], table[cluster])
@@ -230,4 +250,8 @@ def minimum_detectable_effect(
             }
         )
     value = two_groups(facts.n_treated, facts.n_comparison, design_effect=deff, **common)
+    if design == "impact.did":
+        # One record before, one after: how alike they are is unknown. At worst they have nothing in common.
+        value *= math.sqrt(2)
+        basis = "one record before the start: the largest that the smallest effect can be"
     return _result(value, sd, "", basis, inputs)

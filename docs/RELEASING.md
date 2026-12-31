@@ -59,4 +59,4 @@ of the release.
 
 ## 5. After
 
-The next number, with `.dev0`, in the two files of step 2, and a new first line in both release notes.
+The next number, with `.dev0`, in the two files of step 2. In both release notes: the next number everywhere, the line that says "Draft", and a part "New in this version". In both READMEs, the list of documents says "in draft" again.

@@ -25,6 +25,7 @@ organisation's network.
 | Your question | What PoliSight does |
 |---|---|
 | Who does the policy reach? | Groups of similar beneficiaries, atypical cases, change from one entry cohort to the next, themes of free texts |
+| The policy has not started: how should we evaluate it? | Designs compared, how many units are needed, the data to ask for, and a protocol sealed before the data |
 | Can its effect be measured with our data? | A verdict for each evaluation design, with the reason and the data that are missing |
 | Does it work, and for whom? | Seven designs, from the randomised experiment to the interrupted time series, under a plan locked in advance |
 | What would another rule change? | Who would enter, who would leave, and what it would cost |
@@ -128,6 +129,20 @@ questions, and checks on the data. No file to write: the result is an ordinary s
 - When files are linked by name, the names that found no match are decided on by a person.
 
 ![Columns of a file: what identifies somebody, types, roles and when each was recorded](docs/images/builder.png)
+
+### Plan before the data
+
+What decides whether an effect can be measured is chosen before a policy starts. Describe the data you
+expect, compare up to four ways of doing it, and choose a design for each question.
+
+- **The same rules as with data** say which designs are possible, and what can still be obtained.
+- **How many units**: the smallest effect that the study could detect, and the size needed for the one
+  that matters. Each figure entered gives its source; PoliSight proposes none.
+- **The data to ask for**, with the question that fails without each one.
+- **A protocol** in English or French (Word, HTML, PDF), sealed with its hash and its time. When the data
+  arrive, the report says what changed since.
+
+![Designs and size of a planned study: the smallest effect it could detect, and the size needed](docs/images/planning.png)
 
 ### Know what the data allow
 
@@ -474,6 +489,7 @@ Each promise is a test that runs on every change.
 | Impact estimators recover planted effects, and their intervals hold what they promise | `pytest -m recovery`, `pytest -m coverage` |
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
+| Before the data, the advisor says the same as with them, sizes hold in simulated studies, and a sealed protocol cannot be edited | `pytest -m planning` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
 | The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
 | Each question has its text, no draft is shown before it is accepted, and a text falls with its results | `pytest -m readings` |
@@ -501,14 +517,15 @@ Each promise is a test that runs on every change.
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
 | Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
-| Release notes | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
+| Release notes of the next version, in draft | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | |
 
 ## Status
 
 The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
 question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
-on Windows. Version `0.1.0` is the first public one. Three checks have not been made yet:
+on Windows. Version `0.1.0` is the first public one. A fourth phase has begun with planning before the data; it is in
+the code, not in that version. Three checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of a person, on their own computer: so far only

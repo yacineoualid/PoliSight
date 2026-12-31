@@ -28,6 +28,7 @@ décideur.*
 | Votre question | Ce que fait PoliSight |
 |---|---|
 | Qui la politique atteint-elle ? | Groupes de bénéficiaires semblables, cas atypiques, évolution d'une cohorte d'entrée à l'autre, thèmes des textes libres |
+| La politique n'a pas commencé : comment l'évaluer ? | Des méthodes comparées, le nombre d'unités nécessaire, les données à demander, et un protocole scellé avant les données |
 | Peut-on mesurer son effet avec nos données ? | Un verdict pour chaque plan d'évaluation, avec la raison et les données qui manquent |
 | Est-elle efficace, et pour qui ? | Sept plans d'évaluation, de l'expérience randomisée à la série chronologique interrompue, sous un plan d'analyse verrouillé à l'avance |
 | Que changerait une autre règle ? | Qui entrerait, qui sortirait, et ce que cela coûterait |
@@ -138,6 +139,21 @@ ordinaire.
   sans correspondance.
 
 ![Colonnes d'un fichier : ce qui identifie quelqu'un, types, rôles et moment du relevé](docs/images/builder.png)
+
+### Préparer avant les données
+
+Ce qui permet, ou non, de mesurer un effet se choisit avant le début d'une politique. Décrivez les données
+que vous attendez, comparez jusqu'à quatre façons de faire, et choisissez une méthode pour chaque question.
+
+- **Les mêmes règles qu'avec des données** disent quelles méthodes sont possibles, et ce qu'il est encore
+  temps d'obtenir.
+- **Combien d'unités** : le plus petit effet que l'étude pourrait détecter, et la taille nécessaire pour celui
+  qui compte. Chaque chiffre saisi donne sa source ; PoliSight n'en propose aucun.
+- **Les données à demander**, avec la question qui échoue sans chacune.
+- **Un protocole** en français ou en anglais (Word, HTML, PDF), scellé avec son empreinte et son heure. Quand
+  les données arrivent, le rapport dit ce qui a changé depuis.
+
+![Méthodes et taille d'une étude en préparation : le plus petit effet détectable, et la taille nécessaire](docs/images/planning.png)
 
 ### Savoir ce que les données permettent
 
@@ -497,6 +513,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Les estimateurs d'impact retrouvent des effets plantés, et leurs intervalles tiennent leur promesse | `pytest -m recovery`, `pytest -m coverage` |
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
+| Avant les données, le conseil dit la même chose qu'avec elles, les tailles tiennent dans des études simulées, et un protocole scellé ne se modifie pas | `pytest -m planning` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
 | Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
 | Chaque question a son texte, aucun brouillon n'est montré avant d'être accepté, et un texte tombe avec ses résultats | `pytest -m readings` |
@@ -524,15 +541,16 @@ Chaque promesse est un test exécuté à chaque changement.
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | État d'avancement | | [PROGRESS.md](docs/PROGRESS.md) |
-| Notes de version | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
+| Notes de la prochaine version, en brouillon | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
 | Changements | | [CHANGELOG.md](CHANGELOG.md) |
 
 ## État du projet
 
 Les trois phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, puis les
 textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
-synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Trois
-vérifications n'ont pas encore été faites :
+synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Une
+quatrième phase a commencé par la préparation avant les données ; elle est dans le code, pas dans cette
+version. Trois vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
 - le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls

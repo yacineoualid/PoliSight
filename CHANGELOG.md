@@ -5,6 +5,24 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+### Planning before the data (milestone 19)
+
+- Added: an evaluation can be planned before there are any data. What is expected is declared, up to four versions are
+  compared, and the design advisor judges them with the same table of rules. Marked for each remedy: whether it can
+  still be obtained before the policy starts.
+- Added: the smallest effect that a study could detect and the size needed for the one that matters, from figures that
+  the evaluator enters with their sources. None is proposed.
+- Added: the data to ask for, with the question that fails without each record.
+- Added: a protocol in English and French (HTML, Word, PDF where available), sealed with a hash, an author and a time;
+  amendments name their parent and give a reason. A run keeps the protocol of its study; the application and the
+  report say what changed since. The analysis plan starts from the analyses of the protocol and still has to be locked.
+- Fixed: the smallest detectable effect of difference in differences and staggered entry takes account of an outcome
+  that drifts, and of the weights of the estimator. It was too optimistic when an outcome moves slowly (60 % of simulated
+  studies found it, for 80 % announced), and too cautious when units differ for good. With one record before the start,
+  it is now an upper bound.
+- Changed: the compliance with a threshold can be declared in the browser.
+- Database: version 4 (sealed protocols, which can only be added to).
+
 ## 0.1.0 (2026-12-24)
 
 First public version. `docs/RELEASE_NOTES.md` says in one page what it does and what is not

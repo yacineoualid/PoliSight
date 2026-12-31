@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, can, findingCount, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
 import { useI18n } from "./i18n";
 import { Demonstration } from "./Personal";
+import { newVersion } from "./Planning";
 import { Async, Badge, useLoad } from "./ui";
 
 function NewStudy({ onDone }: { onDone: () => void }) {
@@ -108,15 +109,23 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
 function GuidedStudy() {
   const { t } = useI18n();
   const [title, setTitle] = useState("");
+  const [planning, setPlanning] = useState(false);
   const [error, setError] = useState("");
   const open = async (event: FormEvent) => {
     event.preventDefault();
-    try { window.location.hash = `#/drafts/${(await api.openDraft(title)).id}`; } catch (caught) { setError((caught as Error).message); }
+    try {
+      const { id } = await api.openDraft(title);
+      if (planning) await api.saveDraft(id, { planning: { versions: [newVersion("V1")], retained: "", calendar: [], protection: {}, ethics: {} } });
+      window.location.hash = `#/drafts/${id}`;
+    } catch (caught) { setError((caught as Error).message); }
   };
   return (
     <form className="card form" onSubmit={open} data-testid="guided-study">
       <h2>{t("guided")}</h2><p className="muted">{t("guidedHelp")}</p>
       <label>{t("title")}<input name="title" value={title} required maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
+      <fieldset><legend>{t("guidedMode")}</legend>
+        <label className="inline"><input type="radio" name="mode" checked={!planning} onChange={() => setPlanning(false)} />{t("haveData")}</label>
+        <label className="inline"><input type="radio" name="mode" checked={planning} data-testid="plan-first" onChange={() => setPlanning(true)} />{t("planFirst")}</label></fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions"><button type="submit" className="primary">{t("continue")}</button></div>
     </form>
@@ -133,7 +142,7 @@ function Drafts() {
   return (
     <section className="card" data-testid="drafts"><h2>{t("beingPrepared")}</h2>
       {open.length > 0 && <div className="table-wrap"><table><tbody>{open.map((draft) => (
-        <tr key={draft.id}><td><a href={`#/drafts/${draft.id}`}>{draft.title}</a></td>
+        <tr key={draft.id}><td><a href={`#/drafts/${draft.id}`}>{draft.title}</a>{draft.planning && <> <Badge tone="neutral">{t("planned_draft")}</Badge></>}</td>
           <td className="muted">{draft.created_by} · {date(draft.updated_at.includes("+") ? draft.updated_at : `${draft.updated_at}Z`)}</td>
           <td><button type="button" onClick={() => { void api.dropDraft(draft.id).then(reload); }}>{t("delete")}</button></td></tr>))}</tbody></table></div>}
       {created.length > 0 && <details data-testid="created"><summary>{t("alreadyCreated", { n: created.length })}</summary>

@@ -8,6 +8,7 @@ cannot be answered with the data declared.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ from polisight.advisor.plugins import plugin_designs
 from polisight.advisor.readiness import assess
 from polisight.advisor.table import DESIGNS, SEVERITY, Design, Judgement, judge
 from polisight.advisor.thresholds import Thresholds
-from polisight.core.evaluation import CRITERIA
+from polisight.core.evaluation import CRITERIA, EvaluationSpec
 from polisight.core.pack import Pack
 from polisight.validation.review import ReviewError, reviewed_findings
 
@@ -121,6 +122,31 @@ def advise(
     limits = thresholds or Thresholds.model_validate(pack.advisor.get("thresholds", {}))
     facts, readiness = collect_facts(pack, run_dir, data_dir)
     base = intake_facts(pack)
+    added = plugin_designs(pack, methods)
+    designs = judged(facts, base, limits, methods, lambda design, name: minimum_detectable_effect(
+        design, facts[name], pack, run_dir, limits))
+    questions = by_question(pack.evaluation, designs, facts, base, limits, added)
+    advice = {
+        "schema_version": 1,
+        "pack": {"id": pack.id, "version": pack.version},
+        "note": NOTE,
+        "thresholds": limits.model_dump(),
+        "intake_undeclared": pack.policy.undeclared(),
+        "facts": {name: _plain(asdict(item)) for name, item in facts.items()},
+        "readiness": readiness,
+        "designs": [designs[d.id] for d in DESIGNS]
+        + [{k: v for k, v in e.items() if k != "answers"} | {"verdict_label": LABELS[e["verdict"]]}
+           for e in added],
+        "questions": questions,
+        "unanswerable": [q["question"] for q in questions if not q["answerable"]],
+    }
+    return advice
+
+
+def judged(facts: dict[str, Facts], base: Facts, limits: Thresholds, methods: Any = None,
+           size: Callable[[str, str], dict[str, Any] | None] | None = None) -> dict[str, dict[str, Any]]:
+    """Every design with its verdict. The facts were counted in the data, or declared before there are any.
+    `size` gives the smallest detectable effect of a design on a dataset."""
     designs: dict[str, dict[str, Any]] = {}
     for design in DESIGNS:
         found = _judgement(design, facts, base, limits)
@@ -137,13 +163,15 @@ def advise(
             "rank": design.rank,
             "method_registered": methods is not None and design.id in methods,
         }
-        if found.verdict != "N" and design.rank > 0 and found.dataset:
-            entry["minimum_detectable_effect"] = minimum_detectable_effect(
-                design.id, facts[found.dataset], pack, run_dir, limits
-            )
+        if size is not None and found.verdict != "N" and design.rank > 0 and found.dataset:
+            entry["minimum_detectable_effect"] = size(design.id, found.dataset)
         designs[design.id] = entry
+    return designs
 
-    added = plugin_designs(pack, methods)
+
+def by_question(evaluation: EvaluationSpec, designs: dict[str, dict[str, Any]], facts: dict[str, Facts],
+                base: Facts, limits: Thresholds, added: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """For each evaluation question, the designs that can answer it, the preferred one first."""
 
     def rank(entry: dict[str, Any]) -> float:
         # An interrupted series with a comparison series ranks before matching.
@@ -152,18 +180,18 @@ def advise(
 
     order = {name: i for i, name in enumerate(CRITERIA)}
     questions = []
-    for question in sorted(pack.evaluation.questions, key=lambda q: (order[q.criterion], q.id)):
+    for question in sorted(evaluation.questions, key=lambda q: (order[q.criterion], q.id)):
         answering = [d for d in DESIGNS if question.type in d.answers]
         # A design answers a question only on the data that hold the outcomes of that question.
         named = [i for i in [question.primary_outcome, *question.secondary_outcomes] if i]
-        holding = {pack.evaluation.indicator(i).dataset for i in named}
-        judged = [_on_datasets(designs[d.id], d, facts, base, limits, holding) for d in answering]
+        holding = {evaluation.indicator(i).dataset for i in named}
+        found = [_on_datasets(designs[d.id], d, facts, base, limits, holding) for d in answering]
         others = [e for e in added if question.type in e["answers"]]
         # What a plug-in brings comes after the designs that the table judges.
-        feasible = sorted((e for e in judged if e["verdict"] != "N"), key=rank) \
+        feasible = sorted((e for e in found if e["verdict"] != "N"), key=rank) \
             + [e for e in others if e["verdict"] != "N"]
-        judged += others
-        blocked = [e for e in judged if e["verdict"] == "N"]
+        found += others
+        blocked = [e for e in found if e["verdict"] == "N"]
         questions.append(
             {
                 "question": question.id,
@@ -179,21 +207,7 @@ def advise(
                 ],
             }
         )
-    advice = {
-        "schema_version": 1,
-        "pack": {"id": pack.id, "version": pack.version},
-        "note": NOTE,
-        "thresholds": limits.model_dump(),
-        "intake_undeclared": pack.policy.undeclared(),
-        "facts": {name: _plain(asdict(item)) for name, item in facts.items()},
-        "readiness": readiness,
-        "designs": [designs[d.id] for d in DESIGNS]
-        + [{k: v for k, v in e.items() if k != "answers"} | {"verdict_label": LABELS[e["verdict"]]}
-           for e in added],
-        "questions": questions,
-        "unanswerable": [q["question"] for q in questions if not q["answerable"]],
-    }
-    return advice
+    return questions
 
 
 def write_advice(

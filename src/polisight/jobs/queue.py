@@ -28,13 +28,14 @@ from polisight.llm.client import Client, LLMConfig
 from polisight.llm.generate import draft_tasks
 from polisight.llm.readings import draft_readings
 from polisight.methods.runner import run_methods, start_findings
+from polisight.planning.protocol import attach
 from polisight.prep.pipeline import prepare
 from polisight.prep.privacy import KEY_FILE, Vault
 from polisight.prep.review import read_decisions
 from polisight.qualitative.coding import code_corpus, propose
 from polisight.readings.store import carry_points
 from polisight.reports import REVIEWED_DIR, write_reports
-from polisight.store.db import Database, Job, Run, Setting, Study, now
+from polisight.store.db import Database, Job, Protocol, Run, Setting, Study, StudyDraft, now
 from polisight.validation.review import add_analyst
 
 LLM_SETTING = "llm"
@@ -150,6 +151,14 @@ def _decisions(db: Database, run: Run) -> dict[str, dict[str, str]]:
     return {}
 
 
+def protocols_of(db: Database, study_id: int) -> list[dict[str, Any]]:
+    """The protocols sealed for a study before its data, in order."""
+    with db.session() as session:
+        found = session.scalars(select(Protocol).join(StudyDraft, StudyDraft.id == Protocol.draft_id).where(
+            StudyDraft.study_id == study_id).order_by(Protocol.number))
+        return [json.loads(p.sealed) for p in found]
+
+
 def _keep_notes(db: Database, run: Run) -> None:
     """The evaluator's notes on the points of each question stay with the study, from one run to the next."""
     with db.session() as session:
@@ -193,6 +202,7 @@ def _run_study(db: Database, job_id: int, run: Run, study: Study, params: dict[s
                        seed=params.get("seed"), decisions=_decisions(db, run) if pack.linkage else None)
     _keep_notes(db, run)
     add_analyst(run_dir, run.created_by)
+    attach(run_dir, protocols_of(db, study.id))
     analysed: dict[str, Any] = {}
     if pack.has_registry:
         _set(db, job_id, step="analyse")

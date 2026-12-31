@@ -963,3 +963,10 @@ def judge(design: Design, facts: Facts, thresholds: Thresholds | None = None) ->
         decisive.remedy,
         tuple((row.id, row.reason) for row in others),
     )
+
+
+# Rows whose remedy has a time: a draw by lot is decided before the policy starts, and what describes the
+# situation before the start is collected then, unless a file already holds it.
+WINDOW: dict[str, Literal["draw", "baseline"]] = {
+    "E1": "draw", "M2": "baseline", "D2": "baseline", "D5": "baseline", "S4": "baseline", "I2": "baseline",
+    "I2p": "baseline"}

@@ -110,7 +110,37 @@ export interface DraftTable {
 }
 export interface DraftContent {
   policy?: Record<string, unknown>; tables?: DraftTable[]; documents?: string[]; names?: string;
-  evaluation?: object; economics?: object;
+  evaluation?: object; economics?: object; planning?: Planning;
+}
+/** An evaluation planned before its data: what is expected, version by version. */
+export interface PlannedFigure { value?: number; low?: number; high?: number; source: string }
+export interface ExpectedRecord { name: string; label: Localised; role: string; when: string }
+export interface ExpectedFile {
+  id: string; shape: string; description?: string; holder?: string; available?: string; records: ExpectedRecord[]; frequency?: string | null;
+  inside?: number | null; outside?: number | null; groups_inside?: number | null; groups_outside?: number | null; before?: number | null; after?: number | null;
+  waves?: number; leave?: boolean; near?: number | null; graded?: boolean;
+}
+export type FigureName = "level" | "spread" | "matters" | "take_up" | "loss" | "alike_in_group" | "alike_next" | "alike_far";
+export type PlannedSize = { indicator: string; kind: "mean" | "share" } & Partial<Record<FigureName, PlannedFigure>>;
+export interface PlanningVersion { id: string; name: Localised; assignment: Record<string, unknown> & { mechanism?: string }; files: ExpectedFile[]; sizes: PlannedSize[]; chosen: Record<string, string> }
+export interface Planning { versions: PlanningVersion[]; retained: string; calendar: { when: string; text: Localised }[]; protection: Localised | Record<string, never>; ethics: Localised | Record<string, never> }
+type Said = Partial<Localised>;
+export interface PlannedDesign { design: string; title: Localised; verdict: "F" | "C" | "N"; reason: Localised; remedy: Said; time: Said; conditions: { row: string; text: Localised; time: Said }[] }
+export interface SizeFound { question: string; design: string; indicator: string; kind: string; smallest: { low: number; high: number } | null; enough: "yes" | "no" | "depends" | null;
+                             needed: { low: Record<string, number>; high: Record<string, number> } | null; why: Said; notes: Localised[] }
+export interface AskedFile { file: string; shape: string; description: string; holder: string; records: { name: string; label: Said; role: string; when: string; fails: string[] }[];
+                             missing: { roles: string[]; questions: string[] }[] }
+export interface PlanningState {
+  versions: { id: string; name: Localised; data: AskedFile[]; advice: { if: Localised; designs: PlannedDesign[]; sizes: SizeFound[]; unanswerable: string[];
+    questions: { question: string; text: Localised; type: string; feasible: { design: string; verdict: string }[]; not_feasible: { design: string; reason: Localised; remedy: Said; time: Said }[] }[] } }[];
+  retained: string; open: { id: string; about: string; text: Localised; blocking: boolean }[]; changed: boolean;
+  seals: { number: number; at: string; by: string; hash: string; reason: string }[];
+}
+export interface SinceProtocol {
+  seal: { number: number; at: string; by: string; hash: string } | null; history?: { number: number; at: string; reason: string; parent: string | null }[];
+  compared?: { locked: boolean; files: { file: string; description: string; arrived: boolean; rows: { what: string; expected: number; found: number | string; same: boolean }[] }[];
+    designs: { question: string; design: string; title: Localised; expected: string; found: string; reason: Said; kind: string; smallest: { low: number; high: number } | null; smallest_found: number | null }[];
+    analyses: { what: string; question: string; method: string; fields: string[] }[] };
 }
 export interface FileInfo { name: string; size: number; kind: string; at: string }
 export interface ColumnInfo { header: string; name: string; type: string; empty_pct: number; distinct: number; period: boolean; identifier: string; reasons: string[]; yes?: string; no?: string }
@@ -305,7 +335,7 @@ export const api = {
   planOptions: (run: number) => call<PlanOptions>("GET", `/api/runs/${run}/plan/options`),
   checkPlan: (run: number, body: PlanBody) => call<{ ok: boolean; problem?: string }>("POST", `/api/runs/${run}/plan/check`, body),
   vocabulary: () => call<Vocabulary>("GET", "/api/vocabulary"),
-  studyDrafts: () => call<{ id: number; title: string; created_by: string; study: number | null; updated_at: string }[]>("GET", "/api/drafts"),
+  studyDrafts: () => call<{ id: number; title: string; created_by: string; study: number | null; planning: boolean; updated_at: string }[]>("GET", "/api/drafts"),
   openDraft: (title: string) => call<{ id: number }>("POST", "/api/drafts", { title }),
   draft: (id: number) => call<{ id: number; title: string; study: number | null; content: DraftContent; files: FileInfo[] }>("GET", `/api/drafts/${id}`),
   saveDraft: (id: number, content: DraftContent) => call<{ ok: boolean }>("PUT", `/api/drafts/${id}`, { content }),
@@ -322,6 +352,10 @@ export const api = {
     call<{ proposals: Proposal[]; reason: string }>("POST", `/api/drafts/${draft}/intake`, { text, language }),
   checkDraft: (id: number) => call<Checked>("POST", `/api/drafts/${id}/check`),
   createFromDraft: (id: number) => call<{ study: number; pack: string }>("POST", `/api/drafts/${id}/create`),
+  planningWords: () => call<{ roles: Record<string, string[]>; versions: number; pdf: boolean }>("GET", "/api/planning/vocabulary"),
+  planning: (draft: number) => call<PlanningState>("GET", `/api/drafts/${draft}/planning`),
+  sealProtocol: (draft: number, reason: string) => call<{ seal: { number: number } }>("POST", `/api/drafts/${draft}/protocol`, { reason }),
+  sinceProtocol: (run: number) => call<SinceProtocol>("GET", `/api/runs/${run}/protocol`),
   library: (run: number) => call<LibraryState>("GET", `/api/runs/${run}/library`),
   addDocument: (run: number, file: File) => send<{ id: string }>(`/api/runs/${run}/library/files`, file),
   askLibrary: (run: number, body: { question: string; question_id: string; language: Lang }) => call<{ job: number }>("POST", `/api/runs/${run}/library/ask`, body),

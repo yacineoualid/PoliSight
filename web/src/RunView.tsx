@@ -7,6 +7,7 @@ import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint
   type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { useI18n } from "./i18n";
 import { PlanEditor } from "./PlanEditor";
+import { SinceProtocolCard } from "./Planning";
 import { PolicyTab, QuestionsTab } from "./Questions";
 import { WriteRecommendation } from "./Recommendations";
 import { LibraryTab, LinkageTab, VoicesTab } from "./Texts";
@@ -1032,7 +1033,7 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           {current === "reports" && <ReportsTab run={run} overview={data} />}
           {current === "compare" && <CompareTab run={run} overview={data} />}
           {current === "advisor" && <AdvisorTab run={run} />}
-          {current === "plan" && <PlanCard run={run} me={me} onChange={reload} />}
+          {current === "plan" && <><PlanCard run={run} me={me} onChange={reload} /><SinceProtocolCard run={run} /></>}
           {current === "library" && <LibraryTab run={run} me={me} onChange={reload} />}
           {current === "voices" && <VoicesTab run={run} me={me} onChange={reload} />}
           {current === "linkage" && <LinkageTab run={run} />}
