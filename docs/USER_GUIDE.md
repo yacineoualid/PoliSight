@@ -158,10 +158,10 @@ A damaged file is refused, and nothing else stops.
 
 ## Taking tables and charts away
 
-- **A chart**: *PNG* or *SVG*, under the chart. The picture holds its title, its source and its state: accepted by a
+- **A chart**: PNG or SVG, under the chart. The picture holds its title, its source and its state: accepted by a
   reviewer, not reviewed, or not credible. That of an effect also holds its design and its interval. They stay in the
   image when you paste it in a document.
-- **A table**: *Excel* or *CSV*, under the table.
+- **A table**: Excel or CSV, under the table.
 - **Everything**: on the overview, *All the tables and results in one Excel file*. Its first sheet says whether they
   were reviewed. The name of each file says so too.
 

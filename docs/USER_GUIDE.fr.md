@@ -167,10 +167,10 @@ Un fichier endommagé est refusé, et rien d'autre ne s'arrête.
 
 ## Emporter des tableaux et des graphiques
 
-- **Un graphique** : *PNG* ou *SVG*, sous le graphique. L'image contient son titre, sa source et son état : accepté par
+- **Un graphique** : PNG ou SVG, sous le graphique. L'image contient son titre, sa source et son état : accepté par
   un relecteur, non relu, ou non crédible. Celle d'un effet contient aussi sa méthode et son intervalle. Ils restent
   dans l'image quand vous la collez dans un document.
-- **Un tableau** : *Excel* ou *CSV*, sous le tableau.
+- **Un tableau** : Excel ou CSV, sous le tableau.
 - **Tout** : sur la vue d'ensemble, *Tous les tableaux et résultats dans un fichier Excel*. Sa première feuille dit s'ils
   ont été relus. Le nom de chaque fichier le dit aussi.
 
