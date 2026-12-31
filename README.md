@@ -364,7 +364,7 @@ The README of a pack gives its commands, from synthetic data to a report.
 
 Windows 10 or 11, 8 GB of memory, 2 GB of free disk. No administrator rights, no Python.
 
-1. Get the installer, `PoliSight-0.1.0-windows-x64.exe`, from the
+1. Get the installer, `PoliSight-0.2.0-windows-x64.exe`, from the
    [page of releases](https://github.com/yacineoualid/PoliSight/releases).
 2. Open it. Windows may warn that it does not know the publisher: the guide says how to check the file
    first.
@@ -539,29 +539,31 @@ Each promise is a test that runs on every change.
 | PoliSight on your own computer | [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) | [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) |
 | Administrator guide | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) |
 | The method | [METHOD.md](docs/METHOD.md) | |
-| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md), [SPEC_PHASE4.md](docs/SPEC_PHASE4.md) (next) | |
+| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md), [SPEC_PHASE4.md](docs/SPEC_PHASE4.md) | |
 | Texts by question: templates, scale, points | [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) | |
 | Local language model | [LLM.md](docs/LLM.md) | |
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
 | Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
-| Release notes of the next version, in draft | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
+| Release notes | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | |
 
 ## Status
 
-The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
-question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
-on Windows. Version `0.1.0` is the first public one. A fourth phase has begun: planning before the data,
-evidence along the theory of change, a review from another computer, and the files of other tools. They are in the code, not in that version. Three checks have not been made yet:
+The four phases are built: the method of the thesis, the toolbox for evaluation, the texts by question with the
+personal computer and the local model, then what evaluators do before and after an analysis (planning, how a policy
+works, a review from another computer, the files of other tools). Everything is tested on synthetic data, on Linux
+and on Windows. Version `0.2.0` holds all of it. Four checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of a person, on their own computer: so far only
   automatic tests have used them;
-- the language layer with a large model on a server: so far it was tried with two light ones.
+- the language layer with a large model on a server: so far it was tried with two light ones;
+- what is new in this version in the hands of evaluators, with their own files of Stata or SPSS and a colleague of
+  theirs.
 
-`docs/PROGRESS.md` says where the work stands. The three specifications are `docs/SPEC.md`,
-`docs/SPEC_PHASE2.md` and `docs/SPEC_PHASE3.md`.
+`docs/PROGRESS.md` says where the work stands. The four specifications are `docs/SPEC.md`,
+`docs/SPEC_PHASE2.md`, `docs/SPEC_PHASE3.md` and `docs/SPEC_PHASE4.md`.
 
 ## Contributing
 

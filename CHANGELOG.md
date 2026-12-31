@@ -5,6 +5,17 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+## 0.2.0 (2026-12-31)
+
+`docs/RELEASE_NOTES.md` says in one page what is new and what is not verified yet.
+
+### Before this version
+
+- Fixed: the demonstration on places invented 1,000 districts, and its synthetic control took about seven minutes. Each
+  demonstration now has the size that its study was invented for.
+- Added: `tools/smoke_upgrade.py` tries an update as a person lives it: a study made with the published version is
+  opened with the new one, unchanged.
+
 ### The tools that evaluators already use (milestone 22)
 
 - Added: files of Stata (`.dta`), SPSS (`.sav`), Excel 97 (`.xls`) and Parquet, in the browser and from a study pack.

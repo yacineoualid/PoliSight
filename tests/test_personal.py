@@ -24,6 +24,7 @@ from polisight.jobs.queue import run_next
 from polisight.reports import write_reviewed_reports
 from polisight.shipped import packs_dir
 from polisight.store.db import EVALUATOR, Database, Run, create_user, holds, roles_of
+from polisight.synth import demonstration_size, generators
 from polisight.validation.checklist import CHECKLIST
 from polisight.validation.review import add_analyst, analysts, record_review, reviewed_findings, sign_off
 from tests.conftest import REPO
@@ -287,3 +288,10 @@ def test_the_shipped_packs_are_found_without_the_repository(tmp_path: Path) -> N
     done = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True, capture_output=True,
                           text=True, env={**os.environ, "PYTHONPATH": str(tmp_path / "lib")})
     assert Path(done.stdout.strip()).resolve() == (installed / "shipped_packs").resolve()
+
+
+def test_a_demonstration_has_the_size_that_its_study_was_invented_for() -> None:
+    """A study on places compares each with all the others: with 1,000 of them, it took seven minutes."""
+    sizes = {name: demonstration_size(name) for name in generators()}
+    assert sizes["clean_air_regulation"] == 40 and max(sizes.values()) == 1000
+    assert demonstration_size("clean_air_regulation", 300) == 40 and demonstration_size(TRIAL, 300) == 300

@@ -19,9 +19,7 @@ from polisight.personal import Instance
 from polisight.reports.render import pdf_available
 from polisight.shipped import packs_dir
 from polisight.store.db import EVALUATOR, Study, User, create_user, first_start
-from polisight.synth import generate, generators
-
-DEMO_UNITS = 1000
+from polisight.synth import demonstration_size, generate, generators
 
 
 class FirstStartBody(BaseModel):
@@ -77,9 +75,10 @@ def add_personal(app: FastAPI, tools: Tools, instance: Instance | None, sign_in:
         """A study on invented data, from a shipped pack, with its first run in the queue."""
         if body.pack not in generators() or not (packs_dir() / body.pack).is_dir():
             raise HTTPException(400, "unknown study pack")
-        data = here.home / "demonstrations" / body.pack
+        units = demonstration_size(body.pack)
+        data = here.home / "demonstrations" / f"{body.pack}_{units}"        # another size, another folder
         if not data.is_dir():
-            generate(body.pack, data, n_units=DEMO_UNITS, seed=42)
+            generate(body.pack, data, n_units=units, seed=42)
         with db.session() as session:
             study = Study(title="Demonstration (invented data)", pack_path=str(packs_dir() / body.pack),
                           pack_id=body.pack, data_dir=str(data), created_by=user.username)

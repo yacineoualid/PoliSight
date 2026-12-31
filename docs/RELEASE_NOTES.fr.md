@@ -2,8 +2,6 @@
 
 [English](RELEASE_NOTES.md)
 
-*Brouillon : cette version n'est pas encore publiée.*
-
 PoliSight évalue une politique publique avec les données que vous détenez, sur votre ordinateur ou sur le serveur de
 votre organisation. Vos données y restent. Cette version aide aussi avant qu'il y ait des données.
 
@@ -20,6 +18,7 @@ votre organisation. Vos données y restent. Cette version aide aussi avant qu'il
   résultat a été relu.
 - **Un collègue relit depuis son propre ordinateur** : un fichier de résultats publiés part, une réponse signée revient,
   et la mention de la même personne disparaît du rapport. PoliSight n'envoie rien : c'est vous.
+- **La démonstration sur des lieux** prend maintenant quelques secondes. Elle prenait des minutes.
 - **Le plus petit effet détectable est corrigé** pour la différence de différences et les entrées échelonnées. Il était
   trop optimiste quand un résultat change lentement d'une période à l'autre, et trop prudent dans le cas contraire.
   Aucune estimation ni aucun verdict ne change.
@@ -47,7 +46,7 @@ accompagnent PoliSight, pour l'essayer.
 
 | Pour | Fichier | Guide |
 |---|---|---|
-| Une personne, sous Windows 10 ou 11 | `PoliSight-0.2.0-windows-x64.exe` (75 Mo ; 350 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
+| Une personne, sous Windows 10 ou 11 | `PoliSight-0.2.0-windows-x64.exe` (78 Mo ; 365 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
 | Une personne, sur un Mac ou sous Linux | `polisight-0.2.0-py3-none-any.whl`, avec Python 3.11 à 3.13 | [Le même guide, dernière section](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
 | Une organisation, sur son serveur | le code source de cette version, avec Docker Compose | [Guide de l'administrateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/ADMIN_GUIDE.fr.md) |
 
@@ -75,7 +74,12 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
   encore : un pourcentage retourné, un chiffre juste sous un mauvais nom.
 - **Le modèle ne rédige pas une étude entière** sur un ordinateur personnel : les deux modèles ci-dessus répètent les
   chiffres et concluent rarement. Une organisation peut en utiliser un plus grand sur son serveur.
-- **Seul, vous analysez et vous relisez.** Chaque rapport le dit. Un collègue peut relire sur le même ordinateur.
+- **Seul, vous analysez et vous relisez.** Chaque rapport le dit. Un collègue peut relire sur le même ordinateur,
+  ou depuis le sien.
+- **Une colonne de oui et de non avec des cellules vides, dans un fichier Parquet,** ne peut pas être lue par cette
+  version : elle est nommée, et jamais donnée avec des valeurs fausses. Enregistrez le fichier en CSV.
+- **Un contrôle synthétique compare chaque lieu avec tous les autres.** Il prend une seconde pour 40 lieux, et environ
+  sept minutes pour 1 000.
 - **Votre disque protège vos fichiers.** Sur un ordinateur portable, activez son chiffrement (BitLocker ou FileVault).
 - **Les cartes graphiques ne sont pas utilisées** par le modèle que PoliSight installe. Sur un Mac ou sous Linux,
   installez d'abord Ollama.
@@ -83,7 +87,8 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
 - **PoliSight ne déplace pas une étude** d'un ordinateur vers un serveur : elle y est recréée à partir de ses
   fichiers.
 - **Rien ne se met à jour tout seul.** Une nouvelle version est un nouveau programme d'installation. Vos études sont
-  conservées.
+  conservées : cela a été essayé depuis la version 0.1.0. Copiez votre dossier avant, car la 0.1.0 ne l'ouvre plus
+  ensuite.
 
 ## Pas encore vérifié
 
@@ -92,6 +97,10 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
   installé sous Windows par une commande. Personne n'a encore utilisé ni l'un ni l'autre sur son ordinateur.
 - La méthode de la thèse donne les mêmes résultats que son script d'origine sur des données inventées. La comparaison
   sur les données réelles reste à faire par l'auteur.
+- Aucun évaluateur n'a utilisé ce qui est nouveau dans cette version. Aucun fichier de Stata, de SPSS ou Parquet d'un
+  office statistique n'a été lu : seulement des fichiers écrits pour les tests. Une relecture a été échangée entre deux
+  installations, pas entre deux personnes.
+- Les mots de « Comment elle agit » et les titres du protocole attendent la lecture de l'auteur.
 - L'installation sur un serveur a été testée en intégration continue, pas dans une organisation.
 - Aucun grand modèle de langue n'a été essayé.
 
