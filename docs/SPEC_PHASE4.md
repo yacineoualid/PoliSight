@@ -101,7 +101,7 @@ Out of scope: collecting data (forms, surveys in the field); drawing a sample or
 
 ## 3. Before starting
 
-`main` holds the number `0.1.0` and is not published. The first commit of milestone 19 would put new work under that number. Either `0.1.0` is published first (default), or the number becomes `0.2.0.dev0` and `0.1.0` is dropped. `docs/RELEASING.md`, step 5, gives the change.
+`main` holds the number `0.1.0` and is not published. The first commit of milestone 19 would put new work under that number. Either `0.1.0` is published first (default), or the number becomes `0.2.0.dev0` and `0.1.0` is dropped. `docs/RELEASING.md`, step 5, gives the change. (Done: `0.1.0` was published on 31 December 2026.)
 
 ---
 
