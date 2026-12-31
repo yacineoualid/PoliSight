@@ -86,10 +86,13 @@ def _open(plan: Planned, found: dict[str, Any]) -> list[dict[str, Any]]:
     said = next(v for v in found["versions"] if v["id"] == version.id)["advice"]
     refused = check_chosen(plan, version, said)
     feasible = {q["question"]: q["feasible"] for q in said["questions"]}
+    placed = {q["question"] for q in said["questions"] if q["answerable"] and not q["feasible"]}
     for question in plan.evaluation.questions:
         design = version.chosen.get(question.id)
         if question.id in refused:
             add("refused", question.id)
+        elif question.id in placed:             # evidence on the links, once there are results: no design
+            continue
         elif not feasible.get(question.id):
             add("unanswerable", question.id)
         elif not design:

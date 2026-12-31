@@ -139,6 +139,12 @@ evaluation:
         fr: "La concentration de particules a-t-elle baissé dans l'ensemble du pays après la réglementation ?"
       nodes: [R1]
       primary_outcome: IND2
+    - id: EQ5
+      criterion: effectiveness
+      type: mechanism
+      text:
+        en: "By what path would the restriction lower pollution and admissions?"
+        fr: "Par quel chemin la restriction ferait-elle baisser la pollution et les hospitalisations ?"
 
 # Analyses proposed for the plan. Nothing runs before the plan is locked.
 designs:

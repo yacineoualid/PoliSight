@@ -19,7 +19,7 @@ from polisight.advisor.plugins import plugin_designs
 from polisight.advisor.readiness import assess
 from polisight.advisor.table import DESIGNS, SEVERITY, Design, Judgement, judge
 from polisight.advisor.thresholds import Thresholds
-from polisight.core.evaluation import CRITERIA, EvaluationSpec
+from polisight.core.evaluation import CRITERIA, MECHANISM, EvaluationSpec
 from polisight.core.pack import Pack
 from polisight.validation.review import ReviewError, reviewed_findings
 
@@ -192,13 +192,15 @@ def by_question(evaluation: EvaluationSpec, designs: dict[str, dict[str, Any]], 
             + [e for e in others if e["verdict"] != "N"]
         found += others
         blocked = [e for e in found if e["verdict"] == "N"]
+        # No design answers it: evidence is placed on the links of the theory of change.
+        placed = question.type == MECHANISM and bool(evaluation.theory_of_change.links)
         questions.append(
             {
                 "question": question.id,
                 "criterion": question.criterion,
                 "type": question.type,
                 "text": question.text,
-                "answerable": bool(feasible),
+                "answerable": bool(feasible) or placed,
                 "feasible": [{"design": e["design"], "verdict": e["verdict"]} for e in feasible],
                 "preferred": feasible[0]["design"] if feasible else None,
                 "not_feasible": [

@@ -15,10 +15,12 @@ from polisight.core.policy import PolicySpec
 from polisight.core.rules import describe
 from polisight.disclosure.export import ExportBundle
 from polisight.evaluation.answers import by_question
+from polisight.evaluation.theory import theory_view
 from polisight.readings.assemble import readings as readings_of
 from polisight.reports import charts, effects, texts, value
 from polisight.reports.effects import t as effect_text
 from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
+from polisight.reports.theory import add_theory, shows_evidence
 
 LIVE, BROKEN = {"candidate", "validated"}, {"not_credible"}
 T: dict[str, tuple[str, str]] = {
@@ -134,7 +136,7 @@ def _pick(text: dict[str, str] | None, lang: str) -> str:
     return (text or {}).get(lang) or (text or {}).get("en", "")
 
 
-def add_policy(report: Report, policy: PolicySpec, theory: TheoryOfChange, lang: str) -> None:
+def add_policy(report: Report, policy: PolicySpec, theory: TheoryOfChange | None, lang: str) -> None:
     """The policy as declared, and how it is expected to work. Also used by a protocol, before any data."""
     blank = t("undeclared", lang)
     report.add(Heading(t("h_policy", lang)))
@@ -162,7 +164,7 @@ def add_policy(report: Report, policy: PolicySpec, theory: TheoryOfChange, lang:
         rows.append([t("events", lang), "; ".join(f"{e.date}: {_pick(e.text, lang)}"
                                                   for e in policy.concurrent_events)])
     report.add(Table([t("item", lang), t("said", lang)], rows))
-    if not theory.nodes:
+    if theory is None or not theory.nodes:
         return
     said = {node.id: _pick(node.text, lang) for node in theory.nodes}
     caption = t("h_theory", lang)
@@ -182,7 +184,7 @@ def add_policy(report: Report, policy: PolicySpec, theory: TheoryOfChange, lang:
                Figure(drawing, caption, caption), Table(heads, rows, t("c_theory", lang)))
     if theory.external_factors:
         report.add(Paragraph(t("external", lang)),
-                   Bullets([_pick(item.get("text"), lang) for item in theory.external_factors]))
+                   Bullets([_pick(item.text, lang) for item in theory.external_factors]))
 
 
 def _indicator(pack: Pack, name: str, lang: str) -> str:
@@ -385,14 +387,19 @@ def build_by_question(builder: Any, pack: Pack, lang: str) -> Report:
     names = {name: dict(spec.title) for name, spec in specs.items()}
     path = bundle.run_dir / "evaluation" / "advice.json"
     advice = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-    answers = by_question(pack, bundle.matrix, bundle.findings, advice)
+    view = theory_view(pack, bundle.run_dir, bundle.findings)
+    answers = by_question(pack, bundle.matrix, bundle.findings, advice, view)
     names |= {d["design"]: d["title"] for d in (advice or {}).get("designs", [])}
     report.subtitle = t("subtitle", lang)
     builder.front(kind=t("reading_questions", lang))
     texts_of = readings_of(answers, bundle.findings, bundle.limits, pack, bundle.run_dir, lang,
                            candidates=True)
     _summary(report, answers, texts_of, lang)
-    add_policy(report, pack.policy, pack.evaluation.theory_of_change, lang)
+    theory = pack.evaluation.theory_of_change
+    documented = shows_evidence(pack, view)
+    add_policy(report, pack.policy, None if documented else theory, lang)
+    if documented:
+        add_theory(report, theory, view, bundle.findings, lang)
     _matrix(report, pack, answers, names, lang)
     add_since(report, bundle.run_dir, names, pack.privacy.min_cell, lang)
     _results(report, bundle, pack, answers, texts_of, names, lang)

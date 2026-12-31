@@ -10,13 +10,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+from polisight.core.evaluation import MECHANISM, Question
 from polisight.core.pack import Pack
 from polisight.evaluation.matrix import (
     NO_METHOD,
     NO_PLAN_NEEDED,
+    ON_THE_THEORY,
     PENDING,
     UNANSWERABLE,
 )
+from polisight.evaluation.theory import View, links_of, theory_view
 from polisight.validation.review import reviewed_findings
 
 # Questions that the description of the population answers as a whole.
@@ -24,7 +27,8 @@ DESCRIBED = frozenset({"reach_and_structure", "targeting"})
 STATES = ("answered", "awaiting", "not_credible", "not_retained", "unanswerable", "no_method",
           "pending_method", "can_be_run", "planned", "not_planned")
 _FROM_MATRIX = {UNANSWERABLE: "unanswerable", NO_METHOD: "no_method", PENDING: "pending_method",
-                NO_PLAN_NEEDED: "can_be_run", "planned": "planned", "not planned": "not_planned",
+                NO_PLAN_NEEDED: "can_be_run", ON_THE_THEORY: "can_be_run",
+                "planned": "planned", "not planned": "not_planned",
                 "findings produced": "can_be_run"}
 _BY_STATUS = (("validated", "answered"), ("candidate", "awaiting"), ("not_credible", "not_credible"),
               ("rejected", "not_retained"))
@@ -34,9 +38,22 @@ def _descriptive(finding: dict[str, Any]) -> bool:
     return finding.get("family") in (None, "descriptive") and finding["status"] != "artefact"
 
 
+def _on_the_theory(question: Question, pack: Pack, view: View, findings: list[dict[str, Any]]
+                   ) -> tuple[str | None, list[dict[str, Any]]]:
+    """State of a question on how the policy works, and the results that a person placed for it."""
+    theory = pack.evaluation.theory_of_change
+    links = links_of(theory, question.nodes)
+    placed = [e for t in (*links, *view.factors) for e in view.on(t, "accepted", "waiting")]
+    accepted = any(e.state == "accepted" and e.target in links for e in placed)
+    named = {e.finding for e in placed if e.state == "accepted"}
+    state = "answered" if accepted else "awaiting" if placed else None
+    return state, [f for f in findings if f["id"] in named]
+
+
 def by_question(pack: Pack, rows: list[dict[str, Any]], findings: list[dict[str, Any]],
-                advice: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """One entry per question, in the order of the matrix (criterion, then question)."""
+                advice: dict[str, Any] | None = None, view: View | None = None) -> list[dict[str, Any]]:
+    """One entry per question, in the order of the matrix (criterion, then question). `view` is the theory of
+    change with its evidence, for the questions on how the policy works."""
     advised = {q["question"]: q for q in (advice or {}).get("questions", [])}
     designs = {d["design"]: d for d in (advice or {}).get("designs", [])}
     questions = {q.id: q for q in pack.evaluation.questions}
@@ -50,6 +67,9 @@ def by_question(pack: Pack, rows: list[dict[str, Any]], findings: list[dict[str,
         statuses = {f["status"] for f in found}
         state = next((state for status, state in _BY_STATUS if status in statuses), None) \
             or _FROM_MATRIX[mine[0]["status"]]
+        if question.type == MECHANISM and view is not None:
+            placed, found = _on_the_theory(question, pack, view, findings)
+            state = placed or _FROM_MATRIX[mine[0]["status"]]
         said = advised.get(name)
         possible = [{**designs[d["design"]], "verdict": d["verdict"]}
                     for d in (said["feasible"] if said else [])]
@@ -73,4 +93,5 @@ def answers_of(pack: Pack, run_dir: Path) -> tuple[list[dict[str, Any]], dict[st
     doc = reviewed_findings(run_dir)
     path = run_dir / "evaluation" / "advice.json"
     advice = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-    return by_question(pack, build_matrix(pack, load_registry(), run_dir), doc["findings"], advice), doc
+    view = theory_view(pack, run_dir, doc["findings"])
+    return by_question(pack, build_matrix(pack, load_registry(), run_dir), doc["findings"], advice, view), doc

@@ -49,6 +49,8 @@ the plan, and the limits of the methods. The template adds one sentence.
 | Effect of the policy | `impact.synthetic_control` | The result holds for the places studied. It cannot be extended to others. | Le résultat vaut pour les lieux étudiés. Il ne peut pas être étendu à d'autres. |
 | Effect of the policy | `impact.its` | Anything else that changed at the same date is mixed with the policy. | Tout ce qui a changé à la même date se confond avec la politique. |
 | Effect of the policy | any other | An effect on the outcomes that were measured says nothing of the others. | Un effet sur les résultats mesurés ne dit rien des autres. |
+| How it works | any other | This describes how well each step is documented. It does not measure an effect of the policy. | Ceci décrit à quel point chaque étape est étayée. Cela ne mesure pas un effet de la politique. |
+| How it works | any other | What is seen at the end of a path says nothing of its middle. | Ce que l'on observe au bout d'un chemin ne dit rien de son milieu. |
 | Who the policy reaches | any other | A description of those who were reached says nothing of an effect. | Décrire qui a été atteint ne dit rien d'un effet. |
 | What another rule would change | any other | The calculation says who would enter and at what cost, not what it would do for them. | Le calcul dit qui entrerait et à quel coût, non ce que cela leur apporterait. |
 | Costs and results | any other | Only the costs and results that were declared are counted. | Seuls les coûts et les résultats déclarés sont comptés. |
@@ -67,10 +69,10 @@ first.
 |---|---|---|---|
 | Those who are not there | Who is concerned by the policy and does not appear in the data or among those who answered? | Qui est concerné par la politique et n'apparaît ni dans les données ni parmi les réponses ? | Who the policy reaches; What documents and people say |
 | Equity | Do women and men, territories or income groups gain from it in the same way? | Les femmes et les hommes, les territoires ou les groupes de revenu en bénéficient-ils de la même façon ? | Who the policy reaches; Effect of the policy; What another rule would change |
-| Other changes | What else changed at the same time, for the same people or places? | Qu'est-ce qui a changé d'autre au même moment, pour les mêmes personnes ou les mêmes lieux ? | Effect of the policy |
+| Other changes | What else changed at the same time, for the same people or places? | Qu'est-ce qui a changé d'autre au même moment, pour les mêmes personnes ou les mêmes lieux ? | Effect of the policy; How it works |
 | Later | Would the result be the same a few years later, and will the data allow it to be checked? | Le résultat serait-il le même quelques années plus tard, et les données permettront-elles de le vérifier ? | Effect of the policy; Costs and results |
 | What is not counted | Which costs or benefits are borne by others and appear in no account? | Quels coûts ou quels avantages sont supportés par d'autres et ne figurent dans aucun compte ? | Costs and results |
-| Text and practice | Is what the text provides for done in the same way everywhere? | Ce que le texte prévoit est-il fait de la même façon partout ? | What documents and people say |
+| Text and practice | Is what the text provides for done in the same way everywhere? | Ce que le texte prévoit est-il fait de la même façon partout ? | What documents and people say; How it works |
 
 ### Tax or transfer
 

@@ -247,17 +247,28 @@ def _wrapped(text: str, width: int = 24, lines: int = 5) -> list[str]:
     return out
 
 
+# How a link is drawn, by state: colour, width, dashes, and the sign on it. The sign and the dashes say it
+# without the colour. Signs that every font holds.
+LINKS: dict[str, tuple[str, float, str, str]] = {
+    "supported": ("#008a17", 2.5, "", "+"), "contradicted": ("#b3261e", 2.5, "9 4", "\u2212"),
+    "mixed": ("#8a5a00", 2.5, "9 3 2 3", "\u00b1"), "unsettled": (MUTED, 1.8, "5 4", "?"),
+    "unexamined": (MUTED, 1.5, "2 4", "")}
+
+
 def theory_of_change(columns: list[tuple[str, list[tuple[str, str]]]], links: list[tuple[str, str]], *,
-                     label: str) -> str:
+                     label: str, states: dict[tuple[str, str], str] | None = None,
+                     words: dict[str, str] | None = None) -> str:
     """A layered diagram: one column per level, a box per node, an arrow per link. `columns` holds the
-    name of each level and its (identifier, text) nodes; a level without nodes is left out."""
+    name of each level and its (identifier, text) nodes; a level without nodes is left out. `states` gives the
+    state of each link, and `words` what each state is called, for the legend."""
     columns = [c for c in columns if c[1]]
     box, gap, top, line = 172, 44, 40, 15
     width = 12 + len(columns) * box + (len(columns) - 1) * gap + 12
     texts = {name: _wrapped(text) for _, nodes in columns for name, text in nodes}
     tall = {name: 26 + line * len(lines) for name, lines in texts.items()}
     height = top + max((sum(tall[n] + 16 for n, _ in nodes) for _, nodes in columns), default=0) + 8
-    parts = [_open(width, height, label)]
+    legend = [s for s in LINKS if s in set((states or {}).values())]
+    parts = [_open(width, height + 18 * len(legend), label)]
     parts.append(f'<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" '
                  f'markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="{MUTED}"/>'
                  '</marker></defs>')
@@ -285,6 +296,27 @@ def theory_of_change(columns: list[tuple[str, list[tuple[str, str]]]], links: li
             bend = (end - start) / 2
             path = (f"M{start},{y_a:.1f} C{start + bend:.1f},{y_a:.1f} {end - bend:.1f},{y_b:.1f} "
                     f"{end},{y_b:.1f}")
-        parts.append(f'<path d="{path}" fill="none" stroke="{MUTED}" stroke-width="1.5" '
-                     'marker-end="url(#arrow)"/>')
+        if not states:
+            parts.append(f'<path d="{path}" fill="none" stroke="{MUTED}" stroke-width="1.5" '
+                         'marker-end="url(#arrow)"/>')
+            continue
+        middle = (left_a + box + 20, (y_a + y_b) / 2) if a == b else ((start + end) / 2, (y_a + y_b) / 2)
+        parts.append(_link(path, states[source, target], middle))
+    for i, state in enumerate(legend):
+        y = height + 18 * i + 4
+        parts.append(_link(f"M12,{y} L56,{y}", state, (34, y)))
+        parts.append(_text(66, y + 4, (words or {}).get(state, state), size=11))
     return "".join(parts) + "</svg>"
+
+
+def _link(path: str, state: str, middle: tuple[float, float]) -> str:
+    colour, size, dashes, sign = LINKS[state]
+    dash = f' stroke-dasharray="{dashes}"' if dashes else ""
+    line = (f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="{size}"{dash} '
+            'marker-end="url(#arrow)"/>')
+    if not sign:
+        return line
+    x, y = middle
+    return (f'{line}<circle cx="{x:.1f}" cy="{y:.1f}" r="8" fill="#ffffff" stroke="{colour}" '
+            'stroke-width="1.5"/>'
+            + _text(x, y + 4.5, sign, anchor="middle", fill=colour, size=13, weight="bold"))

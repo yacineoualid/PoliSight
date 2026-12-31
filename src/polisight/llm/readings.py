@@ -275,11 +275,13 @@ def _read(raw: str, wanted: tuple[str, ...], points: set[str]) -> dict[str, list
 def write(client: Client, answer: dict[str, Any], pack: Pack, min_cell: int, lang: str,
           may_wait: bool = False) -> dict[str, Any] | None:
     """The drafts of one question, with what was asked, answered and refused. None: nothing to write from."""
+    template = template_of(answer["type"], pack.readings.templates)
+    if not template.worded:
+        return None
     supplied = supply(answer, pack, min_cell, lang, client.config.context_tokens, may_wait)
     if supplied is None:
         return None
     evidence, results = supplied
-    template = template_of(answer["type"], pack.readings.templates)
     points = points_of(template.id, pack.policy.kind, pack.readings)
     changes = pack.readings.templates.get(template.id)
     # With a single result, "what was observed" would only repeat the answer in brief.

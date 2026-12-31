@@ -35,6 +35,13 @@ T: dict[str, tuple[str, str]] = {
     "verdict": ("If the data are as described", "Si les données sont telles que décrites"),
     "why": ("Why", "Pourquoi"), "none": ("none", "aucun"), "version": ("Version", "Version"),
     "retained": ("retained", "retenue"), "no_design": ("no design can answer", "aucun plan ne peut répondre"),
+    "on_links": ("evidence placed on the links of the theory of change",
+                 "des éléments placés sur les liens de la théorie du changement"),
+    "on_links_why": ("No design estimates a link. Accepted results will be placed on each one, and it will "
+                     "be "
+                     "said which are documented.",
+                     "Aucun plan d'évaluation n'estime un lien. Des résultats acceptés seront placés sur "
+                     "chacun, et il sera dit lesquels sont étayés."),
     "not_chosen": ("not chosen yet", "pas encore choisi"),
     "outcome": ("Outcome", "Résultat étudié"), "smallest": ("Smallest effect that could be detected",
                                                             "Plus petit effet détectable"),

@@ -5,8 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from polisight.core.evaluation import MECHANISM
 from polisight.core.pack import Pack
+from polisight.evaluation.theory import theory_view
 from polisight.readings import rules
+from polisight.readings.how import how_it_works
 from polisight.readings.store import basis, load_points, load_texts
 from polisight.readings.template import MAX_NEXT, SECTIONS, TITLES, WORDED, points_of, template_of
 
@@ -86,14 +89,19 @@ def reading(answer: dict[str, Any], pack: Pack, run_dir: Path, limits: list[dict
         out["sections"].append(section)
     cited = {c for s in out["sections"] for item in s.get("claims", []) for c in item["cites"]}
     out["others"] = len([f for f in chosen if f["id"] not in cited])
-    noted = load_points(run_dir).get(answer["question"], {})
-    out["points"] = [{"id": p.id, "title": rules.pick(p.title, lang), "text": rules.pick(p.text, lang),
-                      **{k: noted.get(p.id, {}).get(k, d) for k, d in (
-                          ("done", False), ("comment", ""), ("in_report", False), ("by", ""))}}
-                     for p in points_of(template.id, pack.policy.kind, pack.readings)]
-    if not inside:
-        out["points"] = [p for p in out["points"] if p["in_report"]]
+    out["points"] = _points(answer["question"], template.id, pack, run_dir, lang, inside)
     return out
+
+
+def _points(question: str, template: str, pack: Pack, run_dir: Path, lang: str, inside: bool
+            ) -> list[dict[str, Any]]:
+    """The evaluator's list next to a question. Outside, only what they chose for the report."""
+    noted = load_points(run_dir).get(question, {})
+    found = [{"id": p.id, "title": rules.pick(p.title, lang), "text": rules.pick(p.text, lang),
+              **{k: noted.get(p.id, {}).get(k, d) for k, d in (
+                  ("done", False), ("comment", ""), ("in_report", False), ("by", ""))}}
+             for p in points_of(template, pack.policy.kind, pack.readings)]
+    return found if inside else [p for p in found if p["in_report"]]
 
 
 def readings(answers: list[dict[str, Any]], findings: list[dict[str, Any]], limits: list[dict[str, Any]],
@@ -101,9 +109,17 @@ def readings(answers: list[dict[str, Any]], findings: list[dict[str, Any]], limi
              ) -> dict[str, dict[str, Any]]:
     """The text of every question of a study, by question. Without a model, PoliSight's own sentences."""
     every, sure = {f["id"]: f for f in findings}, verdicts(answers)
-    return {a["question"]: reading(a, pack, run_dir, limits, lang, sure=sure, every=every, inside=inside,
-                                   candidates=candidates)
-            for a in answers}
+    out = {}
+    for a in answers:
+        if a["type"] == MECHANISM:
+            view = theory_view(pack, run_dir, findings)
+            text = how_it_works(a, pack, view, every, limits, lang, sure)
+            text["points"] = _points(a["question"], text["template"], pack, run_dir, lang, inside)
+            out[a["question"]] = text
+        else:
+            out[a["question"]] = reading(a, pack, run_dir, limits, lang, sure=sure, every=every,
+                                         inside=inside, candidates=candidates)
+    return out
 
 
 __all__ = ["RELEASED", "WORDED", "reading", "readings", "verdicts"]

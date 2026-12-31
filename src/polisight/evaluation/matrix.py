@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from polisight.advisor.table import DESIGNS
-from polisight.core.evaluation import CRITERIA
+from polisight.core.evaluation import CRITERIA, MECHANISM
 from polisight.core.pack import Pack
 from polisight.evaluation.plan import DIRECTORY, run_lock
 
@@ -21,6 +21,8 @@ UNANSWERABLE = "cannot be answered with the data declared"
 NO_METHOD = "no method available in this version answers this question"
 PENDING = "a design is feasible; its method is not available in this version"
 NO_PLAN_NEEDED = "can be answered without a locked plan; not run yet"
+ON_THE_THEORY = "answered by evidence placed on the theory of change"
+NO_THEORY = "the study declares no link of a theory of change"
 COLUMNS = (
     "criterion",
     "question",
@@ -74,8 +76,13 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
         # questions of its types as a whole.
         whole = [m for m in possible if ran.get(m) == "run" and m == "structure.exploratory"]
         advised = advice.get(question.id)
+        if question.type == MECHANISM:
+            linked = bool(pack.evaluation.theory_of_change.links)
+            reasons = [] if linked else [NO_THEORY]
         feasible = [f"{d['design']} ({d['verdict']})" for d in advised["feasible"]] if advised else []
-        if advised is not None and not advised["answerable"] and not possible:
+        if question.type == MECHANISM:
+            status = UNANSWERABLE if reasons else ON_THE_THEORY
+        elif advised is not None and not advised["answerable"] and not possible:
             # The advisor judged every design that could answer it, and none is feasible.
             status = UNANSWERABLE
             reasons = [f"{b['design']} row {b['row']}: {b['reason']['en']}" for b in advised["not_feasible"]]

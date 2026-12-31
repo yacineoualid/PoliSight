@@ -221,3 +221,58 @@ outside_plan:
 unreviewed:
   en: '{ids}: not accepted by a reviewer yet.'
   fr: '{ids} : pas encore accepté par un relecteur.'
+
+# How it works: the state of each link of the theory of change. A closed list, never worded by a model.
+how_supported:
+  en: 'Documented by accepted evidence: {links}.'
+  fr: 'Étayé par des éléments validés : {links}.'
+how_contradicted:
+  en: 'Accepted evidence goes against it: {links}.'
+  fr: 'Des éléments validés vont à son encontre : {links}.'
+how_mixed:
+  en: 'Accepted evidence points both ways: {links}.'
+  fr: 'Des éléments validés vont dans les deux sens : {links}.'
+how_unsettled:
+  en: 'Examined, and not settled: {links}.'
+  fr: 'Examiné, sans conclusion : {links}.'
+how_unexamined:
+  en: 'Nobody has examined it: {links}.'
+  fr: 'Personne ne l''a examiné : {links}.'
+how_link:
+  en: '“{source}” → “{target}”'
+  fr: '« {source} » → « {target} »'
+how_supports:
+  en: '{link}. For it: {why}'
+  fr: '{link}. En sa faveur : {why}'
+how_against:
+  en: '{link}. Against it: {why}'
+  fr: '{link}. À son encontre : {why}'
+how_leaves:
+  en: '{link}. Without settling it: {why}'
+  fr: '{link}. Sans conclure : {why}'
+how_factor_supports:
+  en: 'Outside the policy, “{factor}” counts: {why}'
+  fr: 'Hors de la politique, « {factor} » joue : {why}'
+how_factor_against:
+  en: 'Outside the policy, “{factor}” does not count: {why}'
+  fr: 'Hors de la politique, « {factor} » ne joue pas : {why}'
+how_factor_leaves:
+  en: 'Outside the policy, “{factor}”, without settling it: {why}'
+  fr: 'Hors de la politique, « {factor} », sans conclure : {why}'
+how_no_design:
+  en: No design has estimated a link. Each one is documented by results that a person placed there and that a
+    reviewer accepted.
+  fr: Aucun plan d'évaluation n'a estimé un lien. Chacun est étayé par des résultats qu'une personne y a placés et
+    qu'un relecteur a acceptés.
+how_open:
+  en: 'Not every step is documented: {links}.'
+  fr: 'Toutes les étapes ne sont pas étayées : {links}.'
+how_weak:
+  en: 'What documents this step is itself fragile: {links}.'
+  fr: 'Ce qui étaye cette étape est lui-même fragile : {links}.'
+how_next:
+  en: 'Look for evidence on: {links}.'
+  fr: 'Cherchez des éléments sur : {links}.'
+how_next_factor:
+  en: 'Outside the policy, look at: {links}.'
+  fr: 'Hors de la politique, examinez : {links}.'
