@@ -429,6 +429,7 @@ Evidence along the theory of change. No new library, no change of the database.
 | M20-9 | Other studies | A study that asks no question on how the policy works, and where nothing was accepted, keeps the report that it had | |
 | M20-10 | A new run | Starts without evidence: its results have other identifiers and may say something else | |
 | M20-11 | Factors | Declared in the browser too. The page used to drop those of a study that had some when its theory was edited | Found while writing this milestone |
+| M20-12 | An effect on a link | It may support a link or go against it only when the link goes from an input or an activity to the step whose indicator was measured. On any other link it can be placed without settling it, and nothing more | An addition to section 5.1. An effect at the end of a path is that of the whole policy: the first picture taken for the README showed one as proof of the last step, which is the error that this page must prevent |
 
 Not verified: no evaluator has used it, and the closed list awaits the author's reading (question P10,
 `docs/TEXTS_BY_QUESTION.md`).

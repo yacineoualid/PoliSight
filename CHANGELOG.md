@@ -9,7 +9,7 @@ Changelog; versions follow semantic versioning.
 
 - Added: an analyst places an accepted result on a link of the theory of change, or on a factor outside the policy, and
   says why; a reviewer accepts or rejects it. Each link has a state from a closed list, and no score. Evidence falls
-  with its result.
+  with its result. The effect of the whole policy cannot be used as proof of one of its steps.
 - Added: a type of question, "how it works", and its text, written by rules only. It is never surer than "with
   reservations".
 - Added: the drawing with a sign and dashes for each state, in the application and in the report, and what the study

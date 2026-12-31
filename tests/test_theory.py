@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from polisight.advisor.advise import write_advice
 from polisight.api.app import Settings, create_app
-from polisight.core.evaluation import MECHANISM, TheoryOfChange, link_id
+from polisight.core.evaluation import MECHANISM, Link, TheoryOfChange, link_id
 from polisight.core.pack import Pack, load_pack
 from polisight.evaluation.answers import answers_of
 from polisight.evaluation.plan import draft_plan, lock_plan, pack_entries
@@ -29,6 +29,7 @@ from polisight.evaluation.theory import (
     decide,
     links_of,
     place,
+    settles,
     theory_view,
     withdraw,
 )
@@ -41,7 +42,10 @@ from polisight.readings.how import FRAGILE, RESERVED
 from polisight.readings.rules import SCALE, T
 from polisight.readings.template import points_of, templates
 from polisight.reports import write_reports, write_reviewed_reports
+from polisight.reports.model import Report
+from polisight.reports.render import to_html
 from polisight.reports.theory import T as IN_REPORT
+from polisight.reports.theory import add_theory
 from polisight.store.db import Run as RunRow
 from polisight.store.db import Study, create_user
 from polisight.synth import generate
@@ -158,10 +162,13 @@ def test_what_is_refused(study: Any) -> None:
     causes = {"en": "The meals led to a rise in attendance"}
     assert "states an effect" in said(why=causes)
     assert "pejorative" in said(why={"en": "Some schools are fraudulent"})
-    place(run, pack, found, target=last, finding=effect["id"], says="supports", why=causes, by="ada")
-    assert "already placed" in said(finding=effect["id"])
+    # The effect of the whole policy says nothing of its last step.
+    for says in ("supports", "against"):
+        assert "that of the whole policy" in said(finding=effect["id"], says=says)
+    place(run, pack, found, target=last, finding=effect["id"], says="unsettled", why=causes, by="ada")
+    assert "already placed" in said(finding=effect["id"], says="unsettled")
     # The same result on both links of the only path.
-    assert "every link of a path" in said(target=first, finding=effect["id"])
+    assert "every link of a path" in said(target=first, finding=effect["id"], says="unsettled")
     place(run, pack, found, target="F1", finding=effect["id"], says="unsettled", why=WHY, by="ada")
 
 
@@ -169,9 +176,9 @@ def test_evidence_falls_with_its_result_and_is_not_decided_on_again(study: Any) 
     pack, run, findings = study
     effect = _effect(findings)
     last = link_id(pack.evaluation.theory_of_change.links[-1])
-    name = place(run, pack, findings, target=last, finding=effect["id"], says="supports", why=WHY, by="ada")
+    name = place(run, pack, findings, target=last, finding=effect["id"], says="unsettled", why=WHY, by="ada")
     decide(run, findings, name, "accepted", "grace")
-    assert theory_view(pack, run, findings).links[last] == "supported"
+    assert theory_view(pack, run, findings).links[last] == "unsettled"
     changed = [{**f, "statement": {"text": {"en": "Another text"}}} if f["id"] == effect["id"] else f
                for f in findings]
     refused = [{**f, "status": "rejected"} if f["id"] == effect["id"] else f for f in findings]
@@ -182,6 +189,17 @@ def test_evidence_falls_with_its_result_and_is_not_decided_on_again(study: Any) 
             decide(run, after, name, "accepted", "grace")
     record_review(run, effect["id"], "rejected", "grace")
     assert theory_view(pack, run, reviewed_findings(run)["findings"]).links[last] == "unexamined"
+
+
+def test_an_effect_speaks_of_a_link_only_when_the_policy_leads_straight_to_its_outcome(study: Any) -> None:
+    pack, _, findings = study
+    effect, theory = _effect(findings), pack.evaluation.theory_of_change
+    assert settles(effect, pack) == [] and settles(_others(findings, 1)[0], pack) is None
+    straight = theory.model_copy(update={"links": [Link(source="A1", target="R1"), *theory.links]})
+    shorter = pack.model_copy(update={"evaluation": pack.evaluation.model_copy(
+        update={"theory_of_change": straight})})
+    assert settles(effect, shorter) == ["A1>R1"]
+    assert settles({**effect, "impact": {**effect["impact"], "detected": False}}, shorter) == []
 
 
 def test_steps_are_filled_by_rule(study: Any) -> None:
@@ -218,7 +236,7 @@ def test_the_words_are_a_closed_list_that_claims_no_effect() -> None:
 @pytest.mark.parametrize("study", [MEALS, AIR], indirect=True)
 def test_the_text_says_what_is_documented_and_never_more_than_reservations(study: Any) -> None:
     pack, run, findings = study
-    effect, others = _effect(findings), _others(findings, 5)
+    effect, others = _effect(findings), _others(findings, 6)
     found, links = findings + others, [link_id(k) for k in pack.evaluation.theory_of_change.links]
     question = next(q.id for q in pack.evaluation.questions if q.type == MECHANISM)
 
@@ -242,8 +260,9 @@ def test_the_text_says_what_is_documented_and_never_more_than_reservations(study
     partly = {s["id"]: s for s in text()["sections"]}
     assert partly["certainty"]["step"] == SCALE[FRAGILE][0]
     assert any("Not every step is documented" in r for r in partly["certainty"]["reasons"])
-    name = place(run, pack, found, target=links[-1], finding=effect["id"], says="supports", why=WHY, by="ada")
-    decide(run, found, name, "accepted", "grace")
+    for finding, says in ((others[-2], "supports"), (effect, "unsettled")):
+        name = place(run, pack, found, target=links[-1], finding=finding["id"], says=says, why=WHY, by="ada")
+        decide(run, found, name, "accepted", "grace")
     name = place(run, pack, found, target="F1", finding=others[-1]["id"], says="against", why=WHY, by="ada")
     decide(run, found, name, "accepted", "grace")
     for lang in ("en", "fr"):
@@ -302,8 +321,9 @@ def _prepared(pack: Pack, root: Path) -> Path:
 @pytest.mark.parametrize("study", [MEALS, AIR], indirect=True)
 def test_the_report_shows_the_evidence_in_both_languages(study: Any) -> None:
     pack, run, findings = study
-    effect, links = _effect(findings), [link_id(k) for k in pack.evaluation.theory_of_change.links]
-    name = place(run, pack, findings, target=links[-1], finding=effect["id"], says="supports", why=WHY,
+    links = [link_id(k) for k in pack.evaluation.theory_of_change.links]
+    effect = _effect(findings)
+    name = place(run, pack, findings, target=links[-1], finding=effect["id"], says="unsettled", why=WHY,
                  by="ada")
     write_reviewed_reports(run, pack, formats=["html"])
     waiting = (run / "reviewed" / "report_en.html").read_text("utf-8")
@@ -312,15 +332,44 @@ def test_the_report_shows_the_evidence_in_both_languages(study: Any) -> None:
     write_reviewed_reports(run, pack, formats=["html", "docx"])
     for column, lang in enumerate(("en", "fr")):
         page = (run / "reviewed" / f"report_{lang}.html").read_text("utf-8").replace("&#x27;", "'")
-        for key in ("h_theory", "supported", "unexamined", "measured", "f_unexamined"):
+        for key in ("h_theory", "unsettled", "unexamined", "measured", "f_unexamined"):
             assert IN_REPORT[key][column] in page, (key, lang)
         assert WHY[lang] in page
         assert IN_REPORT["alone"][column].split("{")[0] in page       # placed and accepted by the same person
         # First the links that nobody has examined.
         table = page[page.index(IN_REPORT["c_links"][column]):]
-        assert table.index(IN_REPORT["unexamined"][column]) < table.index(IN_REPORT["supported"][column])
+        assert table.index(IN_REPORT["unexamined"][column]) < table.index(IN_REPORT["unsettled"][column])
         # The sign and the dashes say the state without the colour.
-        assert 'stroke-dasharray="2 4"' in page and ">+</text>" in page
+        assert 'stroke-dasharray="2 4"' in page and ">?</text>" in page
+
+
+TO_REACH = {"unexamined": [], "supported": ["supports"], "contradicted": ["against"],
+            "mixed": ["supports", "against"], "unsettled": ["unsettled"]}
+
+
+@pytest.mark.parametrize("state", STATES)
+@pytest.mark.parametrize("study", [MEALS, AIR], indirect=True)
+def test_each_state_is_shown_in_the_report_and_on_the_page(study: Any, state: str) -> None:
+    """The report of both studies, and the words of the page, which are the same as its own."""
+    pack, run, findings = study
+    found, theory = findings + _others(findings, 2), pack.evaluation.theory_of_change
+    for number, says in enumerate(TO_REACH[state]):
+        for target in (link_id(theory.links[-1]), theory.external_factors[0].id):
+            name = place(run, pack, found, target=target, finding=f"F-9{number:03d}", says=says, why=WHY,
+                         by="ada")
+            decide(run, found, name, "accepted", "grace")
+    view = theory_view(pack, run, found)
+    assert view.links[link_id(theory.links[-1])] == view.factors[theory.external_factors[0].id] == state
+    page = (REPO / "web" / "src" / "i18n.tsx").read_text("utf-8").split("const fr:")
+    for column, lang in enumerate(("en", "fr")):
+        report = Report(title="", subtitle="", lang=lang)
+        add_theory(report, theory, view, found, lang)
+        html = to_html(report, "").replace("&#x27;", "'")
+        # In the legend of the drawing and in the table of the links; for the factor, in its own words.
+        assert html.count(IN_REPORT[state][column]) >= 2, (state, lang)
+        assert IN_REPORT[f"f_{state}"][column] in html
+        assert f'link_{state}: "{IN_REPORT[state][column]}"' in page[column]
+        assert f'factor_{state}: "{IN_REPORT[f"f_{state}"][column]}"' in page[column]
 
 
 @pytest.fixture()
@@ -347,8 +396,9 @@ def test_an_analyst_places_a_reviewer_decides_and_a_decision_maker_reads(office:
     analyst, reviewer, decider = office["analyst"], office["reviewer"], office["decision_maker"]
     state = analyst.get("/api/runs/1/theory").json()
     assert state["links"] == {"A1>P1": "unexamined", "P1>R1": "unexamined"} and state["says"] == list(SAYS)
-    effect = next(f["id"] for f in state["findings"] if f["kind"] == "impact_estimate" and not f["only"])
-    body = {"target": "P1>R1", "finding": effect, "says": "supports", "why": WHY}
+    effect = next(f["id"] for f in state["findings"] if f["detected"])
+    assert next(f["settles"] for f in state["findings"] if f["id"] == effect) == []
+    body = {"target": "P1>R1", "finding": effect, "says": "unsettled", "why": WHY}
     assert reviewer.post("/api/runs/1/theory", json=body).status_code == 403
     assert decider.post("/api/runs/1/theory", json=body).status_code == 403
     assert office["administrator"].get("/api/runs/1/theory").status_code == 403
@@ -362,7 +412,7 @@ def test_an_analyst_places_a_reviewer_decides_and_a_decision_maker_reads(office:
     assert reviewer.post(f"/api/runs/1/theory/{name}/praise", json={}).status_code == 404
     assert reviewer.post(f"/api/runs/1/theory/{name}/accept", json={}).is_success
     read = decider.get("/api/runs/1/theory").json()
-    assert read["links"]["P1>R1"] == "supported" and read["findings"] == []
+    assert read["links"]["P1>R1"] == "unsettled" and read["findings"] == []
     item = read["evidence"][0]
     assert item["why"] == WHY and effect in item["mention"]["en"] and item["certainty"]["en"] in (
         "Solid", "With reservations", "Fragile")
@@ -378,7 +428,7 @@ def test_an_analyst_places_a_reviewer_decides_and_a_decision_maker_reads(office:
 def test_the_same_evidence_gives_the_same_report(study: Any, tmp_path: Path) -> None:
     pack, run, findings = study
     effect = _effect(findings)
-    name = place(run, pack, findings, target="P1>R1", finding=effect["id"], says="supports", why=WHY,
+    name = place(run, pack, findings, target="P1>R1", finding=effect["id"], says="unsettled", why=WHY,
                  by="ada")
     decide(run, findings, name, "accepted", "grace")
     first = write_reviewed_reports(run, pack)

@@ -292,7 +292,7 @@ Milestone 20 (evidence along the theory of change)
 - `src/polisight/readings/how.py`, `templates/how.yaml`: the text of a question on how the policy works, by rules only. `src/polisight/reports/theory.py`: the drawing with signs and the tables of the report.
 - `web/src/Theory.tsx`; three routes in `api/study_views.py`. No new library, no change of the database.
 - `clean_air_regulation` and `school_meals_rollout` ask how the policy works (EQ5).
-- Tests: `tests/test_theory.py` (13, new); `web/e2e/texts.cjs` places, refuses, accepts and reads evidence in both languages.
+- Tests: `tests/test_theory.py` (24, new); `web/e2e/texts.cjs` places, refuses, accepts and reads evidence in both languages.
 - Decisions: `docs/SPEC_PHASE4.md` section 14. Milestone 20 was started without the pause foreseen after milestone 19, at the author's request.
 
 ## Waiting for the author

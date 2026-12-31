@@ -153,17 +153,27 @@ measured at the end does not say through which step it came. Evidence is placed 
   why, in one sentence. A factor outside the policy receives evidence in the same way.
 - **The reviewer** accepts or rejects it. Only then does the state of the link change.
 
-A link is *Documented by accepted evidence*, or *Accepted evidence goes against it*, or *Accepted evidence points both
-ways*, or *Examined, and not settled*, or *Nobody has examined it*. There is no score. The links that nobody has
-examined come first in the table: they show where to look next.
+A link has one of five states, and no score:
 
-PoliSight refuses three things. "No effect detected" cannot stand against a link: it does not mean that there is none.
-The same result cannot stand on every link of a path: what is seen at its end says nothing of its middle. And a
-sentence that states an effect needs a result that measures one.
+- *Documented by accepted evidence*
+- *Accepted evidence goes against it*
+- *Accepted evidence points both ways*
+- *Examined, and not settled*
+- *Nobody has examined it*
 
-If a result changes or is no longer accepted, the evidence that rests on it falls. A question of the type *how it
-works, step by step* gets its text from the links: it is never surer than "with reservations", because no design has
-estimated a link.
+The links that nobody has examined come first in the table: they show where to look next.
+
+PoliSight refuses four things.
+
+- "No effect detected" cannot stand against a link: it does not mean that there is none.
+- An effect is that of the whole policy. It can speak for or against a link only when that link goes straight from what
+  the policy does to the outcome that was measured. Elsewhere, it can be placed without settling the link.
+- The same result cannot stand on every link of a path: what is seen at its end says nothing of its middle.
+- A sentence that states an effect needs a result that measures one.
+
+If a result changes or is no longer accepted, the evidence that rests on it falls. A question of the type
+*how it works, step by step* gets its text from the links: it is never surer than "with reservations", because no
+design has estimated a link.
 
 ## Reviewer
 

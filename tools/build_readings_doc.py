@@ -78,7 +78,8 @@ HOW_HEAD = """
 
 A question on how the policy works is answered from the results that an analyst placed on the links of the
 theory of change and that a reviewer accepted. **No model words it**: these sentences are a closed list. A
-link has one of five states, and no count nor score. The scale stops at "With reservations", since no design has
+link has one of five states, and no count nor score. The scale stops at "With "
+                                                                        "reservations", since no design has
 estimated a link, and falls to "Fragile" as long as one of the links asked about is not documented.
 
 | Where | Sentence | In French |

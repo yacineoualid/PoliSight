@@ -34,7 +34,9 @@ function Place({ target, factor, run, data, act }: Tools & { target: string; fac
   const [open, setOpen] = useState(false);
   const [finding, setFinding] = useState(""), [says, setSays] = useState(""), [why, setWhy] = useState("");
   if (!open) return <button type="button" data-testid="place" onClick={() => setOpen(true)}>{t("placeEvidence")}</button>;
-  const only = data.findings.find((f) => f.id === finding)?.only ?? "";
+  // An effect is that of the whole policy: on most links, it cannot settle anything.
+  const picked = data.findings.find((f) => f.id === finding);
+  const only = picked?.detected === false || (!factor && picked?.settles && !picked.settles.includes(target)) ? "unsettled" : "";
   const chosen = only || says;
   return (
     <form className="form" data-testid="place-form" onSubmit={(event) => {
@@ -44,7 +46,7 @@ function Place({ target, factor, run, data, act }: Tools & { target: string; fac
       <label>{t("acceptedResult")}<select name="finding" required value={finding} onChange={(e) => setFinding(e.target.value)}><option value="">{t("choose")}</option>
         {data.findings.map((f) => <option key={f.id} value={f.id}>{f.id}. {pick(f.statement).slice(0, 140)}</option>)}</select></label>
       <label>{t(factor ? "saysOfFactor" : "saysOfLink")}<select name="says" required value={chosen} disabled={only !== ""} onChange={(e) => setSays(e.target.value)}><option value="">{t("choose")}</option>
-        {data.says.map((name) => <option key={name} value={name}>{tk(factor ? "says_factor_" : "says_", name)}</option>)}</select>{only && <small>{t("onlyUnsettled")}</small>}</label>
+        {data.says.map((name) => <option key={name} value={name}>{tk(factor ? "says_factor_" : "says_", name)}</option>)}</select>{only && <small data-testid="only-unsettled">{t(picked?.detected === false ? "onlyUnsettled" : "onlyWholePolicy")}</small>}</label>
       <label>{t("whySo")}<textarea name="why" rows={2} required maxLength={600} value={why} onChange={(e) => setWhy(e.target.value)} /><small>{t("whySoHelp")}</small></label>
       <div className="actions"><button type="submit" className="primary">{t("placeIt")}</button><button type="button" onClick={() => setOpen(false)}>{t("cancel")}</button></div>
     </form>

@@ -240,7 +240,7 @@ export interface PlacedEvidence {
 }
 export interface TheoryState {
   theory: Theory; links: Record<string, LinkState>; factors: Record<string, LinkState>; steps: Record<string, { state: string; findings: string[] }>;
-  evidence: PlacedEvidence[]; alone: string[]; findings: { id: string; statement: Localised; kind: string; only: string }[]; states: LinkState[]; says: string[];
+  evidence: PlacedEvidence[]; alone: string[]; findings: { id: string; statement: Localised; kind: string; detected: boolean | null; settles: string[] | null }[]; states: LinkState[]; says: string[];
 }
 /** A recommendation that is followed up, as it stands, with every change made to it. */
 export interface Followed {

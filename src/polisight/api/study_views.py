@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from polisight.core.pack import Pack
 from polisight.evaluation.answers import answers_of
-from polisight.evaluation.theory import SAYS, TheoryError, decide, place, theory_view, withdraw
+from polisight.evaluation.theory import SAYS, TheoryError, decide, place, settles, theory_view, withdraw
 from polisight.evaluation.theory import STATES as THEORY_STATES
 from polisight.llm.client import LLMConfig
 from polisight.llm.generate import released_drafts
@@ -144,7 +144,8 @@ def add_study_views(app: FastAPI, tools: Tools) -> None:
                           "mention": {lang: mentions([item.finding], by_id, lang) for lang in LANGUAGES},
                           "certainty": SCALE[step][1] if step else {}})
         usable = [{"id": f["id"], "statement": f["statement"]["text"], "kind": f["kind"],
-                   "only": "unsettled" if f.get("impact") and not f["impact"]["detected"] else ""}
+                   "detected": f["impact"]["detected"] if f.get("impact") else None,
+                   "settles": settles(f, pack)}
                   for f in findings if f["status"] == "validated"] if inside else []
         return {"theory": pack.evaluation.theory_of_change.model_dump(mode="json"), "links": view.links,
                 "factors": view.factors, "steps": view.steps, "evidence": shown, "alone": view.alone,

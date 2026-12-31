@@ -196,6 +196,28 @@ def _paths(theory: TheoryOfChange) -> list[list[str]]:
     return [path for path in out if len(path) > 1]
 
 
+def settles(finding: dict[str, Any], pack: Pack) -> list[str] | None:
+    """The links that an effect can speak for or against. None for a result that measures no effect: a person
+    says.
+
+    An effect is that of the whole policy on the outcome of a step. It speaks of one link only when that link
+    goes from what the policy does to that step: further along, it is the effect of everything in between."""
+    if not finding.get("impact"):
+        return None
+    if not finding["impact"]["detected"]:
+        return []
+    theory = pack.evaluation.theory_of_change
+    nodes = {node.id: node for node in theory.nodes}
+    out = []
+    for link in theory.links:
+        named = nodes[link.target].indicator
+        indicator = pack.evaluation.indicator(named) if named else None
+        if nodes[link.source].level in ("input", "activity") and indicator is not None \
+                and _about(finding, {indicator.id, indicator.variable}):
+            out.append(link_id(link))
+    return out
+
+
 def _check_words(why: dict[str, str], finding: dict[str, Any], pack: Pack) -> dict[str, str]:
     said = {lang: " ".join(text.split()) for lang, text in why.items() if text.strip()}
     if not said or set(said) - set(LANGUAGES):
@@ -231,6 +253,11 @@ def place(run_dir: Path, pack: Pack, findings: list[dict[str, Any]], *, target: 
     if result.get("impact") and not result["impact"]["detected"] and says != "unsettled":
         raise TheoryError("\"no effect detected\" does not mean that there is none: it can only leave the "
                           "link unsettled")
+    speaks_of = settles(result, pack)
+    if target in links and says != "unsettled" and speaks_of is not None and target not in speaks_of:
+        raise TheoryError("this effect is that of the whole policy: it speaks of the path that leads to its "
+                          "outcome, not of this step. Place it without settling the link, or place a result "
+                          "about this step")
     text = _check_words(why, result, pack)  # the design and the interval are written after it, when shown
     with _LOCK:
         live = [e for e in _listed(_events(run_dir), {f["id"]: f for f in findings})

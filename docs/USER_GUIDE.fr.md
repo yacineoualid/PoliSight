@@ -162,17 +162,27 @@ mesuré au bout ne dit pas par quelle étape il est passé. C'est pour cela que 
   et pourquoi, en une phrase. Un facteur extérieur à la politique reçoit des éléments de la même façon.
 - **Le relecteur** l'accepte ou le rejette. L'état du lien ne change qu'à ce moment.
 
-Un lien est *Étayé par des éléments validés*, ou *Des éléments validés vont à son encontre*, ou *Des éléments validés
-vont dans les deux sens*, ou *Examiné, sans conclusion*, ou *Personne ne l'a examiné*. Il n'y a pas de note. Les liens que
-personne n'a examinés viennent en tête du tableau : ils montrent où chercher ensuite.
+Un lien a l'un de cinq états, et aucune note :
 
-PoliSight refuse trois choses. « Aucun effet détecté » ne peut pas aller à l'encontre d'un lien : cela ne veut pas dire
-qu'il n'y en a pas. Le même résultat ne peut pas figurer sur tous les liens d'un chemin : ce que l'on observe au bout ne
-dit rien du milieu. Et une phrase qui énonce un effet demande un résultat qui en mesure un.
+- *Étayé par des éléments validés*
+- *Des éléments validés vont à son encontre*
+- *Des éléments validés vont dans les deux sens*
+- *Examiné, sans conclusion*
+- *Personne ne l'a examiné*
 
-Si un résultat change ou n'est plus accepté, l'élément qui repose sur lui tombe. Une question du type *comment elle agit,
-étape par étape* tire son texte des liens : elle n'est jamais plus sûre que « avec des réserves », car aucune méthode n'a
-estimé un lien.
+Les liens que personne n'a examinés viennent en tête du tableau : ils montrent où chercher ensuite.
+
+PoliSight refuse quatre choses.
+
+- « Aucun effet détecté » ne peut pas aller à l'encontre d'un lien : cela ne veut pas dire qu'il n'y en a pas.
+- Un effet est celui de toute la politique. Il ne peut parler en faveur d'un lien, ou à son encontre, que si ce lien va
+  directement de ce que fait la politique au résultat mesuré. Ailleurs, on peut le placer sans conclure.
+- Le même résultat ne peut pas figurer sur tous les liens d'un chemin : ce que l'on observe au bout ne dit rien du milieu.
+- Une phrase qui énonce un effet demande un résultat qui en mesure un.
+
+Si un résultat change ou n'est plus accepté, l'élément qui repose sur lui tombe. Une question du type
+*comment elle agit, étape par étape* tire son texte des liens : elle n'est jamais plus sûre que « avec des réserves »,
+car aucune méthode n'a estimé un lien.
 
 ## Expert relecteur
 
