@@ -64,6 +64,7 @@ from polisight.llm.generate import review as review_draft
 from polisight.llm.schema import TASKS
 from polisight.methods.registry import load_registry
 from polisight.personal import Instance
+from polisight.planning.protocol import planned_before
 from polisight.reports import REVIEWED_DIR, ReportError, write_reviewed_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.store.db import (
@@ -514,7 +515,8 @@ def create_app(settings: Settings) -> FastAPI:
         stopped, when they did."""
         run = get_run(run_pk, user, "plan")
         pack, lock = pack_of(run), run_lock(Path(run.directory))
-        entries = [e.model_dump() for e in lock.plan.entries] if lock else pack_entries(pack)
+        entries = [e.model_dump() for e in lock.plan.entries] if lock else \
+            pack_entries(pack) or planned_before(Path(run.directory), pack)
         return {"entries": entries, "lock": lock.lock.model_dump() if lock else None,
                 "waiting": waiting_methods(Path(run.directory)), "stopped": stopped(run) if lock else "",
                 "deviations": deviations(Path(run.directory)),

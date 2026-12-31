@@ -39,6 +39,14 @@ MISSING: dict[str, Text] = {
     "alike_in_group": _t("Whole groups enter the policy: say how alike two units of the same group are.",
                          "Des groupes entiers entrent dans la politique : indiquez à quel point deux unités "
                          "d'un même groupe se ressemblent."),
+    "groups": _t("The policy enters place by place, not unit by unit: say how many groups (places, offices, "
+                 "schools) are expected inside and outside. Their number decides, more than that of the "
+                 "units.",
+                 "La politique entre lieu par lieu, non unité par unité : indiquez combien de groupes "
+                 "(lieux, "
+                 "bureaux, écoles) sont attendus dans la politique et hors d'elle. Leur nombre décide, plus "
+                 "que "
+                 "celui des unités."),
     "alike_next": _t("Say how alike a unit is from one period to the next. Without it, the figure could be "
                      "far too optimistic.",
                      "Indiquez à quel point une unité se ressemble d'une période à la suivante. Sans cela, "
@@ -109,6 +117,15 @@ def _spread(size: Size) -> _Asked | None:
     low, high = size.level.ends()
     points = [*size.level.points(), *([0.5] if low < 0.5 < high else [])]   # a share varies most at one half
     return _Asked("sd", [math.sqrt(p * (1 - p)) for p in points])
+
+
+def _enters_by_place(file: Expected, policy: PolicySpec) -> bool:
+    """Whether the policy reaches whole places while the file has a row by unit."""
+    assignment = policy.assignment
+    by_place = assignment.mechanism == "place_based" or (
+        assignment.mechanism == "phased_rollout" and assignment.rollout is not None
+        and assignment.rollout.level == "place")
+    return by_place and file.shape != "place_panel"
 
 
 def _by_group(design: str, file: Expected, policy: PolicySpec) -> bool:
@@ -192,6 +209,8 @@ def _effect(design: str, size: Size, file: Expected, policy: PolicySpec, limits:
     inside, outside = file.inside or 0, file.outside or 0
     if min(inside, outside) < 2:
         return None, "units", [], []
+    if _enters_by_place(file, policy) and not (file.groups_inside and file.groups_outside):
+        return None, "groups", [], []
     if _by_group(design, file, policy):
         groups = (file.groups_inside or 0) + (file.groups_outside or 0)
         if size.alike_in_group is None or not groups:

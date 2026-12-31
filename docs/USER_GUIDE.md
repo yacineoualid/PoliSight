@@ -99,6 +99,46 @@ A created study is not edited. To change what was declared, open it again under 
 created*, correct it and create it again: this gives another study, and the runs of the first
 keep their meaning.
 
+## Planning an evaluation before the data (analyst)
+
+The choices that decide whether an effect can be measured are made before a policy starts. When you
+create a study, choose *I am planning the evaluation, before the data*. Five steps, saved as you go:
+
+1. **Policy**, as above, without saying how it would be assigned.
+2. **Expected data.** Describe the files as you expect them, even roughly: how many units inside and
+   outside the policy, how many periods, what each file will record, who has it. *Copy into another
+   version* lets you compare up to four ways of doing it: a draw by lot, waves, a threshold,
+   everybody at once. What you leave out counts as absent.
+3. **Questions**, as above. An indicator is attached to something that an expected file will record.
+4. **Designs and size.** For each question, the designs that these data would allow, by the same
+   table of rules as with data. A design that is not feasible says what would change that, and
+   whether it can still be obtained. Then enter what the size rests on: a share or a spread, the
+   effect that would matter to the decision, how many will take part. **Each figure needs its source,
+   and PoliSight proposes none.** It answers with the smallest effect that this study could detect,
+   and the size needed for the one that matters. Give a range when you are not sure: both ends are
+   shown.
+5. **Protocol.** Choose the version retained. PoliSight lists the data to ask for, with the question
+   that fails without each one, and what is still to be settled. The document (Word, HTML, PDF) also
+   says what the study will not be able to conclude.
+
+Two questions of step 4 are easy to skip and matter most when units are followed over time: how
+alike a unit is one period later, and many periods later. An outcome that drifts, such as an income,
+makes a long study see less than the usual formula says. An earlier file on similar units gives both
+figures.
+
+*Seal the protocol* records its content with its hash, its author and its time. It is then never
+edited: an amendment is sealed after it, with its reason. The time is that of your computer: to prove
+a date to others, put the document in a public register of studies.
+
+**When the data arrive**, choose *Add the files* in the last step, and give each file the name in the
+study that it has in the plan. The study then goes through the usual steps. Its analysis plan starts
+from the analyses of the protocol and still has to be locked: no effect is estimated on a protocol
+alone. The tab *Analysis plan* and the report say what changed since the protocol.
+
+Every figure of a plan is a projection. None appears among the results.
+
+## Names without a match (analyst)
+
 **Unmatched names.** When files are attached by name, the names that found no unit are listed
 with the nearest ones. Choose the unit you recognise, or say that there is none. Your decisions
 apply to the next run of the study, where they can still be corrected.
@@ -154,9 +194,9 @@ verdicts come from a table of rules, not from a model; their thresholds are
 conventions. No effect is estimated there.
 
 *Smallest detectable effect* is an approximation. For difference in
-differences and staggered entry, it can be too optimistic when the outcome
-changes slowly from one period to the next, as income or employment do: take
-it as a lower bound.
+differences and staggered entry, it takes account of an outcome that changes
+slowly from one period to the next, as income or employment do, from the
+periods before the start. With a single period before, it is an upper bound.
 
 The tab *Analysis plan* starts with the analyses that the study proposes, if any. Add, change or
 remove some: the question, the design (with the advisor's verdict next to it), the outcomes, the

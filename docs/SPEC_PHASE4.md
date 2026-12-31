@@ -340,3 +340,72 @@ Work proceeds on the defaults unless told otherwise.
 | P10 | Who reads the wording of section 5.2 and the headings of the protocol? | The author, during milestones 19 and 20, as for the texts by question |
 
 Not decided here: the exact list of headings of the protocol. Milestone 19 submits it to the author, since funders and ministries have their own.
+
+---
+
+## 13. Decisions taken during milestone 19
+
+Planning before the data, and the correction of the detectable effect. No new library. Database: version 4.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M19-1 | Where a plan lives | In the draft of the study (`planning`), until its data arrive. The study pack holds nothing of it; each run keeps the sealed protocol (`evaluation/protocol.json`) | No run, no vault and no pack without a file (section 4.1) |
+| M19-2 | Facts | From the declaration, by `planning/facts.py`. Typed by hand for four shipped packs, they give the same verdict and the same deciding row as the facts counted in the files, for every design | The table is not touched, except that each row whose remedy has a time says so |
+| M19-3 | Weights of the estimator | The variance is that of the comparison that `group_time` makes: every period of every treated unit weighs the same, several dates of entry included | A formula for one date would not fit staggered entry |
+| M19-4 | Drift, before the data | Two figures that an evaluator can find in an earlier file: how alike a unit is one period later, and many periods later | "A lasting part and a fading part" means nothing to most readers |
+| M19-5 | Drift, with data | Read in the changes over one, two, three periods before the start. With two periods, nothing says how the outcome drifts beyond: read in the cautious way. With one record before, an upper bound | |
+| M19-6 | Places that enter as a whole | When the policy enters by place and the file has a row by person, there is no figure until the number of places is given | Found on the picture made for the README: 3.1 days instead of 4.4 |
+| M19-7 | Figures without a source | Not sent by the page, and refused by the engine | Principle 2 |
+| M19-8 | A design against the table | The page offers only the designs that the table allows, and the seal is refused for another one | "Feasibility is decided by the advisor's decision table" |
+| M19-9 | What a seal holds | The declarations, the verdicts, the sizes and the data to ask for, as they were. A sealed protocol reads the same whatever the table becomes | |
+| M19-10 | A draft with a seal | Cannot be deleted. Once the study has its data, no protocol can be sealed for it | What changes then belongs in the analysis plan |
+| M19-11 | Analysis plan | Starts from the analyses of the protocol when the study proposes none. It is still checked and locked | |
+| M19-12 | Test of acceptance | The data that arrive are those of `reminder_letter_trial`, not of `training_jobseekers` | The second compares with a waiting list held in a separate pool, which cannot be declared in the browser |
+| M19-13 | Headings of the protocol | Policy; questions and outcomes; how each question will be answered; other versions; size; data to collect; analyses; calendar; protection of data and people; what the study will not be able to conclude | **Submitted to the author** (question P10): `polisight/planning/wording.py` holds every word |
+
+### 13.1 The corrected figure
+
+Share of simulated studies in which the estimator finds the effect called detectable (expected: 0.80).
+`python tools/planning_study.py --reps 2000`:
+
+| Study | Lasting part | Left after one period | Smallest effect | Found, figures entered | Found, read in the data |
+|---|---|---|---|---|---|
+| one date, 4 + 4 periods | 0.5 | 0.0 | 0.313 | 0.80 | 0.80 |
+| one date, 4 + 4 periods | 0.0 | 0.5 | 0.405 | 0.81 | 0.80 |
+| one date, 4 + 4 periods | 0.0 | 0.8 | 0.305 | 0.80 | 0.79 |
+| one date, 4 + 4 periods | 0.5 | 0.5 | 0.287 | 0.80 | 0.79 |
+| one date, 4 + 4 periods | 0.3 | 0.9 | 0.191 | 0.80 | 0.79 |
+| one date, 8 + 6 periods | 0.5 | 0.0 | 0.303 | 0.79 | 0.79 |
+| one date, 8 + 6 periods | 0.0 | 0.5 | 0.408 | 0.80 | 0.80 |
+| one date, 8 + 6 periods | 0.0 | 0.8 | 0.331 | 0.81 | 0.81 |
+| one date, 8 + 6 periods | 0.5 | 0.5 | 0.289 | 0.79 | 0.80 |
+| one date, 8 + 6 periods | 0.3 | 0.9 | 0.214 | 0.79 | 0.79 |
+| three dates, 4 + 6 periods | 0.5 | 0.0 | 0.216 | 0.78 | 0.79 |
+| three dates, 4 + 6 periods | 0.0 | 0.5 | 0.327 | 0.80 | 0.80 |
+| three dates, 4 + 6 periods | 0.0 | 0.8 | 0.275 | 0.80 | 0.80 |
+| three dates, 4 + 6 periods | 0.5 | 0.5 | 0.232 | 0.79 | 0.79 |
+| three dates, 4 + 6 periods | 0.3 | 0.9 | 0.179 | 0.80 | 0.79 |
+| one date, 2 + 4 periods | 0.5 | 0.0 | 0.313 | 0.79 | 0.95 |
+| one date, 2 + 4 periods | 0.0 | 0.5 | 0.405 | 0.80 | 0.80 |
+| one date, 2 + 4 periods | 0.0 | 0.8 | 0.305 | 0.79 | 0.79 |
+| one date, 2 + 4 periods | 0.5 | 0.5 | 0.287 | 0.80 | 0.89 |
+| one date, 2 + 4 periods | 0.3 | 0.9 | 0.191 | 0.80 | 0.81 |
+
+The last study has two periods before the start: with data, the drift beyond is unknown, and the reading is cautious.
+
+On the shipped packs (synthetic data, seed 5), smallest detectable effect in the unit of the outcome:
+
+| Pack | Design | Before | Now |
+|---|---|---|---|
+| `clean_air_regulation` | difference in differences | 1.64 | 1.26 |
+| `school_meals_rollout` | staggered entry | 0.52 | 0.29 |
+| `training_jobseekers` | difference in differences, one record before | 0.32 | 0.45 (upper bound) |
+
+The generators of these packs plant units that differ for good and hardly drift: the earlier figure was too cautious
+there. On an outcome that drifts, it was too optimistic (section 1.2).
+
+### 13.2 Not verified
+
+- No evaluator has used these pages. The pause after this milestone is for that (question P1).
+- The calculation takes the outcome to vary as much in every period and every group, and to fade at a steady pace.
+- Whole groups followed over time: the correlation inside a group is taken to be the same for the change as for the level.

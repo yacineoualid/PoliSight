@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "polisight"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "On-premise platform that describes the structure of a public policy's beneficiaries from administrative records"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -73,6 +73,7 @@ markers = [
     "setup: the assistant of the language model: downloads, private engine, quality test, verdicts by use",
     "personal: one person on their own computer: first start, both roles, and the mention in reports",
     "readings: texts by evaluation question: templates, sections by rules, sections worded by a model",
+    "planning: an evaluation planned before its data: advice, size against simulated studies, protocol, seal",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]
 

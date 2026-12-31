@@ -31,7 +31,7 @@ function VersionTabs({ planning, version, choose }: { planning: Planning; versio
   const { t, lang } = useI18n();
   return (
     <div className="tabs" role="group" aria-label={t("versions")}>{planning.versions.map((v) => (
-      <button key={v.id} type="button" className="tab" aria-pressed={v.id === version.id} data-testid={`version-${v.id}`} onClick={() => choose(v.id)}>
+      <button key={v.id} type="button" className="tab" aria-pressed={v.id === version.id} aria-current={v.id === version.id || undefined} data-testid={`version-${v.id}`} onClick={() => choose(v.id)}>
         {called(v, lang)}{planning.retained === v.id && ` · ${t("retained")}`}</button>))}</div>
   );
 }
@@ -56,7 +56,7 @@ function FileExpected({ file, version, roles, change, remove }: { file: Expected
           {SHAPES.map((name) => <option key={name} value={name}>{tk("shape_", name)}</option>)}</select></Field>
         <Field label={t("holder")}><input name="holder" value={file.holder ?? ""} maxLength={200} onChange={(e) => change({ holder: e.target.value })} /></Field>
         <Field label={t("availableOn")}><input name="available" value={file.available ?? ""} maxLength={100} onChange={(e) => change({ available: e.target.value })} /></Field></div>
-      <div className="row">
+      <div className="row starts">
         {!series && <Count name="inside" label={t(solo ? "howMany" : places ? "placesInside" : "unitsInside")} value={file.inside} onChange={(inside) => change({ inside })} />}
         {!series && !solo && <Count name="outside" label={t(places ? "placesOutside" : "unitsOutside")} value={file.outside} onChange={(outside) => change({ outside })} help={t("outsideHelp")} />}
         {!series && !solo && !places && <><Count name="groups_inside" label={t("groupsInside")} value={file.groups_inside} onChange={(groups_inside) => change({ groups_inside })} help={t("groupsHelp")} />
@@ -91,7 +91,7 @@ export function ExpectedStep(props: Props) {
     choose(id);
   };
   return (
-    <section className="card form" data-testid="step-expected"><h2>{t("step_expected")}</h2><p className="muted">{t("expectedHelp")}</p>
+    <section className="card form wide" data-testid="step-expected"><h2>{t("step_expected")}</h2><p className="muted">{t("expectedHelp")}</p>
       <Async value={words}>{(known) => <>
         <VersionTabs planning={planning} version={version} choose={choose} />
         <div className="actions">{planning.versions.length < known.versions && <button type="button" data-testid="add-version" onClick={add}>{t("addVersion")}</button>}
@@ -111,9 +111,9 @@ export function ExpectedStep(props: Props) {
 // ---- designs and size ----------------------------------------------------------------
 
 /** A figure that the evaluator enters: a value or a range, and where it comes from. Without a source it does not count. */
-function FigureField({ name, figure, percent, onChange }: { name: FigureName; figure: PlannedFigure | undefined; percent: boolean; onChange: (figure: PlannedFigure | undefined) => void }) {
+function FigureField({ name, figure, unit, onChange }: { name: FigureName; figure: PlannedFigure | undefined; unit: "percent" | "points" | "plain"; onChange: (figure: PlannedFigure | undefined) => void }) {
   const { t, tk } = useI18n();
-  const scale = percent ? 100 : 1, shown = (n: number | undefined) => (n === undefined ? "" : String(Number((n * scale).toPrecision(6))));
+  const scale = unit === "percent" ? 100 : 1, shown = (n: number | undefined) => (n === undefined ? "" : String(Number((n * scale).toPrecision(6))));
   const [from, setFrom] = useState(shown(figure?.value ?? figure?.low)), [to, setTo] = useState(shown(figure?.high)), [source, setSource] = useState(figure?.source ?? "");
   const read = (text: string) => (text.trim() === "" || Number.isNaN(Number(text.replace(",", "."))) ? undefined : Number(text.replace(",", ".")) / scale);
   const tell = (a: string, b: string, where: string) => {
@@ -122,7 +122,7 @@ function FigureField({ name, figure, percent, onChange }: { name: FigureName; fi
   };
   return (
     <fieldset data-testid={`figure-${name}`}><legend>{tk("planned_", name)}</legend><small className="muted">{tk("planned_help_", name)}</small>
-      <div className="row"><Field label={t(percent ? "valuePercent" : "value")}><input name={`${name}-from`} inputMode="decimal" size={6} value={from} onChange={(e) => { setFrom(e.target.value); tell(e.target.value, to, source); }} /></Field>
+      <div className="row"><Field label={t(unit === "percent" ? "valuePercent" : unit === "points" ? "valuePoints" : "value")}><input name={`${name}-from`} inputMode="decimal" size={6} value={from} onChange={(e) => { setFrom(e.target.value); tell(e.target.value, to, source); }} /></Field>
         <Field label={t("upTo")}><input name={`${name}-to`} inputMode="decimal" size={6} value={to} onChange={(e) => { setTo(e.target.value); tell(from, e.target.value, source); }} /></Field>
         <Field label={t("figureSource")}><input name={`${name}-source`} value={source} maxLength={500} onChange={(e) => { setSource(e.target.value); tell(from, to, e.target.value); }} /></Field></div>
       {from !== "" && source.trim() === "" && <p className="note">{t("sayTheSource")}</p>}
@@ -206,7 +206,7 @@ export function DesignsStep(props: Props) {
           return (
             <article key={`${version.id}-${indicator.id}`} className="card nested" data-testid={`size-${indicator.id}`}><p><strong>{indicator.id}.</strong> {pick(indicator.label) || indicator.variable}</p>
               <Field label={t("outcomeIs")}><select name={`kind-${indicator.id}`} value={kind} onChange={(e) => size(indicator.id, { kind: e.target.value as "mean" | "share" })}><option value="share">{t("aShare")}</option><option value="mean">{t("aMean")}</option></select></Field>
-              {figuresFor(kind, file, version).map((name) => <FigureField key={`${name}-${kind}`} name={name} figure={now?.[name]} percent={["level", "take_up", "loss"].includes(name)} onChange={(figure) => size(indicator.id, { [name]: figure })} />)}
+              {figuresFor(kind, file, version).map((name) => <FigureField key={`${name}-${kind}`} name={name} figure={now?.[name]} unit={["level", "take_up", "loss"].includes(name) ? "percent" : name === "matters" && kind === "share" ? "points" : "plain"} onChange={(figure) => size(indicator.id, { [name]: figure })} />)}
             </article>);
         })}
         <div className="actions"><button type="button" className={behind ? "primary" : ""} data-testid="work-out" onClick={() => void work(props.content)}>{t("workOut")}</button>{behind && <span className="muted">{t("notWorkedOut")}</span>}</div></>}
@@ -219,8 +219,8 @@ export function DesignsStep(props: Props) {
 const DOCUMENTS = ["html", "docx", "pdf"];
 
 function Downloads({ draft, which, pdf }: { draft: number; which: string; pdf: boolean }) {
-  return <>{(["en", "fr"] as const).map((lang) => <span key={lang}>{lang.toUpperCase()}: {DOCUMENTS.filter((kind) => pdf || kind !== "pdf").map((kind) => (
-    <a key={kind} className="button" href={`/api/drafts/${draft}/protocol/${which}/protocol_${lang}.${kind}`} data-testid={`get-${which}-${lang}-${kind}`} download>{kind.toUpperCase()}</a>))}{" "}</span>)}</>;
+  return <>{(["en", "fr"] as const).map((lang) => <span key={lang} className="documents">{lang.toUpperCase()} {DOCUMENTS.filter((kind) => pdf || kind !== "pdf").map((kind) => (
+    <a key={kind} className="button" href={`/api/drafts/${draft}/protocol/${which}/protocol_${lang}.${kind}`} data-testid={`get-${which}-${lang}-${kind}`} download>{kind.toUpperCase()}</a>))}</span>)}</>;
 }
 
 export function ProtocolStep(props: Props) {
@@ -243,7 +243,7 @@ export function ProtocolStep(props: Props) {
   const asked = state?.versions.find((v) => v.id === state.retained)?.data ?? [];
   const blocked = state?.open.some((o) => o.blocking) ?? true, seals = state?.seals ?? [];
   return (
-    <section className="card form" data-testid="step-protocol"><h2>{t("step_protocol")}</h2><p className="muted">{t("protocolHelp")}</p>
+    <section className="card form wide" data-testid="step-protocol"><h2>{t("step_protocol")}</h2><p className="muted">{t("protocolHelp")}</p>
       <Field label={t("versionRetained")}><select name="retained" value={planning.retained} onChange={(e) => retain(e.target.value)}><option value="">{t("choose")}</option>
         {planning.versions.map((v) => <option key={v.id} value={v.id}>{called(v, lang)}</option>)}</select></Field>
       {asked.length > 0 && <><h3>{t("dataToAsk")}</h3>{asked.map((file) => <div key={file.file} data-testid="to-ask"><p><strong>{file.description || file.file}</strong>{file.holder && ` · ${file.holder}`}</p>
@@ -289,11 +289,11 @@ function Since({ found }: { found: SinceProtocol }) {
   const effect = (value: number | null, kind: string) => (value === null ? "–" : `${compact(value, lang)}${kind === "share" ? ` ${t("points")}` : ""}`);
   return (
     <section className="card" data-testid="since-protocol"><h2>{t("sinceProtocol")}</h2>
-      <p className="muted">{t("sealedNumber", { n: seal.number })}: {date(seal.at)}, {seal.by}</p>
+      <p className="muted">{t("sealedNumber", { n: seal.number })} · {date(seal.at)} · {seal.by}</p>
       {(found.history ?? []).filter((h) => h.parent).map((h) => <p key={h.number}>{t("amendedOn", { when: date(h.at) })} {h.reason}</p>)}
       {rows.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t("file")}</th><th>{t("figure")}</th><th>{t("asExpected")}</th><th>{t("asFound")}</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}><td>{r.file}</td><td>{r.what && tk("needed_", r.what)}</td><td>{r.what ? compact(r.expected, lang) : "–"}</td><td>{typeof r.found === "number" ? r.found.toLocaleString(lang) : r.found}</td></tr>)}</tbody></table></div>}
-      {compared.designs.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t("evaluationQuestion")}</th><th>{t("designChosen")}</th><th>{t("asExpected")}</th><th>{t("asFound")}</th><th>{t("smallestEffect")}: {t("asExpected")}</th><th>{t("asFound")}</th></tr></thead>
+      {compared.designs.length > 0 && <div className="table-wrap"><table><thead><tr><th>{t("evaluationQuestion")}</th><th>{t("designChosen")}</th><th>{t("asExpected")}</th><th>{t("asFound")}</th><th>{t("smallestEffect")} · {t("asExpected")}</th><th>{t("asFound")}</th></tr></thead>
         <tbody>{compared.designs.map((d) => <tr key={d.question}><td>{d.question}</td><td>{pick(d.title)}</td><td>{tk("verdict_", d.expected)}</td><td>{tk("verdict_", d.found)} {d.found === "N" && d.reason.en && pick(d.reason as Localised)}</td>
           <td>{d.smallest ? `${between(d.smallest.low, d.smallest.high, lang)}${d.kind === "share" ? ` ${t("points")}` : ""}` : "–"}</td><td>{effect(d.smallest_found, d.kind)}</td></tr>)}</tbody></table></div>}
       {compared.locked && (compared.analyses.length === 0 ? <p>{t("planAsProtocol")}</p> : <ul>{compared.analyses.map((a, i) => <li key={i}>{a.question}: {tk("analysis_", a.what)}{a.fields.length > 0 && ` (${a.fields.map((f) => tk("entry_", f)).join(", ")})`}</li>)}</ul>)}

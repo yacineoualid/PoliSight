@@ -569,7 +569,7 @@ At 80 % power and a two-sided 5 % level, in the unit of the outcome and in stand
 | Design | Calculation |
 |---|---|
 | Experiment, matching | `(z_0.975 + z_0.80) × sqrt(σ² (1/n1 + 1/n0) × (1 − R²) × deff)`, with `deff = 1 + (m − 1) ρ` for clusters of mean size `m` and intra-cluster correlation `ρ` estimated on outcomes before the start; `R²` from covariates and the earlier outcome when present; for matching `n` is the effective sample after weighting |
-| Difference in differences, staggered | the same with the variance of the change in the outcome, estimated on periods before the start |
+| Difference in differences, staggered | the same with the variance of the change in the outcome, estimated on periods before the start (corrected in milestone 19: `docs/SPEC_PHASE4.md` section 13.1) |
 | Discontinuity | the same on the units inside a pilot bandwidth, multiplied by the variance factor of a local linear fit with a triangular kernel at the boundary; for a fuzzy design divided by the jump in treatment |
 | Synthetic control, interrupted series | by placebo: the 95th percentile of the absolute placebo effects (places or earlier dates) obtained on data before the start |
 

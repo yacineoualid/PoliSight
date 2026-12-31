@@ -103,6 +103,50 @@ Une étude créée ne se modifie pas. Pour changer ce qui a été déclaré, rou
 créées*, corrigez et créez à nouveau : vous obtenez une autre étude, et les exécutions de la
 première gardent leur sens.
 
+## Préparer une évaluation avant les données (analyste)
+
+Les choix qui permettent, ou non, de mesurer un effet se font avant le début d'une politique. En
+créant une étude, choisissez *Je prépare l'évaluation, avant les données*. Cinq étapes, enregistrées
+au fur et à mesure :
+
+1. **Politique**, comme ci-dessus, sans dire comment elle serait attribuée.
+2. **Données attendues.** Décrivez les fichiers tels que vous les attendez, même à grands traits :
+   combien d'unités dans la politique et hors d'elle, combien de périodes, ce que chaque fichier
+   enregistrera, qui le détient. *Copier dans une autre version* permet de comparer jusqu'à quatre
+   façons de faire : un tirage au sort, des vagues, un seuil, tout le monde à la fois. Ce que vous
+   laissez de côté compte comme absent.
+3. **Questions**, comme ci-dessus. Un indicateur est rattaché à une information que contiendra un
+   fichier attendu.
+4. **Méthodes et taille.** Pour chaque question, les méthodes que ces données permettraient, selon la
+   même table de règles qu'avec des données. Une méthode impossible dit ce qui changerait cela, et
+   s'il est encore temps de l'obtenir. Saisissez ensuite ce sur quoi repose la taille : une part ou
+   une dispersion, l'effet qui compterait pour la décision, combien participeront. **Chaque chiffre
+   demande sa source, et PoliSight n'en propose aucun.** Il répond par le plus petit effet que cette
+   étude pourrait détecter, et la taille nécessaire pour celui qui compte. Donnez un intervalle quand
+   vous n'êtes pas sûr : les deux bouts sont montrés.
+5. **Protocole.** Choisissez la version retenue. PoliSight énumère les données à demander, avec la
+   question qui échoue sans chacune, et ce qui reste ouvert. Le document (Word, HTML, PDF) dit aussi
+   ce que l'étude ne pourra pas conclure.
+
+Deux questions de l'étape 4 se sautent facilement et comptent le plus quand des unités sont suivies
+dans le temps : à quel point une unité se ressemble une période plus tard, et bien plus tard. Un
+résultat qui dérive, comme un revenu, fait qu'une étude longue voit moins que ne le dit la formule
+habituelle. Un fichier antérieur sur des unités semblables donne les deux chiffres.
+
+*Sceller le protocole* enregistre son contenu avec son empreinte, son auteur et son heure. Il ne se
+modifie plus : une modification est scellée à sa suite, avec sa raison. L'heure est celle de votre
+ordinateur : pour prouver une date à autrui, déposez le document dans un registre public d'études.
+
+**Quand les données arrivent**, choisissez *Ajouter les fichiers* à la dernière étape, et donnez à
+chaque fichier le nom dans l'étude qu'il porte dans le plan. L'étude suit alors les étapes
+habituelles. Son plan d'analyse part des analyses du protocole et doit toujours être verrouillé :
+aucun effet n'est estimé sur un protocole seul. L'onglet *Plan d'analyse* et le rapport disent ce qui
+a changé depuis le protocole.
+
+Tous les chiffres d'un plan sont des projections. Aucun ne figure parmi les résultats.
+
+## Noms sans correspondance (analyste)
+
 **Noms non rapprochés.** Quand des fichiers sont rattachés par le nom, les noms qui n'ont trouvé
 aucune unité sont listés avec les plus proches. Choisissez l'unité que vous reconnaissez, ou dites
 qu'il n'y en a pas. Vos décisions s'appliquent à la prochaine exécution de l'étude, où elles
@@ -168,9 +212,10 @@ règles, non d'un modèle ; leurs seuils sont des conventions. Aucun effet n'y
 est estimé.
 
 *Plus petit effet détectable* est une approximation. Pour la différence de
-différences et les entrées échelonnées, il peut être trop optimiste quand le
-résultat change lentement d'une période à l'autre, comme le revenu ou
-l'emploi : prenez-le comme une borne basse.
+différences et les entrées échelonnées, il tient compte d'un résultat qui
+change lentement d'une période à l'autre, comme le revenu ou l'emploi, d'après
+les périodes qui précèdent le début. Avec une seule période avant, c'est une
+borne haute.
 
 L'onglet *Plan d'analyse* part des analyses que propose l'étude, s'il y en a. Ajoutez-en,
 changez-les ou retirez-en : la question, la méthode (avec le verdict du conseil à côté), les

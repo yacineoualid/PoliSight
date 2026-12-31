@@ -150,6 +150,8 @@ async function arrive(page) {
   await page.click('[data-testid="lang-fr"]');
   await page.goto(`${BASE_URL}/#/runs/1/plan`);
   await page.waitForSelector('[data-testid="since-protocol"]');
+  await page.waitForSelector('[data-testid="plan-entry"]');
+  expect(await page.locator('[data-testid="plan-entry"] select[name="method"]').inputValue() === "impact.experiment", "the analysis plan starts from the protocol");
   const said = await at(page, "since-protocol").innerText();
   expect(said.includes("Depuis le protocole") && said.includes("More offices take part") && /unités dans la politique\s+600\s+\d{3}/.test(said), "expected and found, in French");
   await shot(page, "fr-planning-since");

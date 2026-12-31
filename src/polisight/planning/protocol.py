@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from polisight.core.pack import Pack
 from polisight.evaluation.plan import PlanEntry, diff_entries, run_lock
 from polisight.methods.registry import Registry
 from polisight.planning.advice import advice, analyses, check_chosen, data_to_ask
@@ -165,6 +166,13 @@ def of_run(run_dir: Path) -> dict[str, Any] | None:
 def check_seal_of_run(found: dict[str, Any]) -> dict[str, Any]:
     check_seal({"content": found["content"], "seal": found["seal"]})
     return found
+
+
+def planned_before(run_dir: Path, pack: Pack) -> list[dict[str, Any]]:
+    """The analyses of the protocol, to start the analysis plan from: those whose file arrived."""
+    found = of_run(run_dir)
+    entries: list[dict[str, Any]] = found["content"]["analyses"] if found else []
+    return [e for e in entries if e["dataset"] in pack.datasets]
 
 
 # ---- expected and found -----------------------------------------------------------------------------------

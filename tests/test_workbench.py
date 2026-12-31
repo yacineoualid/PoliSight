@@ -19,12 +19,15 @@ from sqlalchemy import select
 
 from polisight.api.app import Settings, create_app
 from polisight.core.policy import PolicySpec
+from polisight.evaluation.plan import PlanEntry
 from polisight.jobs.queue import run_next
 from polisight.llm.assist import INTAKE_FIELDS
 from polisight.llm.client import Client, LLMConfig
 from polisight.llm.setup import suggest_columns
 from polisight.llm.stub import StubServer
 from polisight.methods.registry import load_registry
+from polisight.planning.declared import Size
+from polisight.planning.protocol import FIELDS
 from polisight.qualitative.corpus import load_contributions
 from polisight.store.db import AuditEvent, Database, create_user
 from polisight.synth import generate
@@ -142,11 +145,16 @@ def test_every_word_that_can_be_chosen_has_a_label(bench: dict[str, Any]) -> Non
     english, french = labels.split("const fr:")
     parameters = {name for spec in load_registry().specs() if spec.needs_locked_plan
                   for name in spec.parameters.model_json_schema().get("properties", {})}
+    planning = bench["analyst"].get("/api/planning/vocabulary").json()
+    figures = set(Size.model_fields) - {"indicator", "kind"}
     needed = {
         "policy_": words["kinds"], "assigned_": words["mechanisms"], "crit_": words["criteria"],
         "level_": words["levels"], "asks_": words["question_types"], "part_": PolicySpec().undeclared(),
         "role_of_": {r for roles in words["roles"].values() for r in roles},
-        "shape_": words["roles"], "intake_": INTAKE_FIELDS, "param_": parameters - {"alternatives"}}
+        "shape_": [*words["roles"], *planning["roles"]], "when_": ["before", "policy", "after", "both"],
+        "planned_": figures, "planned_help_": figures, "needed_": [*FIELDS, "near", "groups_inside"],
+        "entry_": set(PlanEntry.model_fields) - {"question", "method"},
+        "intake_": INTAKE_FIELDS, "param_": parameters - {"alternatives"}}
     for prefix, names in needed.items():
         for name in set(names) - {"undeclared"}:
             key = f"{prefix}{name}"

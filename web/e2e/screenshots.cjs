@@ -48,6 +48,31 @@ async function openRun(page, tab, selector) {
   await openTab(page, tab, selector);
 }
 
+/** An evaluation planned before its data, on invented figures. */
+async function planning(page, shot) {
+  const from = (value, source) => ({ ...(Array.isArray(value) ? { low: value[0], high: value[1] } : { value }), source });
+  const file = { id: "jobseekers", shape: "unit_panel", description: "Follow-up of jobseekers", holder: "Employment agency", available: "March 2028", inside: 900,
+    outside: 900, groups_inside: 45, groups_outside: 45, before: 4, after: 4, frequency: "quarter", waves: 1, records: [
+      { name: "person", label: { en: "Number of the file" }, role: "unit_id", when: "before" }, { name: "quarter", label: { en: "Quarter" }, role: "period", when: "both" },
+      { name: "days_worked", label: { en: "Days worked in the quarter" }, role: "outcome", when: "both" }, { name: "first_quarter", label: { en: "Quarter of entry" }, role: "treatment_start", when: "policy" },
+      { name: "age", label: { en: "Age" }, role: "covariate", when: "before" }] };
+  const version = { id: "V1", name: { en: "By employment office" }, assignment: { mechanism: "place_based" }, files: [file], chosen: { EQ1: "impact.did" }, sizes: [{ indicator: "IND1", kind: "mean",
+    spread: from(28, "follow-up of 2024"), matters: from(5, "head of the agency"), alike_next: from([0.6, 0.7], "follow-up of 2024"), alike_far: from(0.2, "follow-up of 2024"), alike_in_group: from(0.05, "follow-up of 2024") }] };
+  const everybody = { id: "V2", name: { en: "Everybody at once" }, assignment: { mechanism: "universal" }, files: [{ ...file, outside: 0 }], chosen: {}, sizes: [] };
+  const content = { policy: { title: { en: "Training vouchers" }, kind: "programme", timing: { start: "2099-01-01" } },
+    evaluation: { indicators: [{ id: "IND1", label: { en: "Days worked in the quarter" }, dataset: "jobseekers", variable: "days_worked", unit: "days", direction: "increase" }],
+      questions: [{ id: "EQ1", criterion: "effectiveness", type: "effect_on_outcome", text: { en: "Do training vouchers raise the number of days worked?" }, primary_outcome: "IND1" }] },
+    planning: { versions: [version, everybody], retained: "V1", calendar: [], protection: {}, ethics: {} } };
+  const { id } = await (await page.request.post(`${SECOND}/api/drafts`, { headers: HEADERS, data: { title: "Training vouchers, next year" } })).json();
+  await page.request.put(`${SECOND}/api/drafts/${id}`, { headers: HEADERS, data: { content } });
+  await page.goto(`${SECOND}/#/drafts/${id}`);
+  await page.click('[data-testid="go-designs"]');
+  await page.waitForSelector('[data-testid="smallest"]');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await shot("planning");
+}
+
 (async () => {
   if (!PASSWORD) throw new Error("set POLISIGHT_PASSWORD to the password of the demonstration accounts");
   const browser = await chromium.launch();
@@ -57,6 +82,11 @@ async function openRun(page, tab, selector) {
   const page = await context.newPage();
   const shot = (name, full = false) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full });
 
+  if (process.env.POLISIGHT_ONLY === "planning") {
+    await signIn(page, SECOND, "analyst");
+    await planning(page, shot);
+    return browser.close();
+  }
   await signIn(page, FIRST, "analyst");
   await openRun(page, "overview");
   await shot("overview");
@@ -123,6 +153,7 @@ async function openRun(page, tab, selector) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
   await shot("builder");
+  await planning(page, shot);
   await signOut(page);
 
   // A reviewer decides on what can be accepted; the decision-maker then reads the answers by question.

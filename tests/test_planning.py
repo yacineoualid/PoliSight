@@ -33,7 +33,7 @@ from polisight.methods.registry import load_registry
 from polisight.planning.advice import advice, analyses, check_chosen, data_to_ask
 from polisight.planning.declared import Expected, Planned, PlanningError, Size, planned
 from polisight.planning.document import protocol_report
-from polisight.planning.protocol import build, check_seal, of_run, seal
+from polisight.planning.protocol import build, check_seal, digest, of_run, seal
 from polisight.planning.size import study_size
 from polisight.prep.pipeline import prepare
 from polisight.reports.model import Heading
@@ -122,6 +122,7 @@ def _policy(mechanism: str, **detail: Any) -> PolicySpec:
 
 
 DRAWN = _policy("randomised", randomisation={"level": "unit"})
+CHOSEN = _policy("application_and_selection")
 
 
 def test_two_groups_with_loss_and_partial_take_up() -> None:
@@ -158,6 +159,16 @@ def test_whole_groups_drawn_by_lot() -> None:
     assert 0.76 < _found(means[:, 0].mean(1) - means[:, 1].mean(1), error) < 0.83
 
 
+def test_places_that_enter_as_a_whole_make_the_study_smaller_than_it_looks() -> None:
+    panel = Expected(id="f", shape="unit_panel", inside=900, outside=900, before=4, after=4)
+    size = _size(spread=1.0, alike_next=0.6, alike_far=0.2, alike_in_group=0.05)
+    alone = study_size("impact.did", size, panel, CHOSEN, LIMITS)
+    offices = panel.model_copy(update={"groups_inside": 45, "groups_outside": 45})
+    placed = study_size("impact.did", size, offices, _policy("place_based"), LIMITS)
+    # 20 units by place: 1 + 19 x 0.05.
+    assert placed["smallest"]["low"] == pytest.approx(alone["smallest"]["low"] * math.sqrt(1.95), rel=1e-6)
+
+
 DRIFTS = [(0.5, 0.0), (0.0, 0.8), (0.3, 0.9)]
 
 
@@ -186,7 +197,7 @@ def test_before_and_after_with_an_outcome_that_drifts(drift: tuple[float, float]
     """From what an evaluator enters: how alike a unit is one period later, and many periods later."""
     lasting, fade = drift
     near = lasting + (1 - lasting) * fade
-    policy, size = _policy("place_based"), _size(spread=1.0, alike_next=near, alike_far=lasting)
+    policy, size = CHOSEN, _size(spread=1.0, alike_next=near, alike_far=lasting)
     one = Expected(id="f", shape="unit_panel", inside=120, outside=120, before=5, after=4, frequency="year")
     waves = one.model_copy(update={"waves": 3, "inside": 180})
     rng = np.random.default_rng(6)
@@ -244,21 +255,26 @@ def test_no_figure_without_what_it_rests_on() -> None:
             ("impact.experiment", _size(spread=1), register, partly, "take_up"),
             ("impact.experiment", _size(spread=1), register.model_copy(update={"outside": None}), DRAWN,
              "units"),
-            ("impact.matching", _size(spread=1), grouped, _policy("application_and_selection"),
+            ("impact.matching", _size(spread=1), grouped, CHOSEN,
              "alike_in_group"),
-            ("impact.did", _size(spread=1), panel, _policy("place_based"), "alike_next"),
-            ("impact.did", _size(spread=1, alike_next=0.6), panel, _policy("place_based"), "alike_far"),
-            ("impact.did", _size(spread=1, alike_next=0.3, alike_far=0.6), panel, _policy("place_based"),
+            ("impact.did", _size(spread=1), panel, CHOSEN, "alike_next"),
+            ("impact.did", _size(spread=1, alike_next=0.6), panel, CHOSEN, "alike_far"),
+            ("impact.did", _size(spread=1, alike_next=0.3, alike_far=0.6), panel, CHOSEN,
              "order"),
             ("impact.did", _size(spread=1, alike_next=0.6, alike_far=0.2), panel.model_copy(
-                update={"after": None}), _policy("place_based"), "periods"),
+                update={"after": None}), CHOSEN, "periods"),
+            # Whole places enter: the number of units alone would promise too much.
+            ("impact.did", _size(spread=1, alike_next=0.6, alike_far=0.2), panel, _policy("place_based"),
+             "groups"),
+            ("impact.staggered", _size(spread=1, alike_next=0.6, alike_far=0.2), panel, _policy(
+                "phased_rollout", rollout={"level": "place"}), "groups"),
             ("impact.rd", _size(spread=1), register, _policy("threshold", threshold={
                 "running_variable": "score", "cutoff": 10, "side": "below"}), "near")):
         found = study_size(design, size, file, policy, LIMITS)
         assert (found["smallest"], found["missing"]) == (None, missing), (design, missing)
         assert found["why"]["en"] and found["why"]["fr"]
     for design in ("impact.its", "impact.synthetic_control"):
-        found = study_size(design, _size(spread=1), panel, _policy("place_based"), LIMITS)
+        found = study_size(design, _size(spread=1), panel, CHOSEN, LIMITS)
         assert found["smallest"] is None and "study with data" in found["why"]["en"]
 
 
@@ -279,8 +295,8 @@ def test_ranges_give_both_ends_and_the_size_needed() -> None:
 def test_an_announced_policy_loses_the_periods_in_between() -> None:
     file = Expected(id="f", shape="unit_panel", inside=100, outside=100, before=6, after=4, frequency="year")
     size = _size(spread=1.0, alike_next=0.9, alike_far=0.1)
-    plain = study_size("impact.did", size, file, _policy("place_based"), LIMITS)["smallest"]["low"]
-    early = PolicySpec.model_validate({"assignment": {"mechanism": "place_based"}, "timing": {
+    plain = study_size("impact.did", size, file, CHOSEN, LIMITS)["smallest"]["low"]
+    early = PolicySpec.model_validate({"assignment": {"mechanism": "application_and_selection"}, "timing": {
         "announced": "2026-01-01", "start": "2028-01-01"}})
     assert study_size("impact.did", size, file, early, LIMITS)["smallest"]["low"] > plain
 
@@ -404,6 +420,14 @@ def test_the_document_holds_every_part_in_both_languages_and_every_source() -> N
     assert "Draft: this protocol is not sealed." in draft and "Still to be settled" in draft
 
 
+@pytest.mark.determinism
+def test_the_same_plan_gives_the_same_protocol() -> None:
+    first, second = _built(letters()), _built(letters())
+    assert digest(first) == digest(second)
+    for lang in ("en", "fr"):
+        assert to_docx(protocol_report(first, lang)) == to_docx(protocol_report(second, lang))
+
+
 def test_a_seal_reads_the_same_whatever_the_table_becomes(monkeypatch: pytest.MonkeyPatch) -> None:
     sealed = seal(_built(letters()), "ada")
     before = to_html(protocol_report(sealed["content"], "en", sealed), "withheld")
@@ -471,8 +495,11 @@ def test_planned_sealed_amended_then_the_data_arrive(office: dict[str, Any], tmp
     assert 0.6 < design["smallest_found"] / design["smallest"]["low"] < 1.6
     assert found["compared"]["locked"] is False
 
-    entry = {"question": "EQ1", "method": "impact.experiment", "dataset": "trial_register",
-             "primary_outcome": "IND1", "subgroups": ["trade"]}
+    # The plan starts from the analyses of the protocol. The analyst may change it, and the report says so.
+    proposed = analyst.get(f"/api/runs/{run}/plan").json()["entries"]
+    assert [(e["question"], e["method"], e["dataset"]) for e in proposed] == [
+        ("EQ1", "impact.experiment", "trial_register")]
+    entry = {**proposed[0], "subgroups": ["trade"]}
     assert analyst.post(f"/api/runs/{run}/plan", json={"entries": [entry]}).is_success
     assert run_next(db)
     changed = {(c["what"], c["question"]): c["fields"] for c in reviewer.get(
