@@ -477,6 +477,7 @@ The tools that evaluators already use. Three optional libraries, no change of th
 | M22-9 | Names of files | They say `reviewed` or `not_reviewed` | A file travels without its page |
 | M22-10 | Pictures | Always in the light colours, three times the size of the screen. The drawing of an interval is taken away too | They go on paper, and it is the picture of an effect that people paste |
 | M22-11 | Received studies | Tables and pictures can be taken from a study received for review (milestone 21) | The same rights as on screen |
+| M22-12 | One page for each run | The page of a run starts empty. It used to show the one before until the new one was loaded | The checks of the pull request found it on a slower machine: for a fraction of a second, the picture of a result carried the name of the study before. A test now delays that name on purpose |
 
 Not verified: no file from a real statistical office was read. The author's own files of Stata or SPSS would be the best
 trial, on their own computer.

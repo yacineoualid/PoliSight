@@ -73,11 +73,13 @@ async function main() {
 
   // A study that nobody reviewed, with a result that failed its checks; in French.
   await page.click('[data-testid="lang-fr"]');
+  // The name of the study comes later than its results: until then, no picture may carry the name of the one before.
+  await page.route("**/api/runs/2", async (route) => { await new Promise((done) => setTimeout(done, 1500)); await route.continue(); });
   await page.goto(`${BASE_URL}/#/runs/2/findings`);
   const broken = page.locator('.finding[data-status="not_credible"]:has([data-testid="picture"])').first();
   await broken.waitFor();
   const bad = said((await save(page, broken.locator('[data-testid="take-svg"]').first(), "broken.svg")).content);
-  expect(bad.includes("Non crédible : ce résultat a échoué à ses vérifications") && bad.includes("Source : training_jobseekers, exécution 2"), "a result that is not credible says so in its picture");
+  expect(bad.includes("Non crédible : ce résultat a échoué à ses vérifications") && bad.includes("Source : training_jobseekers, exécution 2"), `a result that is not credible says so in its picture, and names its own study: ${bad.slice(-120)}`);
   const waiting = page.locator('.finding[data-status="candidate"]:has([data-testid="picture"])').first();
   const open = await save(page, waiting.locator('[data-testid="take-svg"]').first(), "open.svg");
   expect(said(open.content).includes("Non relu"), "a result that nobody accepted says that it was not reviewed");
