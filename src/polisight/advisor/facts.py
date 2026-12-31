@@ -16,6 +16,7 @@ import pandas as pd
 
 from polisight.core.datasets import DatasetSpec
 from polisight.core.pack import Pack
+from polisight.core.policy import PolicySpec
 from polisight.core.rules import evaluate
 from polisight.library.store import Library
 from polisight.prep.datasets import DIRECTORY, period_of, to_periods
@@ -82,7 +83,11 @@ class Facts:
 
 
 def intake_facts(pack: Pack) -> Facts:
-    policy = pack.policy
+    return policy_facts(pack.policy, pack.has_registry)
+
+
+def policy_facts(policy: PolicySpec, unit_registry: bool) -> Facts:
+    """What the declaration of the policy says, before any data."""
     assignment, timing = policy.assignment, policy.timing
     return Facts(
         mechanism=assignment.mechanism,
@@ -97,7 +102,7 @@ def intake_facts(pack: Pack) -> Facts:
         concurrent_events=len(policy.concurrent_events),
         shared_cutoff=bool(assignment.threshold and assignment.threshold.shared_with),
         costs_declared=bool(policy.costs and policy.costs.items),
-        unit_registry=pack.has_registry,
+        unit_registry=unit_registry,
     )
 
 
@@ -197,6 +202,23 @@ def _rule_facts(facts: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame
     )
 
 
+def entries(spec: DatasetSpec, table: pd.DataFrame, entity: str, ordinal: pd.Series) -> pd.Series | None:
+    """Period in which each unit enters, missing for those that never do. None when nothing records it."""
+    assert spec.period is not None
+    start_role, treatment_role = spec.one("treatment_start"), spec.one("treatment")
+    if start_role:
+        raw = table.groupby(entity)[start_role].first()
+        known = raw.dropna()
+        first = pd.Series(float("nan"), index=raw.index)
+        if len(known):
+            first.loc[known.index] = to_periods(known, spec.period.frequency).map(lambda p: p.ordinal)
+        return first
+    if treatment_role:
+        inside = _binary(table[treatment_role])
+        return ordinal[inside].groupby(table.loc[inside, entity]).min().reindex(table[entity].unique())
+    return None
+
+
 def _panel(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> Facts:
     assert spec.period is not None
     entity = spec.one("place_id") or spec.one("unit_id")
@@ -204,26 +226,14 @@ def _panel(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> F
     periods = to_periods(table[str(spec.one("period"))], spec.period.frequency)
     ordinal = periods.map(lambda p: p.ordinal)
     all_periods = sorted(ordinal.unique())
-    start_role, treatment_role = spec.one("treatment_start"), spec.one("treatment")
-    first: pd.Series
+    treatment_role = spec.one("treatment")
     reversals = 0
-    if start_role:
-        raw = table.groupby(entity)[start_role].first()
-        known = raw.dropna()
-        first = pd.Series(float("nan"), index=raw.index)
-        if len(known):
-            first.loc[known.index] = to_periods(known, spec.period.frequency).map(lambda p: p.ordinal)
-    elif treatment_role:
-        treated_rows = _binary(table[treatment_role])
-        first = (
-            ordinal[treated_rows]
-            .groupby(table.loc[treated_rows, entity])
-            .min()
-            .reindex(table[entity].unique())
-        )
-        ordered = table.assign(_o=ordinal, _t=treated_rows.astype(int)).sort_values([entity, "_o"])
+    first = entries(spec, table, entity, ordinal)
+    if treatment_role and not spec.one("treatment_start"):
+        ordered = table.assign(_o=ordinal, _t=_binary(table[treatment_role]).astype(int)).sort_values(
+            [entity, "_o"])
         reversals = int((ordered.groupby(entity)["_t"].diff() < 0).groupby(ordered[entity]).any().sum())
-    else:
+    if first is None:
         start = pack.policy.timing.start
         cut = period_of(start, spec.period.frequency).ordinal if start else None
         pre = sum(p < cut for p in all_periods) if cut is not None else 0
@@ -236,22 +246,22 @@ def _panel(base: Facts, pack: Pack, spec: DatasetSpec, table: pd.DataFrame) -> F
             covariates_before=len(spec.many("covariate")),
         )
     treated = first.notna()
-    entries = sorted(first.dropna().unique())
-    earliest = entries[0] if entries else None
+    dates = sorted(first.dropna().unique())
+    earliest = dates[0] if dates else None
     pre = sum(p < earliest for p in all_periods) if earliest is not None else 0
     post = len(all_periods) - pre if earliest is not None else 0
     complete = table.assign(_o=ordinal).groupby(entity)["_o"].nunique() == len(all_periods)
     never = int((~treated).sum())
     facts = replace(
         base,
-        comparison_units=never > 0 or len(entries) > 1,
+        comparison_units=never > 0 or len(dates) > 1,
         n_treated=int(treated.sum()),
         n_comparison=never,
         pre_periods=pre,
         post_periods=post,
-        entry_dates=len(entries),
+        entry_dates=len(dates),
         never_treated=never,
-        untreated_while_others_treated=never > 0 or len(entries) > 1,
+        untreated_while_others_treated=never > 0 or len(dates) > 1,
         reversals=reversals,
         outcome_after=bool(spec.many("outcome")) and post > 0,
         outcome_before=bool(spec.many("outcome")) and pre > 0,

@@ -297,7 +297,8 @@ def test_phased_roll_out(studies: dict[str, dict[str, Any]]) -> None:
     effect = next(e for e in advice["designs"] if e["design"] == "impact.staggered")[
         "minimum_detectable_effect"]
     assert effect["inputs"]["design_effect"] >= 1 and effect["inputs"]["clusters"] == 24
-    assert effect["variance_from"] == "change of the outcome between periods before the start"
+    assert effect["variance_from"] == "drift of the outcome over the periods before the start"
+    assert effect["inputs"]["periods_before"] == 4 and 0 <= effect["inputs"]["left_after_one_period"] < 1
     questions = {q["question"]: q for q in advice["questions"]}
     assert questions["EQ1"]["preferred"] == questions["EQ2"]["preferred"] == "impact.staggered"
     assert advice["unanswerable"] == ["EQ3"]
