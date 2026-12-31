@@ -1,7 +1,7 @@
 // Small shared pieces: data loading, tables, badges.
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { api, waitForJob, type Cell, type Job, type Row, type Table } from "./api";
-import { useI18n } from "./i18n";
+import { useI18n, type I18n } from "./i18n";
 import { Origins } from "./picture";
 
 export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
@@ -74,6 +74,18 @@ export const humanise = (name: string): string => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+/** The name of a table of the engine. What follows a known name comes from the study pack. */
+export const tableName = (name: string, tk: I18n["tk"]): string => {
+  for (let end = name.length; end > 0; end = name.lastIndexOf("_", end - 1)) {
+    const key = name.slice(0, end), found = tk("table_", key);
+    if (found !== key.replace(/_/g, " ")) return end === name.length ? found : `${found} · ${name.slice(end + 1).replace(/_/g, " ")}`;
+  }
+  return humanise(name);
+};
+/** Columns whose cells hold a word of the engine, and not a value of the study. */
+const WORDED = new Set(["group", "direction", "segment"]);
+const WORDS = new Set<Cell>(["all", "matched", "unmatched", "atypical", "rest", "rising", "falling", "flat"]);
+
 /** The cells the disclosure gate withheld in a row (the `withheld` column lists them). */
 export const withheldIn = (row: Row): Set<string> =>
   new Set(String(row.withheld ?? "").split(";").map((name) => name.trim()).filter(Boolean));
@@ -94,7 +106,7 @@ function CellView({ value, hidden }: { value: Cell; hidden: boolean }) {
 
 export function DataTable({ columns, rows, caption, limit = 12 }:
   { columns: string[]; rows: Row[]; caption?: string; limit?: number }) {
-  const { t } = useI18n();
+  const { t, tk } = useI18n();
   const [all, setAll] = useState(false);
   const shown = columns.filter((column) => column !== "withheld");
   const visible = all ? rows : rows.slice(0, limit);
@@ -103,7 +115,7 @@ export function DataTable({ columns, rows, caption, limit = 12 }:
     <div className="table-wrap">
       <table>
         {caption && <caption>{caption}</caption>}
-        <thead><tr>{shown.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <thead><tr>{shown.map((column) => <th key={column} scope="col" className={rows.every((row) => typeof row[column] === "number") ? "num" : undefined}>{tk("col_", column)}</th>)}</tr></thead>
         <tbody>
           {visible.map((row, index) => {
             const hidden = withheldIn(row);
@@ -111,7 +123,7 @@ export function DataTable({ columns, rows, caption, limit = 12 }:
               <tr key={index}>
                 {shown.map((column) => (
                   <td key={column} className={typeof row[column] === "number" ? "num" : undefined}>
-                    <CellView value={row[column] ?? null} hidden={hidden.has(column)} />
+                    <CellView value={WORDED.has(column) && WORDS.has(row[column] ?? null) ? tk("word_", String(row[column])) : row[column] ?? null} hidden={hidden.has(column)} />
                   </td>
                 ))}
               </tr>
@@ -126,12 +138,12 @@ export function DataTable({ columns, rows, caption, limit = 12 }:
 }
 
 export function TableCard({ table, open = false }: { table: Table; open?: boolean }) {
-  const { t, lang } = useI18n();
+  const { t, tk, lang } = useI18n();
   const origin = useContext(Origins);
   return (
     <details className="card table-card" open={open}>
       <summary>
-        <span>{humanise(table.name)}</span>
+        <span>{tableName(table.name, tk)}</span>
         <span className="muted">{t("rows", { n: table.rows.length })}
           {table.withheld_cells > 0 && <> · {table.withheld_cells} {t("withheld")}</>}</span>
       </summary>

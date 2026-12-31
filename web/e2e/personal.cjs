@@ -51,10 +51,34 @@ async function shot(page, name) {
   await page.waitForSelector('[data-testid="run-1"] a', { timeout: 300000 });
   expect(true, "a demonstration is added and run from an empty list");
   await page.click('[data-testid="run-1"] a');
-  await page.click('[data-testid="tab-plan"]');
+  // What comes next is said on every page, and each step leads to the following one.
+  const step = (name) => page.waitForSelector(`[data-testid="next-step"][data-step="${name}"]`, { timeout: 120000 });
+  const follow = async (name) => { await step(name); await page.click('[data-testid="next-step"] a'); };
+  await step("lock_plan");
+  await page.waitForSelector('[data-testid="questions-card"] li');
+  expect(await page.locator('[data-testid="path"] [data-step="plan"][data-state="here"]').count() === 1, "the overview shows where the study stands");
+  await shot(page, "personal-overview");
+  const wanted = page.locator('[data-testid="menu"] a');
+  for (const [width, height] of [[1366, 768], [1024, 700]]) {
+    await page.setViewportSize({ width, height });
+    const cut = await wanted.evaluateAll((all) => all.filter((a) => {
+      const box = a.getBoundingClientRect(), side = a.closest(".side").getBoundingClientRect();
+      return box.left < 0 || box.right > side.right + 1 || a.scrollWidth > a.clientWidth + 1;
+    }).map((a) => a.textContent));
+    expect(cut.length === 0 && await wanted.count() >= 12, `every page of the menu is whole at ${width} pixels ${cut.join(", ")}`);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForFunction(() => !document.querySelector(".menu").open);
+  expect(!(await wanted.first().isVisible()), "on a narrow screen the menu is folded");
+  await page.click(".menu > summary");
+  await page.click('[data-testid="tab-policy"]');
+  await page.waitForFunction(() => !document.querySelector(".menu").open);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "a narrow screen does not scroll sideways");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await follow("lock_plan");
   await page.click('[data-testid="lock-plan"]');
   await page.waitForSelector('[data-testid="plan-card"][data-locked="true"]', { timeout: 120000 });
-  await page.click('[data-testid="tab-findings"]');
+  await follow("decide");
   await page.waitForSelector('[data-testid="effect"]');
   expect(await page.locator('[data-testid="same-person"]').count() === 0, "nothing is said before a result is accepted");
   const checklist = page.locator('.finding:has([data-testid="effect"])').first();
@@ -70,12 +94,13 @@ async function shot(page, name) {
     await next.locator('[data-testid="reject"]').click();
     await page.waitForSelector(`[data-testid="${name}"][data-status="rejected"]`);
   }
+  await step("sign_off");
   await page.click('[data-testid="sign-off"]');
   await page.waitForFunction(() => !document.querySelector('[data-testid="sign-off"]'));
   await page.click('[data-testid="tab-questions"]');
   await page.waitForSelector('[data-testid="reading"]');
   await shot(page, "personal-questions");
-  await page.click('[data-testid="tab-reports"]');
+  await follow("read");
   await page.waitForSelector('[data-testid="pdf-note"]');
   expect(await page.locator('[data-testid="reviewed-reports"] li').count() === 4, "the reports after review are there, with how to make a PDF");
   await shot(page, "personal-reports");

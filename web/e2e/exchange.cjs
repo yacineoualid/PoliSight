@@ -66,10 +66,10 @@ async function main() {
   await grace.setInputFiles('[data-testid="review-file"]', file);
   await grace.waitForSelector('[data-testid="reply"]');
   const code = await grace.innerText('[data-testid="my-code"] [data-testid="code"]');
-  const tabs = await grace.locator("nav.tabs a").allInnerTexts();
+  const tabs = await grace.locator('[data-testid="menu"] a').allInnerTexts();
   expect(!tabs.some((name) => /Quality|Documents|Compare|Reports|Insights/.test(name)), "a received study offers results and nothing to run");
   expect(await grace.locator('[data-testid="write-answer"]').isDisabled(), "there is no answer before a decision");
-  for (const name of await grace.locator("nav.tabs a").evaluateAll((all) => all.map((a) => a.dataset.testid))) {
+  for (const name of await grace.locator('[data-testid="menu"] a').evaluateAll((all) => all.map((a) => a.dataset.testid))) {
     await grace.click(`[data-testid="${name}"]`);
     await grace.waitForLoadState("networkidle");
     await grace.waitForTimeout(150);

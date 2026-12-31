@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   api, can, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Me, type Overview,
   type Row, type Table, type Text2,
@@ -6,19 +6,16 @@ import {
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
   type CutoffPoint, type EventRow, type Stack } from "./charts";
 import { ExchangeTab } from "./Exchange";
-import { useI18n } from "./i18n";
+import { useI18n, type I18n } from "./i18n";
+import { Path, StudyMenu, type Tab } from "./Menu";
 import { Origins, Picture } from "./picture";
 import { PlanEditor } from "./PlanEditor";
 import { SinceProtocolCard } from "./Planning";
-import { PolicyTab, QuestionsTab } from "./Questions";
+import { PolicyTab, QuestionsTab, TONE as STATE_TONE } from "./Questions";
 import { WriteRecommendation } from "./Recommendations";
 import { LibraryTab, LinkageTab, VoicesTab } from "./Texts";
 import { NoModel } from "./Setup";
-import { Async, Badge, DataTable, humanise, JobProgress, numberOf, TableCard, useLoad } from "./ui";
-
-type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
-  | "advisor"
-  | "reports" | "compare" | "exchange" | "questions" | "policy" | "plan" | "library" | "voices" | "linkage";
+import { Async, Badge, DataTable, humanise, JobProgress, numberOf, TableCard, tableName, useLoad } from "./ui";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
 const groupOf = (name: string): Tab => {
@@ -73,22 +70,38 @@ function Tile({ label, value }: { label: string; value: string | number }) {
   return <div className="tile"><span>{label}</span><strong>{value}</strong></div>;
 }
 
+/** What the study asks, and how far each answer is. */
+function QuestionsCard({ run }: { run: number }) {
+  const { t, pick } = useI18n();
+  const [value] = useLoad(() => api.questions(run), [run]);
+  return (
+    <section className="card" data-testid="questions-card">
+      <h2>{t("askedTitle")}</h2>
+      <Async value={value}>{(data) => (
+        <ul className="plain asked">{data.questions.map((one) => (
+          <li key={one.question}><a href={`#/runs/${run}/questions`}>{pick(one.text)}</a>
+            <Badge tone={STATE_TONE[one.state]}>{t(`state_${one.state}`)}</Badge></li>))}</ul>)}</Async>
+    </section>
+  );
+}
+
 function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
-  const { t, tk, lang, date } = useI18n();
+  const { t, tk, lang, date, num } = useI18n();
   const [tables] = useTables(run, overview, "overview");
   const summary = overview.summary;
+  const total = Object.values(overview.finding_counts).reduce((a, b) => a + b, 0);
   return (
     <>
-      <div className="tiles">
-        {!overview.received && <><Tile label={t("units")} value={summary.units ?? "–"} />
-          <Tile label={t("segments")} value={summary.structure_retained === false ? "–" : summary.k ?? "–"} /></>}
-        <Tile label={t("findings")} value={Object.values(overview.finding_counts).reduce((a, b) => a + b, 0)} />
-        <Tile label={t("withheldCells")} value={overview.withheld_cells} />
-      </div>
-      {overview.tables.length > 0 && <p><a href={api.workbook(run, lang)} download data-testid="workbook">{t("takeWorkbook")}</a> <span className="muted small">{t("takeWorkbookHelp")}</span></p>}
-      <Note>{t("minCellNote", { n: overview.min_cell })}</Note>
+      {overview.stage && !overview.received && <Path stage={overview.stage} run={run} />}
+      {!overview.received && !!summary.units && <div className="tiles">
+        <Tile label={t("units")} value={num(summary.units)} />
+        <Tile label={t("segments")} value={summary.structure_retained === false ? "–" : summary.k ?? "–"} />
+        <Tile label={t("findings")} value={total} />
+        {overview.withheld_cells > 0 && <Tile label={t("withheldCells")} value={num(overview.withheld_cells)} />}
+      </div>}
       <div className="columns">
-        <section className="card">
+        {overview.questions > 0 && <QuestionsCard run={run} />}
+        {total > 0 && <section className="card">
           <h2>{t("findingsByStatus")}</h2>
           <ul className="plain" data-testid="finding-counts">
             {Object.entries(overview.finding_counts).map(([status, count]) => (
@@ -98,28 +111,30 @@ function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
           <p data-testid="signoff-state">{overview.signoff
             ? t("signedOffBy", { who: overview.signoff.reviewer, when: date(overview.signoff.at) })
             : t("notSignedOff")}</p>
-        </section>
-        <section className="card">
-          <h2>{t("runRecord")}</h2>
-          <dl>
-            <dt>{t("run")}</dt><dd><code>{overview.registry.run_id}</code></dd>
-            <dt>{t("seed").replace(/\s*\(.*\)/, "")}</dt><dd>{overview.registry.seed}</dd>
-            <dt>{t("mode")}</dt><dd>{overview.registry.mode}</dd>
-            <dt>{t("codeVersion")}</dt><dd><code>{overview.registry.code_version}</code></dd>
-            <dt>{t("createdAt")}</dt><dd>{date(overview.created_at)}</dd>
-          </dl>
-        </section>
+        </section>}
       </div>
-      <section className="card">
+      {overview.limits.length > 0 && <section className="card">
         <h2>{t("limitsRegister")}</h2>
         <ul className="limits">
           {overview.limits.map((limit) => (
             <li key={limit.id}><code>{limit.id}</code> {lang === "fr" && limit.limit_fr ? limit.limit_fr : limit.limit}</li>
           ))}
         </ul>
-      </section>
+      </section>}
+      <Note>{t("minCellNote", { n: overview.min_cell })}</Note>
+      {overview.tables.length > 0 && <p><a href={api.workbook(run, lang)} download data-testid="workbook">{t("takeWorkbook")}</a> <span className="muted small">{t("takeWorkbookHelp")}</span></p>}
       <Async value={tables}>{(found) => Object.keys(found).length > 0
         ? <><h2>{t("otherTables")}</h2><Tables tables={found} /></> : null}</Async>
+      <details className="card table-card" data-testid="run-record">
+        <summary><span>{t("runRecord")}</span></summary>
+        <dl>
+          <dt>{t("run")}</dt><dd><code>{overview.registry.run_id}</code></dd>
+          <dt>{t("seed").replace(/\s*\(.*\)/, "")}</dt><dd>{overview.registry.seed}</dd>
+          <dt>{t("mode")}</dt><dd>{tk("mode_", overview.registry.mode ?? "")}</dd>
+          <dt>{t("codeVersion")}</dt><dd><code>{overview.registry.code_version}</code></dd>
+          <dt>{t("createdAt")}</dt><dd>{date(overview.created_at)}</dd>
+        </dl>
+      </details>
     </>
   );
 }
@@ -275,6 +290,15 @@ const FILTERS = ["statistical", "robustness", "interpretability", "expert"] as c
 const toneOf = (status: string): string =>
   ({ pass: "validated", accepted: "validated", amended: "validated", fail: "rejected", rejected: "rejected" }[status] ?? "candidate");
 
+/** Why a result was not kept, when the engine says it in one of its own sentences. */
+const REASONS: Record<string, "whyStability" | "whyFixed" | "whyCovariance" | "whyShare"> = {
+  "another k is fixed by the study configuration": "whyFixed",
+  "not the most stable candidate": "whyStability",
+  "method artefact: full covariance on a space with many indicator columns": "whyCovariance",
+  "method artefact: implausible share flagged by one detector": "whyShare",
+};
+const reasonIn = (reason: string, t: I18n["t"]): string => { const key = REASONS[reason]; return key ? t(key) : reason; };
+
 function FindingCard({ finding, run, canReview, onChange, questions }:
   { finding: Finding; run: number; canReview: boolean; onChange: () => void; questions?: Record<string, Text2> }) {
   const { t, tk, pick, num, lang } = useI18n();
@@ -303,7 +327,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
     <article className="card finding" data-testid={`finding-${finding.id}`} data-status={finding.status}>
       <header className="card-head">
         <div>
-          <p className="eyebrow"><code>{finding.id}</code> · {humanise(finding.kind)}</p>
+          <p className="eyebrow"><code>{finding.id}</code> · {tk("kind_", finding.kind)}</p>
           {finding.name && <h3 data-testid="finding-name">{finding.name}</h3>}
         </div>
         <Badge tone={finding.status}>{tk("st_", finding.status)}</Badge>
@@ -314,11 +338,12 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
       {finding.cost && <CostDetail block={finding.cost} />}
       {finding.document && <DocumentDetail block={finding.document} />}
       {finding.qualitative && <ThemeDetail finding={finding} block={finding.qualitative} />}
-      {finding.reason && !effect && <p className="muted">{t("reason")}: {finding.reason}</p>}
+      {finding.reason && !effect && <p className="muted">{t("reason")}: {reasonIn(finding.reason, t)}</p>}
       <ul className="filters">
         {FILTERS.map((filter) => (
           <li key={filter}><span>{t(`filter_${filter}`)}</span>
-            <Badge tone={toneOf(finding.filters[filter].status)}>{finding.filters[filter].status}</Badge></li>
+            {filter === "expert" && !reviewable && !finding.review ? <span>{t("check_not_asked")}</span>
+              : <Badge tone={toneOf(finding.filters[filter].status)}>{tk("check_", finding.filters[filter].status)}</Badge>}</li>
         ))}
       </ul>
       <details>
@@ -798,6 +823,21 @@ function InsightsTab({ run, me }: { run: number; me: Me }) {
 
 // ---- reports and comparison ----------------------------------------------------------
 
+/** Reports named by their language and what opens them, the language of the reader first. */
+function Files({ names, base }: { names: string[]; base: string }) {
+  const { t, tk, lang } = useI18n();
+  const languageOf = (name: string) => /_(en|fr)\.\w+$/.exec(name)?.[1] ?? "";
+  const sorted = [...names].sort((a, b) => Number(languageOf(b) === lang) - Number(languageOf(a) === lang));
+  return (
+    <ul className="plain reports">{sorted.map((name) => {
+      const format = name.split(".").pop() ?? "";
+      return (
+        <li key={name} data-file={name}><span>{tk("report_in_", languageOf(name))}, {tk("format_", format)}</span>
+          <a className="button" href={`${base}/${name}`} download aria-label={`${t("download")}: ${tk("report_in_", languageOf(name))}, ${tk("format_", format)}`}>{t("download")}</a></li>);
+    })}</ul>
+  );
+}
+
 function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
   const { t } = useI18n();
   return (
@@ -807,23 +847,13 @@ function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
         <h2>{t("reportsAfterReview")}</h2>
         {![...overview.reports, ...overview.reviewed_reports].some((name) => name.endsWith(".pdf")) && <p className="muted" data-testid="pdf-note">{t("pdfNote")}</p>}
         {overview.reviewed_reports.length === 0 ? <p className="muted">{t("reportsAfterReviewNone")}</p> : (
-          <ul className="plain reports">
-            {overview.reviewed_reports.map((name) => (
-              <li key={name}><code>{name}</code>
-                <a className="button" href={`/api/runs/${run}/reviewed-reports/${name}`} download>{t("download")}</a></li>
-            ))}
-          </ul>
+          <Files names={overview.reviewed_reports} base={`/api/runs/${run}/reviewed-reports`} />
         )}
       </section>
       {overview.reports.length > 0 && (
         <section className="card">
           <h2>{t("reportsBeforeReview")}</h2>
-          <ul className="plain reports">
-            {overview.reports.map((name) => (
-              <li key={name}><code>{name}</code>
-                <a className="button" href={`/api/runs/${run}/reports/${name}`} download>{t("download")}</a></li>
-            ))}
-          </ul>
+          <Files names={overview.reports} base={`/api/runs/${run}/reports`} />
         </section>
       )}
     </>
@@ -831,7 +861,7 @@ function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
 }
 
 function CompareTab({ run, overview }: { run: number; overview: Overview }) {
-  const { t, num } = useI18n();
+  const { t, tk, num } = useI18n();
   const [studies] = useLoad(api.studies, []);
   const [other, setOther] = useState<number | null>(null);
   const [result] = useLoad(async () => {
@@ -889,7 +919,7 @@ function CompareTab({ run, overview }: { run: number; overview: Overview }) {
             ["cohort_sizes", data.cohort_sizes]] as [string, Row[]][]).filter(([, rows]) => rows.length > 0)
             .map(([name, rows]) => (
               <details className="card table-card" key={name} open={name === "survival_signal"}>
-                <summary><span>{humanise(name)}</span></summary>
+                <summary><span>{tableName(name, tk)}</span></summary>
                 <DataTable columns={Object.keys(rows[0])} rows={rows} />
               </details>
             ))}
@@ -903,7 +933,7 @@ function CompareTab({ run, overview }: { run: number; overview: Overview }) {
 
 /** Which designs the policy and the data allow. A table of rules: no effect is estimated here. */
 function AdvisorTab({ run }: { run: number }) {
-  const { t, lang } = useI18n();
+  const { t, tk, lang } = useI18n();
   const [advice] = useLoad(() => api.advice(run), [run]);
   const tone = { F: "validated", C: "candidate", N: "rejected" } as const;
   return (
@@ -912,7 +942,7 @@ function AdvisorTab({ run }: { run: number }) {
         <p className="banner" data-testid="advisor-note">{t("advisorNote")}</p>
         {data.intake_undeclared.length > 0 && (
           <p className="muted" data-testid="advisor-undeclared">
-            {t("advisorUndeclared")}: {data.intake_undeclared.join(", ")}.
+            {t("advisorUndeclared")}: {data.intake_undeclared.map((name) => tk("part_", name)).join(", ")}.
           </p>)}
         <section className="card" data-testid="advisor-designs">
           <h2>{t("advisorDesigns")}</h2>
@@ -1003,6 +1033,21 @@ function Readiness({ data }: { data: NonNullable<Advice["readiness"]> }) {
   );
 }
 
+/** While the analyses of the plan run, the page asks where they are, and is read again once they end. It asks the list
+ * of studies: opening the run is written in the audit log, and waiting is not opening. */
+function Follow({ run, again }: { run: number; again: () => void }) {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      api.studies().then((studies) => {
+        if (studies.flatMap((study) => study.runs).find((one) => one.id === run)?.stage?.next !== "wait") again();
+      }).catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run]);
+  return null;
+}
+
 export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: string }) {
   const { t, pick } = useI18n();
   const [overview, reload] = useLoad(() => api.run(run), [run]);
@@ -1019,17 +1064,14 @@ export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: s
         <Origins.Provider value={origin}>
           <div className="page-head">
             <div>
-              <p className="eyebrow"><a href="#/">{t("studies")}</a> / {pick(data.study.pack)}</p>
+              <p className="eyebrow"><a href="#/">{t("studies")}</a>{!data.study.title.startsWith(pick(data.study.pack)) && <> / {pick(data.study.pack)}</>}</p>
               <h1>{data.study.title} · {t("run")} {data.id}</h1>
             </div>
             <Badge tone={data.signed_off ? "validated" : "candidate"}>{t(data.signed_off ? "signedOff" : "notSignedOff")}</Badge>
           </div>
-          <nav className="tabs" aria-label={t("run")}>
-            {tabs.map((name) => (
-              <a key={name} href={`#/runs/${run}/${name}`} aria-current={name === current ? "page" : undefined}
-                 data-testid={`tab-${name}`}>{t(`tab_${name}`)}</a>
-            ))}
-          </nav>
+          <div className="study"><StudyMenu tabs={tabs} current={current} run={run} me={me} stage={data.stage} />
+          <div className="content">
+          <h2 className="unseen">{t(`tab_${current}`)}</h2>
           {data.same_person && <p className="banner" data-testid="same-person">{t(
             data.same_person.findings.length === data.same_person.accepted ? "samePersonAll" : "samePersonSome",
             { name: data.same_person.people.join(", "), n: data.same_person.findings.length, total: data.same_person.accepted })}
@@ -1037,7 +1079,8 @@ export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: s
           {data.elsewhere.map((other) => <p key={other.code + other.name} className="note" data-testid="elsewhere">{t("elsewhere", { name: other.name, code: other.code, n: other.results })}</p>)}
           {data.received && current !== "exchange" && <p className="note" data-testid="received">{t("receivedNote")} <a href={`#/runs/${run}/exchange`}>{t("toAnswer")}</a></p>}
           {current === "exchange" && <ExchangeTab run={run} me={me} onChange={reload} />}
-          {current === "overview" && <OverviewTab run={run} overview={data} />}
+          {data.stage?.next === "wait" && <Follow run={run} again={reload} />}
+          {current === "overview" && <OverviewTab key={data.stage?.next} run={run} overview={data} />}
           {current === "questions" && <QuestionsTab run={run} me={me} />}
           {current === "policy" && <PolicyTab run={run} me={me} />}
           {current === "quality" && <QualityTab run={run} overview={data} />}
@@ -1054,6 +1097,7 @@ export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: s
           {current === "library" && <LibraryTab run={run} me={me} onChange={reload} />}
           {current === "voices" && <VoicesTab run={run} me={me} onChange={reload} />}
           {current === "linkage" && <LinkageTab run={run} />}
+          </div></div>
         </Origins.Provider>
       );
     }}</Async>

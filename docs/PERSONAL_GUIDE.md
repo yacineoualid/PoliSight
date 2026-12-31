@@ -37,7 +37,7 @@ Start PoliSight from the menu. A window with text opens, then your browser. Keep
 work: closing it stops PoliSight.
 
 1. Choose your name and a password of 12 characters or more.
-2. Add a demonstration to try it. The policy and every figure are invented.
+2. Add a demonstration to try it, open it and follow *Next step*. The policy and every figure are invented.
 3. *New study* creates your own study, from your files.
 
 `docs/USER_GUIDE.md` follows a study step by step. You hold the roles of analyst and reviewer.

@@ -164,7 +164,7 @@ function Entry({ entry, options, onChange, onRemove }:
             {["holm", "bh", "none"].map((name) => <option key={name} value={name}>{tk("multiplicity_", name)}</option>)}</select></label>
         </div></details>
       </>}
-      <button type="button" onClick={onRemove}>{t("removeAnalysis")}</button>
+      <button type="button" className="aside" onClick={onRemove}>{t("removeAnalysis")}</button>
     </article>
   );
 }
@@ -197,7 +197,7 @@ export function PlanEditor({ run, proposed, busy, onLock }:
           {amends !== null && <label>{t("amendReason")}<input value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} /></label>}
         </div>}
         {said && <p className={said.ok ? "note" : "error"} role="status" data-testid="plan-said">{said.ok ? t("planHolds") : said.problem}</p>}
-        <div className="actions">
+        <div className="actions stay">
           <button type="button" data-testid="check-plan" onClick={async () => setSaid(await api.checkPlan(run, body))}>{t("checkPlan")}</button>
           <button type="button" className="primary" disabled={busy || entries.length === 0} data-testid="lock-plan" onClick={() => onLock(body)}>
             {t(busy ? "planRunning" : "planLock")}</button>

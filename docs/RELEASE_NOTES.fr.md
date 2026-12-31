@@ -9,7 +9,12 @@ votre organisation. Vos données y restent. Il aide aussi avant qu'il y ait des 
 
 ## Nouveau dans cette version
 
-Rien encore : les prochains changements viendront de ce que les évaluateurs diront de la version 0.2.0.
+- **Se repérer dans une étude.** Toutes les pages sont dans un menu à gauche, dans l'ordre du travail. *Prochaine étape*
+  dit quoi faire maintenant, sur chaque page : verrouiller le plan, relire, signer, lire les rapports.
+- **Voir où en est une étude.** La vue d'ensemble montre ce qui est fait, ce que l'étude demande, et où en est chaque
+  réponse.
+- **Lire des noms, pas des codes.** Les tableaux, les colonnes, les contrôles et les rapports ont un nom en français et
+  en anglais.
 
 ## Ce que vous pouvez faire
 

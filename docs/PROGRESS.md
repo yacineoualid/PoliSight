@@ -311,6 +311,16 @@ Milestone 22 (the tools that evaluators already use)
 - Tests: `tests/test_formats.py` (22, new); `web/e2e/takeaway.cjs`.
 - Decisions: `docs/SPEC_PHASE4.md` section 16. Phase 4 is built.
 
+Finding one's way in a study (31 December 2026, after 0.2.0; asked by the author: "Improve the UI")
+
+- Looked at first: every page on a laptop of 1366 by 768, in French. A study had up to 14 tabs in one line and half of them were cut off, reports and review included; nothing said what to do after a demonstration was added; words of the engine were shown in English.
+- `src/polisight/api/stage.py`: where a run stands and the one step that comes next, with the page that it opens and the role that it waits for. Served with a run and with the list of studies; a decision-maker gets none.
+- `web/src/Menu.tsx`: the menu in groups, the next step on every page, the path on the overview. The menu folds under 900 pixels.
+- Names in both languages for tables, columns, checks, kinds of findings, reasons and reports. `tests/test_interface.py` reads the closed lists of the engine: a new word without its two labels fails.
+- Found on the way and fixed: the list of studies did not count the results of the plan.
+- Not done, because they change what the engine or the packs write, and so the artefacts: decimal points in the French sentences of the findings ("1.713"), the details of the checks and the journal of preparation in English, some questions and descriptions of the demonstrations in English only.
+- The pictures of the README were taken again, except `draft.png` and `assistant.png`, which need the real model: the first shows the page before the menu.
+
 ## Waiting for the author
 
 0. Read `docs/TEXTS_BY_QUESTION.md` (milestone 16): the scale of certainty and the 34 points by kind of policy, in both languages. They are proposals until the author has read them. Corrections go in the YAML files of `src/polisight/readings/`, or in a list sent back.

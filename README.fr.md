@@ -228,12 +228,12 @@ Pour une politique qui dispose d'un registre de bénéficiaires, avec la méthod
 - **Cohortes** : comment la composition des entrants change dans le temps.
 - **Texte** : thèmes des descriptions libres (dans le cas de la thèse, en français et en arabe).
 
-![Vue d'ensemble d'une exécution : unités, segments, constats et limites de l'analyse](docs/images/overview.png)
+![Vue d'ensemble d'une exécution : où elle en est, la prochaine étape, et toutes les pages de l'étude dans le menu](docs/images/overview.png)
 
 <details>
 <summary>Deux écrans de plus : les groupes, et l'évolution des entrants</summary>
 
-![Onglet Structure : parts des segments, silhouette et stabilité](docs/images/structure.png)
+![Structure : parts des segments, silhouette et stabilité](docs/images/structure.png)
 
 ![Onglet Dynamiques : composition des cohortes d'entrée dans le temps](docs/images/dynamics.png)
 
@@ -418,7 +418,7 @@ La commande écrit des données synthétiques, crée quatre comptes (`admin`, `a
 `decider`), affiche leur mot de passe une seule fois, lance une première exécution et sert
 l'application sur `http://127.0.0.1:8000`.
 
-1. Comme `analyst`, ouvrez l'exécution, puis l'onglet *Plan d'analyse*, et verrouillez le plan.
+1. Comme `analyst`, ouvrez l'exécution, puis la page *Plan d'analyse*, et verrouillez le plan.
 2. Comme `reviewer`, ouvrez *Constats et revue*, décidez des résultats et signez la revue.
 3. Comme `decider`, lisez l'étude question par question.
 

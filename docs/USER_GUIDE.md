@@ -42,8 +42,13 @@ dark. A session lasts eight hours.
    pseudonymisation), analyses them and writes the reports. It takes from a
    few seconds to a few minutes. A run is never modified afterwards; a new set
    of files or a new version of the pack is a new run.
-3. **Read the run.**
-   - *Overview*: units, retained number of segments, stability, findings.
+3. **Follow the next step.** The menu on the left holds every page of the study, in the order of the work:
+   *Prepare*, *Results*, *Conclude*. Above it, *Next step* says what to do now, on every page: lock the plan, review
+   the findings, sign off, read the reports. If somebody else must do it, their role is named. The page of studies says
+   the same for each run.
+4. **Read the run.**
+   - *Overview*: where the study stands, what it asks and how far each answer is, units, retained number of
+     segments, limits.
    - *Structure*: sizes, the profile of each segment on the original variables,
      the table used to choose the number of segments.
    - *Atypical cases*: counts by segment and the variables that set them apart.
@@ -55,9 +60,9 @@ dark. A session lasts eight hours.
      each step.
    - *Findings and review*: each finding with its statistical, robustness and
      interpretability filters, and its limits.
-4. **Compare two runs** of a study (Compare runs): retained structure, cohorts, and
+5. **Compare two runs** of a study (Compare runs): retained structure, cohorts, and
    how far the two segmentations agree on the units they share.
-5. **Request drafted texts**, if your organisation runs a local model. Wait for
+6. **Request drafted texts**, if your organisation runs a local model. Wait for
    the reviewer's sign-off first: the model then receives validated findings
    only. On a computer without a graphics card this takes minutes: the page shows how many
    requests are done and the time left. *Stop* ends the work after the request in progress and
@@ -133,7 +138,7 @@ a date to others, put the document in a public register of studies.
 **When the data arrive**, choose *Add the files* in the last step, and give each file the name in the
 study that it has in the plan. The study then goes through the usual steps. Its analysis plan starts
 from the analyses of the protocol and still has to be locked: no effect is estimated on a protocol
-alone. The tab *Analysis plan* and the report say what changed since the protocol.
+alone. The page *Analysis plan* and the report say what changed since the protocol.
 
 Every figure of a plan is a projection. None appears among the results.
 
@@ -169,7 +174,7 @@ You take what you see on screen, no more. Each download is in the audit log.
 
 ## Saying how the policy works (analyst, reviewer)
 
-The tab *Policy and theory of change* draws the steps by which the policy is expected to work. An effect
+The page *Policy and theory of change* draws the steps by which the policy is expected to work. An effect
 measured at the end does not say through which step it came. Evidence is placed on each link for that.
 
 - **The analyst** opens *Place a result here* on a link, chooses a result that a reviewer accepted (an effect, what a
@@ -203,7 +208,7 @@ design has estimated a link.
 
 The fourth filter of the method is yours: no finding is validated without you.
 
-1. Open the run, tab *Findings and review*. For each finding, read the statement, the three
+1. Open the run, page *Findings and review*. For each finding, read the statement, the three
    filters, the limits and the questions put to you.
 2. Decide: **accept**, **accept with amendment** (give the segment a name, or add a comment
    that qualifies the finding), **reject**, or mark as an **artefact** of the
@@ -215,7 +220,7 @@ The fourth filter of the method is yours: no finding is validated without you.
    evidence and accept or reject it. Automatic checks have already compared
    every figure with the findings and refused causal wording, but a draft
    stays a draft until you accept it. The texts of the evaluation questions are decided on
-   in the tab *Questions*: see "The text of a question" below.
+   in the page *Questions*: see "The text of a question" below.
 
 An effect (a finding that names an evaluation design) is reviewed with more care. Read its
 interval, its diagnostics and its assumptions, then answer the seven questions of the
@@ -243,7 +248,7 @@ of the beneficiaries only, a group too small to describe.
 
 ## Preparing an impact evaluation (analyst, reviewer)
 
-The tab *Design advisor* lists every evaluation design PoliSight knows and
+The page *Design advisor* lists every evaluation design PoliSight knows and
 says, for this study, whether it is feasible, feasible on conditions or not
 feasible, with the reason and the data that would change the answer. The
 verdicts come from a table of rules, not from a model; their thresholds are
@@ -254,7 +259,7 @@ differences and staggered entry, it takes account of an outcome that changes
 slowly from one period to the next, as income or employment do, from the
 periods before the start. With a single period before, it is an upper bound.
 
-The tab *Analysis plan* starts with the analyses that the study proposes, if any. Add, change or
+The page *Analysis plan* starts with the analyses that the study proposes, if any. Add, change or
 remove some: the question, the design (with the advisor's verdict next to it), the outcomes, the
 groups to look at separately, the parameters. *Check the plan* says what is missing. **Lock the
 plan and run it** records the plan with its hash and time before the outcomes are analysed, then
@@ -283,7 +288,7 @@ A line "For comparison only" gives other estimates of the same quantity. They ar
 findings. When two designs answer one question, read them together: if they differ, at
 least one assumption fails.
 
-For a study with a register of beneficiaries, the same tab ends with what is ready for
+For a study with a register of beneficiaries, the same page ends with what is ready for
 an evaluation: six conditions (segments to stratify on, a calendar of cohorts, a
 comparison pool, an outcome after entry, the same outcome before entry, participants
 with comparable units in the pool), each met or not, and a calendar that shows for how
@@ -293,15 +298,15 @@ it to the people who would design the evaluation.
 ## Rule changes and value for money (analyst, reviewer)
 
 To write another rule, add an analysis with the design "What-if simulation of a rule change" in
-the tab *Analysis plan*: each condition is a variable, a comparison and a value.
+the page *Analysis plan*: each condition is a variable, a comparison and a value.
 
 When the study pack declares other rules, a finding says how many units would enter and
 leave, who they are by group, and what it would cost. The simulation is static: nobody
 changes what they do. When few units would move, their number and the costs that would
 reveal it are withheld.
 
-A cost analysis uses an effect that a reviewer has accepted. Until then the tab *Analysis
-plan* says that it is waiting. Once the effect is accepted, the analyst opens that tab
+A cost analysis uses an effect that a reviewer has accepted. Until then the page *Analysis
+plan* says that it is waiting. Once the effect is accepted, the analyst opens that page
 and presses **Run what was waiting**. If the reviewer later takes the acceptance back,
 the cost result is shown as not credible.
 
@@ -358,10 +363,10 @@ recorded. Reviewers and decision-makers do not see them, and none may be quoted.
 
 ## The study by question, and the follow-up of recommendations (all study roles)
 
-The tab *Questions* gives, for each evaluation question, its state and the results that
+The page *Questions* gives, for each evaluation question, its state and the results that
 answer it. A decision-maker sees accepted results only, and still sees when others await a
 reviewer. *How the question was handled* gives the design, the verdict of the advisor and, when
-no answer is possible, the data that would allow one. The tab *Policy* shows what the
+no answer is possible, the data that would allow one. The page *Policy* shows what the
 evaluators declared, with the theory of change: hypotheses, not results.
 
 ### The text of a question
