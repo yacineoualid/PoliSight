@@ -15,6 +15,9 @@ votre organisation. Vos données y restent. Cette version aide aussi avant qu'il
 - **Dire comment la politique agit, étape par étape** : des résultats acceptés sont placés sur chaque lien de la théorie
   du changement, en sa faveur, à son encontre ou sans conclure. Les liens que personne n'a examinés viennent en tête.
   C'est un état, jamais une note, et jamais l'énoncé d'un effet.
+- **Des fichiers de Stata, de SPSS et Parquet**, avec leurs libellés et les valeurs qu'ils déclarent manquantes.
+- **Des tableaux et des graphiques à emporter** : Excel, CSV, PNG et SVG. Une image dit d'où elle vient, et si son
+  résultat a été relu.
 - **Un collègue relit depuis son propre ordinateur** : un fichier de résultats publiés part, une réponse signée revient,
   et la mention de la même personne disparaît du rapport. PoliSight n'envoie rien : c'est vous.
 - **Le plus petit effet détectable est corrigé** pour la différence de différences et les entrées échelonnées. Il était

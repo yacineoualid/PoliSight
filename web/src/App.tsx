@@ -100,7 +100,8 @@ export function App() {
   let page = null;
   if (me) {
     if (me.role === "administrator" || (route[0] === "admin" && can(me, "administrator"))) page = <Admin me={me} tab={route[1] ?? ""} />;
-    else if (route[0] === "runs" && route[1]) page = <RunView me={me} run={Number(route[1])} tab={route[2] ?? ""} />;
+    // A page of its own for each run: nothing stays of the one before, whose name a picture would carry.
+    else if (route[0] === "runs" && route[1]) page = <RunView key={route[1]} me={me} run={Number(route[1])} tab={route[2] ?? ""} />;
     else if (route[0] === "drafts" && route[1] && can(me, "analyst")) page = <Builder key={route[1]} draft={Number(route[1])} />;
     else if (route[0] === "recommendations") page = <Recommendations />;
     else page = <Studies me={me} />;

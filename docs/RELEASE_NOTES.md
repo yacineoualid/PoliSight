@@ -15,6 +15,9 @@ data stay there. This version also helps before there are any data.
 - **Say how the policy works, step by step**: accepted results are placed on each link of the theory of change, for it,
   against it or without settling it. The links that nobody has examined come first. It is a state, never a score, and
   never the claim of an effect.
+- **Files of Stata, SPSS and Parquet**, with their labels and the values that they declare as missing.
+- **Tables and charts to take away**: Excel, CSV, PNG and SVG. A picture says where it comes from, and whether its result
+  was reviewed.
 - **A colleague reviews from their own computer**: a file of released results goes, a signed answer comes back, and the
   mention of the same person goes from the report. PoliSight sends nothing: you do.
 - **The smallest detectable effect is corrected** for difference in differences and staggered entry. It was too

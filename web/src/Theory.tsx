@@ -82,8 +82,8 @@ export function TheoryCard({ run, me }: { run: number; me: Me }) {
       const present = data.states.filter((state) => Object.values(data.links).includes(state)), tools = { run, me, data, act };
       return (
         <section className="card" data-testid="theory">
-          <TheoryChart title={t("theoryOfChange")} subtitle={t("theoryNote")} theory={theory} states={data.links} />
-          <ul className="signs" data-testid="signs">{present.map((state) => <li key={state}><Sample state={state} /> {tk("link_", state)}</li>)}</ul>
+          <TheoryChart title={t("theoryOfChange")} subtitle={t("theoryNote")} theory={theory} states={data.links}
+            legend={<ul className="signs" data-testid="signs">{present.map((state) => <li key={state}><Sample state={state} /> {tk("link_", state)}</li>)}</ul>} />
           <p className="note">{t("notAnEffect")}</p>
           {error && <p className="error" role="alert" data-testid="theory-error">{error}</p>}
           <h3>{t("linksAndEvidence")}</h3>

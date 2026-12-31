@@ -3,22 +3,14 @@
 import { useState, type ReactNode } from "react";
 import type { Theory } from "./api";
 import { useI18n } from "./i18n";
+import { Picture } from "./picture";
 
 export const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)",
   "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"];
 
 interface Tip { x: number; y: number; text: string }
 
-function Frame({ title, subtitle, legend, children }:
-  { title: string; subtitle: string; legend?: ReactNode; children: ReactNode }) {
-  return (
-    <figure className="chart">
-      <figcaption><strong>{title}</strong><span>{subtitle}</span></figcaption>
-      {legend}
-      {children}
-    </figure>
-  );
-}
+const Frame = Picture;
 
 function Tooltip({ tip }: { tip: Tip | null }) {
   if (!tip) return null;
@@ -47,7 +39,7 @@ export function BarChart({ title, subtitle, bars, unit = "", max, digits = 1 }:
   const rowHeight = 30, labelWidth = 92, width = 640, plotWidth = width - labelWidth - 70;
   return (
     <Frame title={title} subtitle={subtitle}>
-      <div className="plot">
+      <div className="plot" data-drawing>
         <svg viewBox={`0 0 ${width} ${bars.length * rowHeight + 8}`} role="img" aria-label={title}>
           <line x1={labelWidth} x2={labelWidth} y1={0} y2={bars.length * rowHeight + 4} className="axis" />
           {bars.map((bar, index) => {
@@ -91,7 +83,7 @@ export function LineChart({ title, subtitle, points, xLabel }:
   const ticks = [0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3);
   return (
     <Frame title={title} subtitle={subtitle}>
-      <div className="plot">
+      <div className="plot" data-drawing>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
           {ticks.map((tick) => (
             <g key={tick}>
@@ -131,7 +123,7 @@ export function StackedBars({ title, subtitle, stacks, keys, keyLabel }:
       <ul className="legend">
         {shown.map((key, i) => <li key={key}><span className="swatch" style={{ background: SERIES[i] }} />{keyLabel(key)}</li>)}
       </ul>}>
-      <div className="plot">
+      <div className="plot" data-drawing>
         <svg viewBox={`0 0 ${width} ${stacks.length * rowHeight + 8}`} role="img" aria-label={title}>
           {stacks.map((stack, row) => {
             const y = row * rowHeight + 7;
@@ -181,7 +173,7 @@ export function EventStudyChart({ title, subtitle, rows, xLabel }:
   const name = (k: number) => (k > 0 ? `+${k}` : `${k}`);
   return (
     <Frame title={title} subtitle={subtitle}>
-      <div className="plot">
+      <div className="plot" data-drawing>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
           {[0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3).map((tick) => (
             <g key={tick}>
@@ -226,7 +218,7 @@ export function CutoffChart({ title, subtitle, points, cutoff, xLabel, sides }:
       <ul className="legend">{sides.map((side, i) => (
         <li key={side}><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" {...dot(i === 0)} /></svg> {side}</li>))}
       </ul>}>
-      <div className="plot">
+      <div className="plot" data-drawing>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
           {[0, 1, 2, 3].map((i) => yMin + ((yMax - yMin) * i) / 3).map((tick) => (
             <g key={tick}>
@@ -278,7 +270,7 @@ export function TwoLinesChart({ title, subtitle, points, start, names }:
         <li key={s.key}><svg width="26" height="10" aria-hidden="true"><line x1="1" x2="25" y1="5" y2="5" stroke={s.color}
           strokeWidth={2} strokeDasharray={s.dash} /></svg> {names[i]}</li>))}
       </ul>}>
-      <div className="plot">
+      <div className="plot" data-drawing>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} onMouseLeave={() => { hide(); setAt(null); }}
              onMouseMove={(e) => {
                const box = e.currentTarget.getBoundingClientRect();
@@ -322,7 +314,7 @@ const wrapped = (text: string, width = 24, lines = 5): string[] => {
 /** The sign on a link, by state. With its dashes, it says the state without the colour. */
 export const SIGN: Record<string, string> = { supported: "+", contradicted: "\u2212", mixed: "\u00b1", unsettled: "?", unexamined: "" };
 
-export function TheoryChart({ title, subtitle, theory, states }: { title: string; subtitle: string; theory: Theory; states?: Record<string, string> }) {
+export function TheoryChart({ title, subtitle, theory, states, legend }: { title: string; subtitle: string; theory: Theory; states?: Record<string, string>; legend?: ReactNode }) {
   const { t, pick } = useI18n();
   const box = 172, gap = states ? 66 : 44, top = 40, line = 15;      // room for the sign on a link
   const columns = LEVELS.map((level) => ({ level, nodes: theory.nodes.filter((node) => node.level === level) }))
@@ -346,8 +338,8 @@ export function TheoryChart({ title, subtitle, theory, states }: { title: string
     return `M${start},${from} C${start + bend},${from} ${end - bend},${to} ${end},${to}`;
   };
   return (
-    <Frame title={title} subtitle={subtitle}>
-      <div className="plot wide">
+    <Frame title={title} subtitle={subtitle} legend={legend}>
+      <div className="plot wide" data-drawing>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} style={{ minWidth: Math.min(width, 640) }}>
           <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
             <path d="M0,0 L8,4 L0,8 z" className="arrow-head" /></marker></defs>

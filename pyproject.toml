@@ -28,13 +28,15 @@ umap = ["umap-learn>=0.5.6"]
 pdf = ["weasyprint>=62"]
 # Reading policy documents in PDF. Word, HTML and plain text need nothing more.
 library = ["pypdf>=6.0"]
+# Files of Stata, SPSS, Excel 97 and Parquet. CSV and .xlsx need nothing more.
+formats = ["pyreadstat>=1.2.7", "xlrd>=2.0.1", "fastparquet>=2024.5"]
 # Web application. The analytics library and the command line work without it.
 web = ["fastapi>=0.115", "uvicorn>=0.30", "sqlalchemy>=2.0"]
 # PostgreSQL driver, for a server installation (the Compose stack). SQLite needs nothing.
 postgres = ["psycopg[binary]>=3.2"]
 # matplotlib and umap-learn are imported by the thesis scripts that the oracle tests run.
-# httpx is the HTTP client of FastAPI's test client; it is used by tests only.
-dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "matplotlib>=3.8", "umap-learn>=0.5.6", "httpx>=0.27"]
+# httpx is the HTTP client of FastAPI's test client, and xlwt writes the .xls file of a test: tests only.
+dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "matplotlib>=3.8", "umap-learn>=0.5.6", "httpx>=0.27", "xlwt>=1.3"]
 
 [project.scripts]
 polisight = "polisight.cli:main"
@@ -74,6 +76,7 @@ markers = [
     "personal: one person on their own computer: first start, both roles, and the mention in reports",
     "readings: texts by evaluation question: templates, sections by rules, sections worded by a model",
     "planning: an evaluation planned before its data: advice, size against simulated studies, protocol, seal",
+    "formats: files of Stata, SPSS, Excel 97 and Parquet; tables and charts taken away",
     "exchange: a review from another computer: the file, its closed content, the answer, each refusal",
     "theory: evidence along the theory of change: states, refusals, closed wording, evidence that falls",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",

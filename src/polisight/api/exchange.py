@@ -44,10 +44,10 @@ from polisight.validation.review import ReviewError, released_doc
 
 _RUN, _RUNS_OF = re.compile(r"/api/runs/(\d+)(/.*)?"), re.compile(r"/api/studies/(\d+)/runs")
 # What a page may ask of a received study. Everything else is refused, routes to come included.
-ALLOWED = {"GET": re.compile(r"|/findings|/tables/[a-z0-9_]+|/plan|/advice|/questions|/readings|/theory"
-                             r"|/drafts|/exchange(/.*)?"),
+ALLOWED = {"GET": re.compile(r"|/findings|/tables/[a-z0-9_]+(/file)?|/workbook|/plan|/advice|/questions"
+                             r"|/readings|/theory|/drafts|/exchange(/.*)?"),
            "POST": re.compile(r"/findings/[^/]+/review|/signoff|/theory/[^/]+/(accept|reject)"
-                              r"|/readings/[^/]+/[^/]+/review|/exchange/answer")}
+                              r"|/readings/[^/]+/[^/]+/review|/exchange/answer|/pictures")}
 
 
 class RequestBody(BaseModel):

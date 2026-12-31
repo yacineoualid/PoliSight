@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from polisight.core.pack import SourceSpec
+from polisight.prep.formats import FORMATS, FormatError, Loaded, load
 from polisight.prep.ops import Context
 
 
@@ -19,20 +20,30 @@ class SourceError(ValueError):
 
 
 class Workbooks:
-    """Opens each workbook once, even when several sources read its sheets."""
+    """Opens each file once, even when several sources read it: a workbook, or a file of another tool."""
 
     def __init__(self) -> None:
         self._open: dict[Path, pd.ExcelFile] = {}
+        self._loaded: dict[Path, Loaded] = {}
+
+    def load(self, path: Path) -> Loaded:
+        if path not in self._loaded:
+            self._loaded[path] = load(path)
+        return self._loaded[path]
 
     def get(self, path: Path) -> pd.ExcelFile:
         if path not in self._open:
-            self._open[path] = pd.ExcelFile(path)
+            try:
+                self._open[path] = pd.ExcelFile(path)
+            except Exception as exc:        # of many types: zip, XML, or the binary format of Excel 97
+                raise SourceError(f"{path.name} cannot be read as a workbook ({type(exc).__name__})") from exc
         return self._open[path]
 
     def close(self) -> None:
         for book in self._open.values():
             book.close()
         self._open.clear()
+        self._loaded.clear()
 
 
 def find_source_file(spec: SourceSpec, data_dir: Path) -> Path:
@@ -55,6 +66,13 @@ def _read_raw(spec: SourceSpec, path: Path, books: Workbooks) -> pd.DataFrame:
         except UnicodeDecodeError as exc:
             raise SourceError(f"{path.name} is not written in {spec.file.encoding}: declare its "
                               "`encoding` in the pack") from exc
+    if path.suffix.lower() in FORMATS:
+        if spec.file.sheet is not None or spec.header.skip_rows:
+            raise SourceError(f"{path.name} has no sheet and no line above its headers")
+        try:
+            return books.load(path).table.copy()
+        except FormatError as exc:
+            raise SourceError(str(exc)) from exc
     book = books.get(path)
     sheet = spec.file.sheet if spec.file.sheet is not None else 0
     if isinstance(sheet, str) and sheet not in book.sheet_names:
@@ -64,10 +82,25 @@ def _read_raw(spec: SourceSpec, path: Path, books: Workbooks) -> pd.DataFrame:
     return pd.read_excel(book, sheet_name=sheet, skiprows=spec.header.skip_rows)
 
 
+def _say_what_was_done(loaded: Loaded, spec: SourceSpec, raw: pd.DataFrame, ctx: Context) -> None:
+    """The labels and the declared missing values of a file of another tool, by column of the study."""
+    headers = {name: column.source if column.source is not None else str(raw.columns[column.position or 0])
+               for name, column in spec.columns.items()}
+    missing = {name: loaded.missing[h] for name, h in headers.items() if h in loaded.missing}
+    for name, count in missing.items():
+        ctx.audit(f"{name}.declared_missing", count)
+    ctx.log("ingest", "declared_missing", "values that the file declares as missing became missing",
+            **missing)
+    ctx.log("ingest", "value_labels", "codes replaced by their label; codes with a label left among numbers",
+            columns_replaced=sum(h in loaded.replaced for h in headers.values()),
+            codes_left=sum(loaded.codes_left.get(h, 0) for h in headers.values()))
+
+
 def read_source(spec: SourceSpec, data_dir: Path, books: Workbooks, ctx: Context) -> pd.DataFrame:
     """Read one source, audit it, and keep the whitelisted columns under their study names."""
     path = find_source_file(spec, data_dir)
     raw = _read_raw(spec, path, books)
+    loaded = books.load(path) if path.suffix.lower() in FORMATS else None
     ctx.audit("raw_columns", int(raw.shape[1]))
 
     if spec.drop_unnamed_columns:
@@ -98,6 +131,9 @@ def read_source(spec: SourceSpec, data_dir: Path, books: Workbooks, ctx: Context
             out[name] = raw.iloc[:, column.position]
         else:
             if column.source not in raw.columns:
+                if loaded is not None and column.source in loaded.unread:
+                    raise SourceError(f"study column `{name}` cannot be read: "
+                                      f"{loaded.unread[column.source]}. Save the file as CSV")
                 raise SourceError(f"declared header not found for study column `{name}`")
             out[name] = raw[column.source]
     for group, presence in spec.presence_groups.items():
@@ -114,6 +150,8 @@ def read_source(spec: SourceSpec, data_dir: Path, books: Workbooks, ctx: Context
         ]
         for i, header in enumerate(found):
             out[f"{group}__{i}"] = raw[header].notna()
+    if loaded is not None:
+        _say_what_was_done(loaded, spec, raw, ctx)
     ctx.log(
         "ingest",
         "whitelist",

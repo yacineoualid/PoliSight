@@ -12,7 +12,8 @@
   font-size: 15px; line-height: 1.5;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  /* A picture taken away has the light colours: it goes on paper (picture.tsx). */
+  :root:not(.light-picture) {
     color-scheme: dark;
     --page: #14181d; --surface: #1c2229; --ink: #ecebe7; --ink-2: #a3acb5; --line: #333c46;
     --accent: #7cc0dc; --accent-ink: #10202a; --wash: #232c35;
@@ -260,3 +261,7 @@ progress { inline-size: min(420px, 100%); accent-color: var(--accent); }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
 [data-testid="ask-review"] .note, [data-testid="reply"] .note, [data-testid="receive-answer"] .note { margin-block-start: 0.8rem; }
 [data-testid="ask-review"] .table-wrap { margin-block-start: 0.8rem; }
+.take { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; margin-block: 0.4rem 0; font-size: 0.8rem; color: var(--ink-2); }
+.take .link, .take a { padding: 0; font-size: inherit; }
+.chart.quiet { border: 0; padding: 0; background: none; }
+.columns .take { justify-content: flex-end; }

@@ -179,8 +179,8 @@ function FilesStep({ content, set, vocabulary, draft, files, reload }: Common) {
   return (
     <section className="card" data-testid="step-files">
       <h2>{t("step_files")}</h2><p className="muted">{t("filesHelp")}</p>
-      {vocabulary.uploads ? <label>{t("sendFiles")}<input type="file" multiple accept=".csv,.xlsx,.pdf,.docx,.html,.htm,.txt" data-testid="send-files"
-        onChange={(e) => { void send(e.target.files); }} /><small>{t("uploadWarning")}</small></label> : <p className="note">{t("uploadsOff")}</p>}
+      {vocabulary.uploads ? <label>{t("sendFiles")}<input type="file" multiple accept=".csv,.xlsx,.xls,.dta,.sav,.parquet,.pdf,.docx,.html,.htm,.txt" data-testid="send-files"
+        onChange={(e) => { void send(e.target.files); }} /><small>{t("sentFormats")} {t("uploadWarning")}</small></label> : <p className="note">{t("uploadsOff")}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {files.map((file) => {
         const table = tables.find((x) => x.file === file.name);
@@ -219,6 +219,7 @@ function FilesStep({ content, set, vocabulary, draft, files, reload }: Common) {
 function TableColumns({ table, content, set, vocabulary, draft }: Common & { table: DraftTable }) {
   const { t, tk, num } = useI18n();
   const [info, setInfo] = useState<ColumnInfo[] | null>(null);
+  const [unread, setUnread] = useState<{ header: string; reason: string }[]>([]);
   const [values, setValues] = useState<Record<string, { shown: boolean; values?: { value: string; rows: number }[]; quartiles?: number[]; others?: number }>>({});
   const [advice, setAdvice] = useState<Record<string, { role: string; when: string }>>({});
   const [error, setError] = useState("");
@@ -229,11 +230,11 @@ function TableColumns({ table, content, set, vocabulary, draft }: Common & { tab
   const tryTo = async (work: () => Promise<void>) => { setError(""); try { await work(); } catch (caught) { setError((caught as Error).message); } };
   const read = () => tryTo(async () => {
     const found = await api.columns(draft, table.file, where);
-    setInfo(found.columns);
+    setInfo(found.columns); setUnread(found.unread);
     change({ separator: found.separator, decimal: found.decimal, encoding: found.encoding,
       columns: found.columns.map((c) => table.columns.find((x) => x.header === c.header) ?? {
         header: c.header, name: c.name, use: c.type !== "empty", type: c.type === "empty" ? "label" : c.type, identifier: c.identifier,
-        role: c.period && PERIODIC.includes(table.shape) ? "period" : "", when: "", yes: c.yes ?? "", no: c.no ?? "" }) });
+        role: c.period && PERIODIC.includes(table.shape) ? "period" : "", when: "", yes: c.yes ?? "", no: c.no ?? "", description: c.label ?? "" }) });
   });
   const open = table.columns.filter((c) => c.identifier !== "direct").map((c) => c.header);
   const roles = vocabulary.roles[table.shape] ?? [];
@@ -254,6 +255,7 @@ function TableColumns({ table, content, set, vocabulary, draft }: Common & { tab
           setAdvice(Object.fromEntries(found.suggestions.filter((s) => s.role).map((s) => [s.header, s]))); setError(found.reason); })}>{t("askTheModel")}</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      {unread.length > 0 && <p className="banner" data-testid="unread">{t("columnsUnread")} {unread.map((c) => c.header).join(", ")}</p>}
       {table.columns.length > 0 && <>
         <p className="note">{t("identifierHelp")}</p>
         <div className="table-wrap"><table className="mapping"><thead><tr><th>{t("use")}</th><th>{t("header")}</th><th>{t("identifies")}</th><th>{t("type")}</th><th>{t("studyName")}</th><th>{t("role")}</th>{dated && <th>{t("moment")}</th>}</tr></thead>
@@ -262,12 +264,15 @@ function TableColumns({ table, content, set, vocabulary, draft }: Common & { tab
             return (
               <tr key={c.header} data-testid="column" data-header={c.header} className={c.use ? "" : "unused"}>
                 <td><input type="checkbox" aria-label={`${t("use")} ${c.header}`} checked={c.use} onChange={(e) => column(c.header, { use: e.target.checked })} /></td>
-                <td>{c.header}<br /><small className="muted">{about && <>{t("distinctValues", { n: about.distinct })}{about.empty_pct > 0 && `, ${t("emptyCells", { n: num(about.empty_pct) })}`}</>}
+                <td>{c.header}<br /><small className="muted">{about && <>{t("distinctValues", { n: about.distinct })}{about.empty_pct > 0 && `, ${t("emptyCells", { n: num(about.empty_pct) })}`}
+                  {about.declared_missing ? <span data-testid="declared-missing">{`, ${t("declaredMissing", { n: about.declared_missing })}`}</span> : null}{about.labelled && `, ${t("codesReplaced")}`}
+                  {about.codes_left ? <><br /><strong>{t("codesLeft", { n: about.codes_left })}</strong></> : null}</>}
                   {seen && (seen.shown ? <><br />{seen.quartiles?.length ? `${t("quartiles")}: ${seen.quartiles.map((q) => num(q, 2)).join(" · ")}` : seen.values?.slice(0, 5).map((v) => `${v.value} (${v.rows})`).join(", ")}</> : <><br />{t("valuesHidden")}</>)}</small></td>
                 <td><input type="checkbox" aria-label={`${t("identifies")} ${c.header}`} checked={c.identifier === "direct"} onChange={(e) => column(c.header, { identifier: e.target.checked ? "direct" : "none" })} /></td>
                 <td><select aria-label={`${t("type")} ${c.header}`} value={c.type} onChange={(e) => column(c.header, { type: e.target.value })}>{["number", "yes_no", "date", "label", "text"].map((name) => <option key={name} value={name}>{tk("type_", name)}</option>)}</select>
                   {c.type === "yes_no" && (about?.type !== "yes_no" || about.yes) && <span className="row"><input size={5} aria-label={t("wordYes")} placeholder={t("wordYes")} value={c.yes} onChange={(e) => column(c.header, { yes: e.target.value })} /><input size={5} aria-label={t("wordNo")} placeholder={t("wordNo")} value={c.no} onChange={(e) => column(c.header, { no: e.target.value })} /></span>}</td>
-                <td><input aria-label={`${t("studyName")} ${c.header}`} value={c.name} maxLength={50} onChange={(e) => column(c.header, { name: e.target.value })} /></td>
+                <td><input aria-label={`${t("studyName")} ${c.header}`} value={c.name} maxLength={50} onChange={(e) => column(c.header, { name: e.target.value })} />
+                  {(c.description || about?.label) && <><br /><input aria-label={`${t("columnInWords")} ${c.header}`} placeholder={t("columnInWords")} value={c.description ?? ""} maxLength={300} data-testid="in-words" onChange={(e) => column(c.header, { description: e.target.value })} /></>}</td>
                 <td><select aria-label={`${t("role")} ${c.header}`} value={c.role} onChange={(e) => column(c.header, { role: e.target.value, when: MOMENT[e.target.value] ?? c.when })}><option value="">{t("noRole")}</option>{roles.map((name) => <option key={name} value={name}>{tk("role_of_", name)}</option>)}</select>
                   {said && said.role !== c.role && <><br /><button type="button" className="link" data-testid="accept-role" onClick={() => column(c.header, { role: said.role, when: MOMENT[said.role] ?? said.when })}>{t("proposed")}: {tk("role_of_", said.role)}</button></>}</td>
                 {dated && <td>{c.identifier !== "direct" && <select aria-label={`${t("moment")} ${c.header}`} value={c.when} onChange={(e) => column(c.header, { when: e.target.value })}><option value="">{t("toSay")}</option>{["before", "policy", "after"].map((name) => <option key={name} value={name}>{tk("when_", name)}</option>)}</select>}</td>}
@@ -324,14 +329,16 @@ function QuestionsStep(props: Common) {
   const policy = (content.policy ?? {}) as Policy;
   const tables = content.tables ?? [];
   const outcomes = tables.flatMap((table) => table.columns.filter((c) => c.use && c.role === "outcome").map((c) => ({ dataset: table.shape === "linked" ? tables.find((x) => x.shape === "register")?.id ?? "" : table.id, variable: c.name }))).concat(content.tables ? [] : expectedOutcomes(content));
+  // The words of a file for its own column are proposed as those of the indicator.
+  const words = (variable: string): Localised => write({ en: "" }, lang, tables.flatMap((x) => x.columns).find((c) => c.name === variable)?.description ?? "");
   const recorded = tables.filter((x) => ["register", "linked", "survey"].includes(x.shape)).flatMap((x) => x.columns.filter((c) => c.use && c.role && c.identifier !== "direct" && !["outcome", "treatment", "treatment_received"].includes(c.role)).map((c) => c.name));
   return (
     <section className="card" data-testid="step-questions">
       <h2>{t("step_questions")}</h2><p className="muted">{t("questionsHelp")}</p>
       <Lines title={t("indicators")} testid="indicators" items={plan.indicators ?? []} add={t("addIndicator")} onChange={(indicators) => put({ indicators })}
-        make={() => ({ id: nextId("IND", plan.indicators ?? []), label: { en: "" }, dataset: outcomes[0]?.dataset ?? "", variable: outcomes[0]?.variable ?? "", unit: "", direction: "increase" })}>
+        make={() => ({ id: nextId("IND", plan.indicators ?? []), label: words(outcomes[0]?.variable ?? ""), dataset: outcomes[0]?.dataset ?? "", variable: outcomes[0]?.variable ?? "", unit: "", direction: "increase" })}>
         {(item, change) => <><strong>{item.id}</strong>
-          <select aria-label={t("variable")} value={`${item.dataset}/${item.variable}`} onChange={(e) => { const [dataset = "", variable = ""] = e.target.value.split("/"); change({ dataset, variable }); }}>
+          <select aria-label={t("variable")} value={`${item.dataset}/${item.variable}`} onChange={(e) => { const [dataset = "", variable = ""] = e.target.value.split("/"); change({ dataset, variable, ...(Object.values(item.label).some(Boolean) ? {} : { label: words(variable) }) }); }}>
             {outcomes.map((o) => <option key={`${o.dataset}/${o.variable}`} value={`${o.dataset}/${o.variable}`}>{o.dataset}: {o.variable}</option>)}</select>
           <input aria-label={t("inWords")} placeholder={t("inWords")} value={said(item.label, lang)} onChange={(e) => change({ label: write(item.label, lang, e.target.value) })} />
           <input aria-label={t("unit")} placeholder={t("unit")} size={6} value={item.unit} onChange={(e) => change({ unit: e.target.value })} />

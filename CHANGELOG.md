@@ -5,6 +5,17 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+### The tools that evaluators already use (milestone 22)
+
+- Added: files of Stata (`.dta`), SPSS (`.sav`), Excel 97 (`.xls`) and Parquet, in the browser and from a study pack.
+  Labels replace codes, the values that a file declares as missing are counted, and periods are written as periods.
+- Added: tables as Excel or CSV, and all the results and tables of a run in one workbook, whose first sheet says what
+  they are worth. A text is never a formula.
+- Added: charts as PNG or SVG, with their source and their state inside the image. That of an effect carries its design
+  and its interval.
+- Added: three optional libraries (`pip install .[formats]`), which the installer and the container hold.
+- Changed: a workbook that is damaged is refused in words.
+
 ### A review from another computer (milestone 21)
 
 - Added: on a personal computer, a colleague can review from their own PoliSight. A file of released results goes to

@@ -303,9 +303,19 @@ Milestone 21 (a review from another computer)
 - Tests: `tests/test_exchange.py` (35, new); `web/e2e/exchange.cjs` with two installations.
 - Decisions: `docs/SPEC_PHASE4.md` section 15.
 
+Milestone 22 (the tools that evaluators already use)
+
+- `src/polisight/prep/formats.py`: Stata, SPSS and Parquet read in a process of their own, with a limit of time and memory, and given back as a CSV file would be. `prep/ingest.py`, `builder/columns.py`, `builder/files.py` and `qualitative/corpus.py` use it. Excel 97 goes the way of `.xlsx`.
+- `src/polisight/reports/workbook.py`, `api/downloads.py`: tables as Excel or CSV, the workbook of a run, the line in the audit log for pictures. `web/src/picture.tsx`: pictures drawn by the browser.
+- Three optional libraries, extra `formats`, in every lock file but that of the oracle.
+- Tests: `tests/test_formats.py` (22, new); `web/e2e/takeaway.cjs`.
+- Decisions: `docs/SPEC_PHASE4.md` section 16. Phase 4 is built.
+
 ## Waiting for the author
 
 0. Read `docs/TEXTS_BY_QUESTION.md` (milestone 16): the scale of certainty and the 34 points by kind of policy, in both languages. They are proposals until the author has read them. Corrections go in the YAML files of `src/polisight/readings/`, or in a list sent back.
+
+0a'''. Decide on Parquet (milestone 22, `docs/SPEC_PHASE4.md` M22-5): the light library cannot read a column of yes and no with empty cells. A heavier one reads everything, for 16 to 30 MB more in the installer. And try a real file of Stata or SPSS.
 
 0a''. Try a review between two real computers, with a colleague and by the means that you would use (milestone 21): `docs/PERSONAL_GUIDE.md`. It was only tried here between two installations on one machine.
 
@@ -380,7 +390,7 @@ The seven milestones of `docs/SPEC.md` section 11 are built. `main` is the defau
 
 Phase 2 is specified in `docs/SPEC_PHASE2.md` (approved). Milestones 8 to 14 are built: none is left. Phase 3 (`docs/SPEC_PHASE3.md`): milestones 15 to 18 are built, none is left. A correction followed (section 17): the labels of the figures no longer look like segments, and a figure given to the wrong group is refused. The README was then rewritten in both languages around what PoliSight is now: a toolbox for evaluation, of which the description of beneficiaries is one part.
 
-Phase 4 is specified in `docs/SPEC_PHASE4.md` (approved with its defaults, 31 December 2026): plan an evaluation before the data (milestone 19), evidence along the theory of change (20), a review from another computer (21), Stata, SPSS, `.xls` and Parquet files, tables and charts to take away (22). Milestones 19, 20 and 21 are built. The pause to look at what two or three evaluators said (question P1) is still to come: what stops them may change the last one.
+Phase 4 is specified in `docs/SPEC_PHASE4.md` (approved with its defaults, 31 December 2026): plan an evaluation before the data (milestone 19), evidence along the theory of change (20), a review from another computer (21), Stata, SPSS, `.xls` and Parquet files, tables and charts to take away (22). Milestones 19 to 22 are built: phase 4 is complete. The pause to look at what two or three evaluators said (question P1) is still to come: what stops them may change the last one.
 
 The trials behind it found one weakness in the product: the smallest detectable effect of the advisor, for difference in differences and staggered entry, is too optimistic when an outcome moves slowly (share of studies that find it: 0.60 to 0.94 instead of 0.80, `docs/SPEC_PHASE4.md` section 1.2). No result depended on it. Corrected in milestone 19 (section 13.1).
 

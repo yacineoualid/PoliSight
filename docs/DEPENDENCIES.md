@@ -17,6 +17,9 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | statsmodels | 0.15.0 | BSD-3-Clause | runtime: regression, logistic model, robust and clustered errors, correction for multiple tests in the impact designs. Brings patsy (BSD), formulaic, interface-meta (MIT) and wrapt (BSD) |
 | python-docx | 1.2.0 | MIT | runtime: Word reports, reading of Word documents |
 | pypdf | 7.4.2 | BSD-3-Clause | optional (`pip install .[library]`): text of PDF documents; no dependency of its own |
+| pyreadstat | 1.3.9 | Apache-2.0 | optional (`pip install .[formats]`): files of Stata and SPSS, with their labels and their declared missing values. Holds ReadStat (MIT), compiled; brings narwhals (MIT), already there |
+| xlrd | 2.0.2 | BSD-3-Clause | optional (`formats`): workbooks of Excel 97 |
+| fastparquet | 2026.11.0 | Apache-2.0 | optional (`formats`): Parquet files. Brings cramjam (MIT), compiled, and fsspec (BSD-3-Clause), whose remote file systems are not used: only a path of this computer is given |
 | weasyprint | 70.0 | BSD-3-Clause | optional (`pip install .[pdf]`): PDF reports; needs Pango on the system |
 | umap-learn | 0.6.0 | BSD-3-Clause | optional (`pip install .[umap]`), development |
 | matplotlib | 3.11.2 | PSF-based (BSD-compatible) | development: imported by the thesis scripts that the oracle tests run |
@@ -24,6 +27,7 @@ Transitive dependencies are pinned, with hashes, in the same lock file.
 | uvicorn | 0.58.0 | BSD-3-Clause | optional (`web`): the server process |
 | sqlalchemy | 2.1.10 | MIT | optional (`web`): accounts, studies, jobs and audit log (SQLite or PostgreSQL) |
 | psycopg (binary) | 3.3.10 | LGPL-3.0-only | optional (`pip install .[postgres]`): PostgreSQL driver of the Compose set-up. Used unmodified through its public interface; the only dependency outside the permissive families, recorded as an exception in `tools/check_licences.py` |
+| xlwt | 1.3.0 | BSD-3-Clause | development: writes the Excel 97 file of a test |
 | httpx | 0.29.0 | BSD-3-Clause | development: client of the API tests; never used by the application |
 | pytest | 9.2.0 | MIT | development |
 | ruff | 0.17.8 | MIT | development |
@@ -51,11 +55,11 @@ BSD, Apache-2.0, or equivalent permissive terms); no network call at run time;
 an entry in this table; a regenerated lock file:
 
 ```bash
-uv pip compile pyproject.toml --extra dev --extra pdf --extra library --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --extra dev --extra pdf --extra library --extra formats --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -o requirements.lock
 ```
 
 ```bash
-uv pip compile pyproject.toml --extra pdf --extra library --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-runtime.lock
+uv pip compile pyproject.toml --extra pdf --extra library --extra formats --extra web --extra postgres --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-runtime.lock
 ```
 
 `requirements-runtime.lock` is what the container image and the offline bundle
@@ -66,7 +70,7 @@ checks that it is a subset.
 and without the PDF library, which Windows does not have.
 
 ```bash
-uv pip compile pyproject.toml --extra library --extra web --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-personal.lock
+uv pip compile pyproject.toml --extra library --extra formats --extra web --universal --python-version 3.11 --generate-hashes -c requirements.lock -o requirements-personal.lock
 ```
 
 The installer for Windows also holds the embeddable Python of python.org (PSF licence; version, address and

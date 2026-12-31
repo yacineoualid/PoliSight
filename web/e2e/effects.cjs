@@ -84,14 +84,14 @@ async function study(page, title, pack, data, number) {
   // Studies without a list of units: no segments, a planned method, and the chart of its design.
   await study(page, "School meals", "school_meals_rollout", DATA_DIR_3, 3);
   const entries = page.locator('[data-design="impact.staggered"]').first();
-  expect(await entries.locator("figure.chart svg").count() === 1, "effects by period since entry are drawn");
-  await entries.locator("figure.chart svg g").nth(8).hover();
+  expect(await entries.locator("figure.chart:not(.quiet) svg").count() === 1, "effects by period since entry are drawn");
+  await entries.locator("figure.chart:not(.quiet) svg g").nth(8).hover();
   expect(await entries.locator(".tooltip").count() === 1, "a period shows its figures on hover");
   await entries.scrollIntoViewIfNeeded();
   await shot(page, "staggered");
   await study(page, "Study grant", "study_grant_threshold", DATA_DIR_4, 4);
   const cutoff = page.locator('[data-design="impact.rd"]').first();
-  expect(await cutoff.locator("figure.chart svg").count() >= 1, "the outcome around the cut-off is drawn");
+  expect(await cutoff.locator("figure.chart:not(.quiet) svg").count() >= 1, "the outcome around the cut-off is drawn");
   expect((await cutoff.innerText()).includes("centred on the corrected value"), "the interval says what it is centred on");
   await shot(page, "discontinuity");
   // The same study says what another threshold would do.
@@ -108,8 +108,8 @@ async function study(page, title, pack, data, number) {
   // A policy on places: two designs on districts, and the national series.
   await study(page, "Clean air", "clean_air_regulation", DATA_DIR_5, 5);
   const control = page.locator('[data-design="impact.synthetic_control"]').first();
-  expect(await control.locator("figure.chart svg path").count() === 2, "the treated places and their comparison are drawn");
-  await control.locator("figure.chart svg").last().hover();
+  expect(await control.locator("figure.chart:not(.quiet) svg path").count() === 2, "the treated places and their comparison are drawn");
+  await control.locator("figure.chart:not(.quiet) svg").last().hover();
   expect((await control.locator(".tooltip").innerText()).includes("Weighted average"), "a period shows both values on hover");
   await control.locator('[data-testid="weights"] summary').click();
   expect(await control.locator('[data-testid="weights"] tbody tr').count() >= 3, "the comparison places are listed with their weights");
@@ -117,7 +117,7 @@ async function study(page, title, pack, data, number) {
   expect(await apart.count() === 1 && (await apart.innerText()).includes("not applicable"),
     "a check that does not apply is not shown as failed");
   const series = page.locator('[data-design="impact.its"]').first();
-  expect(await series.locator("figure.chart svg path").count() === 2, "the series and its projection are drawn");
+  expect(await series.locator("figure.chart:not(.quiet) svg path").count() === 2, "the series and its projection are drawn");
   await shot(page, "places");
   await signOut(page);
 
@@ -165,7 +165,7 @@ async function study(page, title, pack, data, number) {
   const costs = page.locator('.finding:has([data-testid="cost"])');
   expect(await costs.count() === 2, "cost-effectiveness and cost-benefit are shown");
   expect((await costs.first().innerText()).includes("per point of attendance"), "the cost of one unit of outcome is given in words");
-  expect(await costs.first().locator("figure.chart svg").count() === 1, "costs are drawn by year");
+  expect(await costs.first().locator("figure.chart:not(.quiet) svg").count() === 1, "costs are drawn by year");
   await costs.first().scrollIntoViewIfNeeded();
   await shot(page, "costs");
   await signOut(page);

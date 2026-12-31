@@ -31,6 +31,7 @@ from sqlalchemy import func, select
 
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
+from polisight.api.downloads import add_downloads
 from polisight.api.drafts import add_drafts
 from polisight.api.exchange import add_exchange, refuse_on_received
 from polisight.api.personal import add_personal
@@ -67,6 +68,7 @@ from polisight.llm.schema import TASKS
 from polisight.methods.registry import load_registry
 from polisight.personal import Instance
 from polisight.planning.protocol import planned_before
+from polisight.readings.rules import mention
 from polisight.reports import REVIEWED_DIR, ReportError, write_reviewed_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.store.db import (
@@ -444,6 +446,7 @@ def create_app(settings: Settings) -> FastAPI:
             doc["findings"] = [f for f in doc["findings"] if f["status"] == "validated"]
         for finding in doc["findings"]:
             finding.pop("provenance", None)
+            finding["mention"] = {lang: mention(finding, lang) for lang in LANGUAGES}
         if any(finding.get("family") == "impact" for finding in doc["findings"]):
             doc["checklist"] = CHECKLIST
         return doc
@@ -804,9 +807,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     tools = Tools(db=db, require=require, get_run=get_run, pack_of=pack_of, signed_off=signed_off,
                   study_roles=STUDY_ROLES, home=settings.home, uploads=settings.uploads,
-                  model=model_for, refresh=refresh_reviewed_reports, new_run=new_run)
+                  model=model_for, visible=visible_findings, refresh=refresh_reviewed_reports,
+                  new_run=new_run)
     add_study_views(app, tools)
     add_readings(app, tools)
+    add_downloads(app, tools)
     add_drafts(app, tools)
     add_planning(app, tools)
     add_texts(app, tools)

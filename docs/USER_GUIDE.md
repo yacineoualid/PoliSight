@@ -75,7 +75,7 @@ listed under *Studies being prepared*.
    decides which evaluation designs are possible. If your organisation runs a local model, you
    can paste a decree or a circular: values are proposed with the words that support them, and
    nothing is filled in before you accept it.
-2. **Files.** Send the data (CSV, Excel) and the texts of the policy (PDF, Word, HTML, text),
+2. **Files.** Send the data (CSV, Excel, Stata, SPSS, Parquet) and the texts of the policy (PDF, Word, HTML, text),
    then say what a row of each file is: a unit of the register, a complement on these units, a
    unit or a place in a period, a survey answer, a written contribution. When the headers are not
    on the first line, say how many lines stand above them.
@@ -142,6 +142,30 @@ Every figure of a plan is a projection. None appears among the results.
 **Unmatched names.** When files are attached by name, the names that found no unit are listed
 with the nearest ones. Choose the unit you recognise, or say that there is none. Your decisions
 apply to the next run of the study, where they can still be corrected.
+
+## Files of Stata, SPSS and Parquet (analyst)
+
+PoliSight reads them as they are, and says what it did, column by column, when you choose *Read the columns*.
+
+- **Labels.** The words of the file for a column are proposed as its description. Codes are replaced by their labels.
+  In a column of numbers where only a few codes have one, the numbers stay, and the page asks: "are they missing
+  values?". 98 for "refused" would otherwise count as an age.
+- **Missing values** that the file declares become missing. The page and the journal say how many.
+- **Parquet.** A column that this version cannot read is named, and never given with wrong values. It happens with a
+  column of yes and no that has empty cells. Save the file as CSV to use it.
+
+A damaged file is refused, and nothing else stops.
+
+## Taking tables and charts away
+
+- **A chart**: PNG or SVG, under the chart. The picture holds its title, its source and its state: accepted by a
+  reviewer, not reviewed, or not credible. That of an effect also holds its design and its interval. They stay in the
+  image when you paste it in a document.
+- **A table**: Excel or CSV, under the table.
+- **Everything**: on the overview, *All the tables and results in one Excel file*. Its first sheet says whether they
+  were reviewed. The name of each file says so too.
+
+You take what you see on screen, no more. Each download is in the audit log.
 
 ## Saying how the policy works (analyst, reviewer)
 

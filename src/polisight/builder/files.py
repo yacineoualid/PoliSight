@@ -16,8 +16,13 @@ from typing import Any
 
 from polisight.core.files import create_private
 
-TABLES, TEXTS = {".csv", ".xlsx"}, {".pdf", ".docx", ".html", ".htm", ".txt"}
+TABLES = {".csv", ".xlsx", ".xls", ".dta", ".sav", ".parquet"}
+TEXTS = {".pdf", ".docx", ".html", ".htm", ".txt"}
 MAX_BYTES = 200_000_000
+# First bytes of the binary formats. Stata: the versions before 13 begin with their number.
+_FIRST = {".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",), ".sav": (b"$FL2", b"$FL3"),
+          ".parquet": (b"PAR1",),
+          ".dta": (b"<stata_dta>", *(bytes([number]) for number in (104, 105, 108, 110, 111, 113, 114, 115)))}
 MAX_FILES = 40
 
 
@@ -43,6 +48,8 @@ def _agrees(suffix: str, start: bytes) -> bool:
         return start.startswith(b"PK\x03\x04")
     if suffix == ".pdf":
         return b"%PDF-" in start[:1024]
+    if suffix in _FIRST:
+        return start.startswith(_FIRST[suffix])
     return b"\x00" not in start
 
 
