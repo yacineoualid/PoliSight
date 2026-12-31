@@ -1,6 +1,6 @@
 # Publishing a version
 
-For the author. Tags and releases are theirs: nothing in this repository creates one. The example is `0.1.0`.
+For the author. Tags and releases are theirs: nothing in this repository creates one. The example is `0.2.0`.
 
 ## 1. Before
 
@@ -9,13 +9,20 @@ assistant on a real computer, the replication on the real data, the reading of `
 one that is done, take its line out of "Not verified yet" in both release notes, or write what was found. What is
 not done stays there: a reader has to know it.
 
+Then an update, as those who have the published version will live it. With two environments, the old version from its
+release and the new one from the package of the branch:
+
+```bash
+python tools/smoke_upgrade.py --old old/bin/python --new new/bin/python
+```
+
 ## 2. A pull request for the version
 
 | File | What changes |
 |---|---|
 | `pyproject.toml`, `src/polisight/__init__.py` | the number, without `.dev0`. The installer takes it from the first, the application from the second |
 | `docs/RELEASE_NOTES.md`, `docs/RELEASE_NOTES.fr.md` | the line that says "Draft" goes |
-| `CHANGELOG.md` | `## Unreleased` becomes `## 0.1.0 (<date>)`, under a new empty `## Unreleased` |
+| `CHANGELOG.md` | `## Unreleased` becomes `## 0.2.0 (<date>)`, under a new empty `## Unreleased` |
 | `README.md`, `README.fr.md` | the paragraph "Status", the word "draft" in the list of documents, and the first step of "Install on your own computer", which sends to the page of releases |
 | `CITATION.cff` | `version`, `date-released`, and the DOI if there is one |
 | `SECURITY.md` | the versions that are supported |
@@ -32,13 +39,13 @@ Take the files from the runs of that commit of `main`, not from an earlier one: 
 
 | Workflow | File to download | Holds |
 |---|---|---|
-| `windows` | `PoliSight-windows` | `PoliSight-0.1.0-windows-x64.exe` and its `.sha256` |
-| `ci`, job "Package for one computer" | `PoliSight-package` | `polisight-0.1.0-py3-none-any.whl` |
+| `windows` | `PoliSight-windows` | `PoliSight-0.2.0-windows-x64.exe` and its `.sha256` |
+| `ci`, job "Package for one computer" | `PoliSight-package` | `polisight-0.2.0-py3-none-any.whl` |
 
 In the folder of the installer, in PowerShell, compare the two fingerprints:
 
 ```powershell
-Get-FileHash .\PoliSight-0.1.0-windows-x64.exe; Get-Content .\PoliSight-0.1.0-windows-x64.exe.sha256
+Get-FileHash .\PoliSight-0.2.0-windows-x64.exe; Get-Content .\PoliSight-0.2.0-windows-x64.exe.sha256
 ```
 
 Install this very file once, and open a demonstration.
@@ -47,8 +54,8 @@ Install this very file once, and open a demonstration.
 
 On GitHub: Releases, "Draft a new release".
 
-1. Tag `v0.1.0`, to be created on `main`, at the commit of step 3.
-2. Title: `PoliSight 0.1.0`.
+1. Tag `v0.2.0`, to be created on `main`, at the commit of step 3.
+2. Title: `PoliSight 0.2.0`.
 3. Text: `docs/RELEASE_NOTES.md`, then `docs/RELEASE_NOTES.fr.md` under it, each without its first line and without
    the link to the other language, which opens nothing from a release.
 4. Files: the installer, its `.sha256`, and the package.

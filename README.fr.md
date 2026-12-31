@@ -384,7 +384,7 @@ Python. `docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet
 
 Windows 10 ou 11, 8 Go de mémoire, 2 Go d'espace disque libre. Ni droits d'administrateur, ni Python.
 
-1. Procurez-vous le programme d'installation, `PoliSight-0.1.0-windows-x64.exe`, sur la
+1. Procurez-vous le programme d'installation, `PoliSight-0.2.0-windows-x64.exe`, sur la
    [page des versions](https://github.com/yacineoualid/PoliSight/releases).
 2. Ouvrez-le. Windows peut avertir qu'il ne connaît pas l'éditeur : le guide dit comment vérifier le
    fichier d'abord.
@@ -564,31 +564,33 @@ Chaque promesse est un test exécuté à chaque changement.
 | PoliSight sur votre ordinateur | [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) | [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) |
 | Guide de l'administrateur | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) |
 | La méthode | | [METHOD.md](docs/METHOD.md) |
-| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md), [SPEC_PHASE4.md](docs/SPEC_PHASE4.md) (à venir) |
+| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md), [SPEC_PHASE4.md](docs/SPEC_PHASE4.md) |
 | Textes par question : modèles de texte, échelle, points | | [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) |
 | Modèle de langue local | | [LLM.md](docs/LLM.md) |
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | État d'avancement | | [PROGRESS.md](docs/PROGRESS.md) |
-| Notes de la prochaine version, en brouillon | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
+| Notes de version | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
 | Changements | | [CHANGELOG.md](CHANGELOG.md) |
 
 ## État du projet
 
-Les trois phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, puis les
-textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
-synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Une
-quatrième phase a commencé : la préparation avant les données, les éléments placés sur la théorie du
-changement, la relecture depuis un autre ordinateur, et les fichiers d'autres outils. Elles sont dans le code, pas dans cette version. Trois vérifications n'ont pas encore été faites :
+Les quatre phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, les textes par
+question avec l'ordinateur personnel et le modèle local, puis ce que les évaluateurs font avant et après une
+analyse (la préparation, la façon dont une politique agit, la relecture depuis un autre ordinateur, les fichiers
+d'autres outils). Tout est testé sur des données synthétiques, sous Linux et sous Windows. La version `0.2.0`
+contient tout cela. Quatre vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
 - le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls
   des tests automatiques les ont utilisés jusqu'ici ;
 - la couche de langue avec un grand modèle sur un serveur : elle n'a été essayée jusqu'ici qu'avec deux
-  modèles légers.
+  modèles légers ;
+- ce qui est nouveau dans cette version entre les mains d'évaluateurs, avec leurs propres fichiers de Stata ou de
+  SPSS et l'un de leurs collègues.
 
-`docs/PROGRESS.md` indique où en est le travail. Les trois spécifications sont `docs/SPEC.md`,
-`docs/SPEC_PHASE2.md` et `docs/SPEC_PHASE3.md` (en anglais).
+`docs/PROGRESS.md` indique où en est le travail. Les quatre spécifications sont `docs/SPEC.md`,
+`docs/SPEC_PHASE2.md`, `docs/SPEC_PHASE3.md` et `docs/SPEC_PHASE4.md` (en anglais).
 
 ## Contribuer
 

@@ -80,7 +80,7 @@ cd web && npm ci && npm run build && cd ..
 ```
 
 ```bash
-python tools/build_offline_bundle.py --out dist-offline --version 0.1.0
+python tools/build_offline_bundle.py --out dist-offline --version 0.2.0
 ```
 
 Carry `dist-offline/` to the server on approved media. On the server:
@@ -97,7 +97,7 @@ Then follow section 2 from the password step, in the bundle directory, with
 the version of the image and without `--build`:
 
 ```bash
-POLISIGHT_VERSION=0.1.0 docker compose up -d
+POLISIGHT_VERSION=0.2.0 docker compose up -d
 ```
 
 The bundle contains the two container images, the locked Python wheels,

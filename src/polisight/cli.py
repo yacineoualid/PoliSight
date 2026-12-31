@@ -62,8 +62,8 @@ from polisight.replicate import format_table, mask, replication_rows
 from polisight.reports import FORMATS, ReportError, write_reports
 from polisight.reports.strings import LANGUAGES
 from polisight.shipped import packs_dir
+from polisight.synth import demonstration_size, generators, registry_packs
 from polisight.synth import generate as generate_synthetic
-from polisight.synth import generators, registry_packs
 from polisight.validation.checklist import CHECKLIST
 from polisight.validation.review import DECISIONS, ReviewError, record_review, reviewed_findings
 
@@ -703,7 +703,8 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             create_user(db, name, role, password)
         db.audit("command line", "system", "demo_accounts_created", accounts=len(DEMO_ACCOUNTS))
         for pack_id in sorted(generators()):
-            generate_synthetic(pack_id, data / pack_id, n_units=args.units, seed=42)
+            units = demonstration_size(pack_id, args.units)
+            generate_synthetic(pack_id, data / pack_id, n_units=units, seed=42)
         with db.session() as session:
             study = Study(title="Demonstration (synthetic data)", pack_path=str(packs / args.pack),
                           pack_id=args.pack, data_dir=str(data / args.pack), created_by="analyst")
@@ -943,7 +944,7 @@ def _add_web_commands(commands: Any) -> None:
     demo.add_argument("--packs", default=str(packs_dir()), help="directory that holds the study packs")
     demo.add_argument("--pack", default=registry_packs()[0], choices=sorted(generators()),
                       help="pack of the first study (default: the first shipped pack)")
-    demo.add_argument("--units", type=int, default=1000, help="synthetic units per pack")
+    demo.add_argument("--units", type=int, default=1000, help="synthetic units per pack, at most")
     demo.add_argument("--host", default="127.0.0.1")
     demo.add_argument("--port", type=int, default=8000)
     demo.add_argument("--no-run", action="store_true", help="do not run the first study")

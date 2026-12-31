@@ -2,8 +2,6 @@
 
 [Français](RELEASE_NOTES.fr.md)
 
-*Draft: this version is not published yet.*
-
 PoliSight evaluates a public policy with the data you hold, on your own computer or on your organisation's server. Your
 data stay there. This version also helps before there are any data.
 
@@ -20,6 +18,7 @@ data stay there. This version also helps before there are any data.
   was reviewed.
 - **A colleague reviews from their own computer**: a file of released results goes, a signed answer comes back, and the
   mention of the same person goes from the report. PoliSight sends nothing: you do.
+- **The demonstration on places** now takes seconds. It took minutes.
 - **The smallest detectable effect is corrected** for difference in differences and staggered entry. It was too
   optimistic when an outcome changes slowly from one period to the next, and too cautious when it does not. No estimate
   and no verdict changes.
@@ -44,7 +43,7 @@ PoliSight, to try it.
 
 | For | File | Guide |
 |---|---|---|
-| One person, on Windows 10 or 11 | `PoliSight-0.2.0-windows-x64.exe` (75 MB; 350 MB once installed) | [On your own computer](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.md) |
+| One person, on Windows 10 or 11 | `PoliSight-0.2.0-windows-x64.exe` (78 MB; 365 MB once installed) | [On your own computer](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.md) |
 | One person, on a Mac or on Linux | `polisight-0.2.0-py3-none-any.whl`, with Python 3.11 to 3.13 | [The same guide, last section](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.md) |
 | An organisation, on its server | the source code of this version, with Docker Compose | [Administrator guide](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/ADMIN_GUIDE.md) |
 
@@ -72,12 +71,18 @@ These verdicts were obtained on four cores without a graphics card, on a few inv
   percentage turned round, a right figure under a wrong name.
 - **The model does not draft a whole study** on a personal computer: the two models above repeat figures and rarely
   conclude. An organisation can use a larger one on its server.
-- **Alone, you analyse and review.** Every report says so. A colleague can review on the same computer.
+- **Alone, you analyse and review.** Every report says so. A colleague can review on the same computer, or from their
+  own.
+- **A column of yes and no with empty cells in a Parquet file** cannot be read by this version: it is named, and never
+  given with wrong values. Save the file as CSV.
+- **A synthetic control compares each place with all the others.** It takes a second for 40 places, and about seven
+  minutes for 1,000.
 - **Your disk protects your files.** On a laptop, turn on its encryption (BitLocker or FileVault).
 - **Graphics cards are not used** by the model that PoliSight installs. On a Mac or on Linux, install Ollama first.
 - **PDF on Windows** is made by your browser, from the HTML report.
 - **A study cannot be moved** from a computer to a server by PoliSight: it is created again from its files.
-- **Nothing updates by itself.** A new version is a new installer. Your studies are kept.
+- **Nothing updates by itself.** A new version is a new installer. Your studies are kept: this was tried from version
+  0.1.0. Copy your folder before, because 0.1.0 no longer opens it afterwards.
 
 ## Not verified yet
 
@@ -86,6 +91,9 @@ These verdicts were obtained on four cores without a graphics card, on a few inv
   Windows by command. Nobody has used either on their own computer yet.
 - The method of the thesis gives the same results as its original script on invented data. The comparison on the real
   data is still to be made by the author.
+- No evaluator has used what is new in this version. No file of Stata, SPSS or Parquet from a statistical office was
+  read: only files written for the tests. A review was exchanged between two installations, not between two people.
+- The words of "How it works" and the headings of the protocol await the author's reading.
 - The installation on a server has been tested in continuous integration, not in an organisation.
 - No large language model has been tried.
 
