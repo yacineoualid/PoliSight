@@ -41,6 +41,7 @@ from polisight.api.readings import add_readings
 from polisight.api.stage import can_be_planned, stage
 from polisight.api.study_views import Tools, add_study_views
 from polisight.api.texts import add_texts
+from polisight.core import french
 from polisight.core.pack import Pack, PackError, load_pack
 from polisight.core.registry import sha256_file
 from polisight.disclosure.export import DisclosureError
@@ -489,7 +490,9 @@ def create_app(settings: Settings) -> FastAPI:
             finding["mention"] = {lang: mention(finding, lang) for lang in LANGUAGES}
         if any(finding.get("family") == "impact" for finding in doc["findings"]):
             doc["checklist"] = CHECKLIST
-        return doc
+        # The files of the run keep one form; what is displayed is put in both languages, figures included.
+        return {**doc, "findings": [french.displayed(f) for f in doc["findings"]],
+                "limits": french.limits(doc.get("limits", []))}
 
     @app.get("/api/runs/{run_pk}")
     def run_overview(run_pk: int, user: User = Depends(require(*STUDY_ROLES))) -> dict[str, Any]:
@@ -540,8 +543,9 @@ def create_app(settings: Settings) -> FastAPI:
         run = get_run(run_pk, user, "journal")
         lines = (Path(run.directory) / "journal.jsonl").read_text(encoding="utf-8").splitlines()
         entries = [json.loads(line) for line in lines if line.strip()]
-        return {"journal": [{k: e.get(k) for k in ("seq", "step", "source", "operation", "message", "counts")}
-                            for e in entries]}
+        return {"journal": french.journal(
+            {k: e.get(k) for k in ("seq", "step", "source", "operation", "message", "counts")}
+            for e in entries)}
 
     def pack_of(run: Run) -> Pack:
         with db.session() as session:
@@ -606,7 +610,7 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, "this run has no design advice")
         found: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
         found.pop("facts", None)        # the counts behind the verdicts stay with the run
-        return found
+        return dict(french.figures(found))
 
     @app.post("/api/runs/{run_pk}/findings/{finding_id}/review")
     def review_finding(run_pk: int, finding_id: str, body: ReviewBody,
@@ -726,7 +730,10 @@ def create_app(settings: Settings) -> FastAPI:
         if vaults:
             db.audit(user.username, user.role, "vault_access", study_id=study.id, run_pk=run_b.id,
                      purpose="agreement of two runs", other_run=run_a.id)
-        return result
+        agreement = result["segment_agreement"]
+        if "reason" in agreement:
+            agreement = {**agreement, "reason": french.both(agreement["reason"])}
+        return {**result, "segment_agreement": agreement, "note": french.both(result["note"])}
 
     # ---- administration -----------------------------------------------------------
 

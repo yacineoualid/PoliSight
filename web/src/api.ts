@@ -44,15 +44,17 @@ export interface Overview extends RunInfo {
 export type Cell = string | number | boolean | null;
 export type Row = Record<string, Cell>;
 export interface Table { name: string; columns: string[]; rows: Row[]; counts: string[]; withheld_cells: number }
-export interface FilterState { status: string; decided_by: string; evidence: string[] }
+/** A line of the journal of preparation: what was done to the data, never a value. */
+export interface JournalLine { seq?: number; step: Localised; source: string; operation: string; message: Localised; counts: Record<string, number>; counted: Localised }
+export interface FilterState { status: string; decided_by: string; evidence: Localised[] }
 export interface Statistic { id: string; name: string; group: string; value: number | null; unit: string;
-                             numerator_n: number | null; denominator_n: number | null; suppressed: boolean }
+                             numerator_n: number | null; denominator_n: number | null; suppressed: boolean; label: Localised; unit_label: Localised }
 export interface Review { decision: string; reviewer: string; comment: string; name: string; at: string }
 export interface Finding {
   id: string; kind: string; status: string; reason: string; name?: string;
   statement: { text: Localised }; statistics: Statistic[]; limits: string[]; functions: string[];
   filters: Record<"statistical" | "robustness" | "interpretability" | "expert", FilterState>;
-  expert_questions: string[]; subject: Record<string, Cell>; review: Review | null;
+  expert_questions: Localised[]; subject: Record<string, Cell>; review: Review | null;
   robustness: Record<string, unknown>;
   questions?: string[]; simulation?: Simulation; cost?: Cost; mention?: Localised;
   document?: DocumentEvidence; qualitative?: Theme;
@@ -165,7 +167,7 @@ export interface Vocabulary {
 type Where = { sheet: string | null; skip_rows: number; headers?: string[]; shape?: string };
 type Values = Record<string, { shown: boolean; values?: { value: string; rows: number }[]; quartiles?: number[]; others?: number }>;
 export interface Checked { units: number; datasets: Record<string, Record<string, string | number>>; undeclared: string[]; questions: number;
-                           journal: { step: string; source: string; operation: string; message: string; counts: Record<string, number> }[] }
+                           journal: JournalLine[] }
 /** Documents of a run, the questions put to them, and the passages that answer. */
 export interface Answered {
   id: string; question: string; question_id: string; found: boolean; text: string; reason: string; kept: boolean;
@@ -206,9 +208,9 @@ export type Paired = Row;
 export interface RunSide { run_id: string; created_at: string; k: number | null; stability: number | null;
                            units: number | null; silhouette: number | null }
 export interface Comparison {
-  a: RunSide; b: RunSide; same_data: boolean; same_pack_version: boolean; note: string;
+  a: RunSide; b: RunSide; same_data: boolean; same_pack_version: boolean; note: Localised;
   cohort_composition: Paired[]; survival_signal: Paired[]; cohort_sizes: Paired[];
-  segment_agreement: { available: boolean; reason?: string; common_units?: number; only_in_a?: number;
+  segment_agreement: { available: boolean; reason?: Localised; common_units?: number; only_in_a?: number;
                        only_in_b?: number; ari?: number; same_segment_share_pct?: number };
 }
 export interface Account { id: number; username: string; role: Role; active: boolean }
@@ -363,7 +365,7 @@ export const api = {
   run: (id: number) => call<Overview>("GET", `/api/runs/${id}`),
   table: (run: number, name: string) => call<Table>("GET", `/api/runs/${run}/tables/${name}`),
   findings: (run: number) => call<FindingsDoc>("GET", `/api/runs/${run}/findings`),
-  quality: (run: number) => call<{ journal: Row[] }>("GET", `/api/runs/${run}/quality`),
+  quality: (run: number) => call<{ journal: JournalLine[] }>("GET", `/api/runs/${run}/quality`),
   review: (run: number, finding: string, decision: string, comment: string, name: string, checklist?: Checklist) =>
     call<Review>("POST", `/api/runs/${run}/findings/${finding}/review`, { decision, comment, name, checklist }),
   plan: (run: number) => call<Plan>("GET", `/api/runs/${run}/plan`),

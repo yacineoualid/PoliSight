@@ -19,7 +19,7 @@ export function OpenReview() {
     <details className="card" data-testid="open-review"><summary>{t("openReview")}</summary>
       <p className="muted">{t("openReviewHelp")}</p>
       <label>{t("reviewFile")}<input type="file" accept=".zip" data-testid="review-file" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      {error && <p className="error" role="alert">{t("fileRefused")}: {error}</p>}
+      {error && <p className="error" role="alert">{t("fileRefused")}{t("colon")}{error}</p>}
     </details>
   );
 }
@@ -95,7 +95,7 @@ function Receive({ run, state, onChange }: { run: number; state: Exchange; onCha
     <section className="card" data-testid="receive-answer">
       <h2>{t("theirAnswer")}</h2>
       <label>{t("answerFile")}<input type="file" accept=".json" data-testid="answer-file" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      {error && <p className="error" role="alert" data-testid="answer-error">{t("fileRefused")}: {error}</p>}
+      {error && <p className="error" role="alert" data-testid="answer-error">{t("fileRefused")}{t("colon")}{error}</p>}
       {shown && <div data-testid="answer-shown"><Shown answer={shown} />
         <div className="actions"><button type="button" className="primary" data-testid="record-answer" onClick={() => void record()}>{t("recordDecisions")}</button>
           <button type="button" onClick={() => setShown(null)}>{t("cancel")}</button></div></div>}

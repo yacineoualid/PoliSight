@@ -15,6 +15,8 @@ votre organisation. Vos données y restent. Il aide aussi avant qu'il y ait des 
   réponse.
 - **Lire des noms, pas des codes.** Les tableaux, les colonnes, les contrôles et les rapports ont un nom en français et
   en anglais.
+- **Lire un français écrit comme tel.** Les nombres prennent une virgule, et ce qui restait en anglais est traduit, dans
+  les démonstrations aussi. Les pages d'une étude déjà faite se lisent ainsi ; un rapport déjà écrit ne change pas.
 
 ## Ce que vous pouvez faire
 

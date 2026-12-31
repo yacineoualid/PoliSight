@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import {
-  api, can, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Me, type Overview,
+  api, can, waitForJob, type Advice, type Checklist, type Draft, type Finding, type FindingsDoc, type Cost, type Diagnostic, type DocumentEvidence, type Impact, type Theme, type Simulation, type Job, type Lang, type Limit, type Me, type Overview,
   type Row, type Table, type Text2,
 } from "./api";
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
@@ -85,6 +85,8 @@ function QuestionsCard({ run }: { run: number }) {
   );
 }
 
+const limitIn = (limit: Limit, lang: Lang): string => (lang === "fr" && limit.limit_fr ? limit.limit_fr : limit.limit);
+
 function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
   const { t, tk, lang, date, num } = useI18n();
   const [tables] = useTables(run, overview, "overview");
@@ -117,7 +119,7 @@ function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
         <h2>{t("limitsRegister")}</h2>
         <ul className="limits">
           {overview.limits.map((limit) => (
-            <li key={limit.id}><code>{limit.id}</code> {lang === "fr" && limit.limit_fr ? limit.limit_fr : limit.limit}</li>
+            <li key={limit.id}><code>{limit.id}</code> {limitIn(limit, lang)}</li>
           ))}
         </ul>
       </section>}
@@ -142,7 +144,7 @@ function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
 // ---- analytic views ------------------------------------------------------------------
 
 function QualityTab({ run, overview }: { run: number; overview: Overview }) {
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const [tables] = useTables(run, overview, "quality");
   const [journal] = useLoad(() => api.quality(run), [run]);
   return (
@@ -152,7 +154,8 @@ function QualityTab({ run, overview }: { run: number; overview: Overview }) {
         <h2>{t("journal")}</h2>
         <Note>{t("journalNote")}</Note>
         <Async value={journal}>{(data) => (
-          <DataTable columns={["seq", "step", "source", "operation", "message"]} rows={data.journal} limit={15} />
+          <DataTable columns={["seq", "step", "source", "message"]} limit={15}
+            rows={data.journal.map((line) => ({ seq: line.seq ?? null, step: pick(line.step), source: line.source, message: pick(line.message) }))} />
         )}</Async>
       </section>
     </>
@@ -299,8 +302,8 @@ const REASONS: Record<string, "whyStability" | "whyFixed" | "whyCovariance" | "w
 };
 const reasonIn = (reason: string, t: I18n["t"]): string => { const key = REASONS[reason]; return key ? t(key) : reason; };
 
-function FindingCard({ finding, run, canReview, onChange, questions }:
-  { finding: Finding; run: number; canReview: boolean; onChange: () => void; questions?: Record<string, Text2> }) {
+function FindingCard({ finding, run, canReview, onChange, questions, limits }:
+  { finding: Finding; run: number; canReview: boolean; onChange: () => void; questions?: Record<string, Text2>; limits?: Limit[] }) {
   const { t, tk, pick, num, lang } = useI18n();
   const [answers, setAnswers] = useState<Checklist>({});
   const effect = finding.impact;
@@ -338,7 +341,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
       {finding.cost && <CostDetail block={finding.cost} />}
       {finding.document && <DocumentDetail block={finding.document} />}
       {finding.qualitative && <ThemeDetail finding={finding} block={finding.qualitative} />}
-      {finding.reason && !effect && <p className="muted">{t("reason")}: {reasonIn(finding.reason, t)}</p>}
+      {finding.reason && !effect && <p className="muted">{t("reason")}{t("colon")}{reasonIn(finding.reason, t)}</p>}
       <ul className="filters">
         {FILTERS.map((filter) => (
           <li key={filter}><span>{t(`filter_${filter}`)}</span>
@@ -350,18 +353,19 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
         <summary>{t("details")}</summary>
         <h4>{t("evidence")}</h4>
         <ul>{FILTERS.flatMap((filter) => finding.filters[filter].evidence.map((line, i) =>
-          <li key={`${filter}${i}`}>{t(`filter_${filter}`)}: {line}</li>))}</ul>
+          <li key={`${filter}${i}`}>{t(`filter_${filter}`)}{t("colon")}{pick(line)}</li>))}</ul>
         <h4>{t("statistics")}</h4>
         <ul className="stats">
           {finding.statistics.map((stat) => (
-            <li key={stat.id}><code>{stat.id}</code> {stat.name}{stat.group ? ` (${stat.group})` : ""}: {" "}
+            <li key={stat.id}><code>{stat.id}</code> {pick(stat.label)}{stat.group ? ` (${stat.group})` : ""}: {" "}
               {stat.suppressed || stat.value === null
                 ? <span className="withheld">{t("withheld")}</span>
-                : <>{num(stat.value, 3)}{stat.unit ? ` ${stat.unit}` : ""}{stat.denominator_n ? ` · n = ${stat.denominator_n}` : ""}</>}
+                : <>{num(stat.value, 3)}{stat.unit ? ` ${pick(stat.unit_label)}` : ""}{stat.denominator_n ? ` · n = ${stat.denominator_n}` : ""}</>}
             </li>
           ))}
         </ul>
-        {finding.limits.length > 0 && <p><strong>{t("limits")}:</strong> {finding.limits.join(", ")}</p>}
+        {finding.limits.length > 0 && <><h4>{t("limits")}</h4>
+          <ul>{finding.limits.map((id) => { const said = limits?.find((one) => one.id === id); return <li key={id}>{said ? limitIn(said, lang) : id}</li>; })}</ul></>}
       </details>
       {finding.review && (
         <p className="decision" data-testid="last-decision">
@@ -374,7 +378,7 @@ function FindingCard({ finding, run, canReview, onChange, questions }:
           <summary>{t("decision")}</summary>
           {finding.expert_questions.length > 0 && (
             <ul className="questions" aria-label={t("expertQuestions")}>
-              {finding.expert_questions.map((question) => <li key={question}>{question}</li>)}
+              {finding.expert_questions.map((question) => <li key={question.en}>{pick(question)}</li>)}
             </ul>
           )}
           {effect ? (
@@ -446,16 +450,16 @@ function SimulationDetail({ finding, block, run }: { finding: Finding; block: Si
     rows.find((r) => r.variable === variable && r.category === category && r.group === group)?.share_pct;
   return (
     <div data-testid="simulation">
-      <p className="muted">{t("ruleNow")}: <code>{block.current[lang]}</code><br />
-        {t("ruleThen")}: <code>{block.alternative.rule[lang]}</code><br />
-        {t("covers")}: {block.population[lang]}. {t("takeUp")}: {num(100 * block.take_up.value, 1)} % ({t(`take_${block.take_up.source}`)})</p>
-      {mix.state === "error" && <p className="error" role="alert">{t("errorPrefix")}: {mix.message}</p>}
+      <p className="muted">{t("ruleNow")}{t("colon")}<code>{block.current[lang]}</code><br />
+        {t("ruleThen")}{t("colon")}<code>{block.alternative.rule[lang]}</code><br />
+        {t("covers")}{t("colon")}{block.population[lang]}. {t("takeUp")}{t("colon")}{num(100 * block.take_up.value, 1)} % ({t(`take_${block.take_up.source}`)})</p>
+      {mix.state === "error" && <p className="error" role="alert">{t("errorPrefix")}{t("colon")}{mix.message}</p>}
       {lines.length > 0 && (
         <table className="data" data-testid="composition">
           <caption>{t("composition")}</caption>
           <thead><tr><th>{t("characteristic")}</th>{groups.map((g) => <th key={g} className="num">{t(`group_${g}`)}</th>)}</tr></thead>
           <tbody>{lines.map(([variable, category]) => (
-            <tr key={variable + category}><td>{humanise(variable)}: {category}</td>
+            <tr key={variable + category}><td>{humanise(variable)}{t("colon")}{category}</td>
               {groups.map((g) => {
                 const value = share(variable, category, g);
                 return <td key={g} className="num">{typeof value === "number" ? num(value, 1) : <span className="withheld">{t("withheld")}</span>}</td>;
@@ -477,7 +481,7 @@ function CostDetail({ block }: { block: Cost }) {
       {block.years.length > 1 && (
         <BarChart title={t("costsByYear")} subtitle={t("costsNote", { currency: block.currency, year: block.base_year })} digits={0}
           bars={block.years.map((y) => ({ label: String(y.year), value: y.discounted,
-            note: `${t("declaredCost")}: ${num(y.stated, 0)}; ${t("unitsReached")}: ${y.reached === null ? t("withheld") : num(y.reached, 0)}` }))} />)}
+            note: `${t("declaredCost")}${t("colon")}${num(y.stated, 0)}; ${t("unitsReached")}${t("colon")}${y.reached === null ? t("withheld") : num(y.reached, 0)}` }))} />)}
       <table className="data">
         <caption>{t("entered")}</caption>
         <thead><tr><th>{t("figure")}</th><th className="num">{t("value")}</th><th>{t("source")}</th></tr></thead>
@@ -487,7 +491,7 @@ function CostDetail({ block }: { block: Cost }) {
       <Diagnostics rows={block.diagnostics} />
       <p><strong>{t("assumptions")}</strong></p>
       <ul>{block.assumptions.map((a) => <li key={a.en}>{a[lang]}</li>)}</ul>
-      {block.not_valued.length > 0 && <p className="muted">{t("notValued")}: {block.not_valued.map((n) => n[lang]).join("; ")}.</p>}
+      {block.not_valued.length > 0 && <p className="muted">{t("notValued")}{t("colon")}{block.not_valued.map((n) => n[lang]).join("; ")}.</p>}
     </div>
   );
 }
@@ -497,7 +501,7 @@ function DocumentDetail({ block }: { block: DocumentEvidence }) {
   const { t } = useI18n();
   return (
     <div data-testid="document">
-      <p className="muted">{t("askedDocuments")}: {block.question}</p>
+      <p className="muted">{t("askedDocuments")}{t("colon")}{block.question}</p>
       {block.sources.map((s) => (
         <figure key={`${s.passage}-${s.quote}`} className="quote">
           <blockquote>{s.quote}</blockquote>
@@ -579,7 +583,7 @@ function EffectDetail({ finding, effect }: { finding: Finding; effect: Impact })
           </table></details>)}
       <Diagnostics rows={effect.diagnostics} />
       {effect.reference_estimates.length > 0 && (
-        <p className="muted">{t("forComparison")}: {effect.reference_estimates.map((r) => {
+        <p className="muted">{t("forComparison")}{t("colon")}{effect.reference_estimates.map((r) => {
           const shown = value(r.estimate);
           return `${r.label[lang]} ${shown === null ? "–" : num(shown, 2)}`;
         }).join("; ")}.</p>)}
@@ -677,7 +681,7 @@ function FindingsTab({ run, me, onChange }: { run: number; me: Me; onChange: () 
           <div className="findings">
             {shown.map((finding) => (
               <FindingCard key={`${finding.id}:${finding.review?.at ?? ""}`} finding={finding} run={run}
-                           canReview={can(me, "reviewer")} onChange={changed} questions={data.checklist} />
+                           canReview={can(me, "reviewer")} onChange={changed} questions={data.checklist} limits={data.limits} />
             ))}
           </div>
         </>
@@ -723,7 +727,7 @@ function DraftCard({ draft, run, canReview, onChange, followed }:
       )}
       {rec && <p className="note">{rec.status_note}</p>}
       <p className="muted small">
-        {cites.length > 0 && <>{t("cites")}: {cites.join(", ")} · </>}
+        {cites.length > 0 && <>{t("cites")}{t("colon")}{cites.join(", ")} · </>}
         {draft.source === "model" ? `${t("model")} ${draft.generation.model}` : t("fallback")}
       </p>
       {followed !== undefined && (state === "accepted" || state === "edited") && (followed
@@ -833,7 +837,7 @@ function Files({ names, base }: { names: string[]; base: string }) {
       const format = name.split(".").pop() ?? "";
       return (
         <li key={name} data-file={name}><span>{tk("report_in_", languageOf(name))}, {tk("format_", format)}</span>
-          <a className="button" href={`${base}/${name}`} download aria-label={`${t("download")}: ${tk("report_in_", languageOf(name))}, ${tk("format_", format)}`}>{t("download")}</a></li>);
+          <a className="button" href={`${base}/${name}`} download aria-label={`${t("download")}${t("colon")}${tk("report_in_", languageOf(name))}, ${tk("format_", format)}`}>{t("download")}</a></li>);
     })}</ul>
   );
 }
@@ -861,7 +865,7 @@ function ReportsTab({ run, overview }: { run: number; overview: Overview }) {
 }
 
 function CompareTab({ run, overview }: { run: number; overview: Overview }) {
-  const { t, tk, num } = useI18n();
+  const { t, tk, num, pick } = useI18n();
   const [studies] = useLoad(api.studies, []);
   const [other, setOther] = useState<number | null>(null);
   const [result] = useLoad(async () => {
@@ -901,7 +905,7 @@ function CompareTab({ run, overview }: { run: number; overview: Overview }) {
                 </tbody>
               </table>
             </div>
-            <p>{t("sameData")}: {t(data.same_data ? "yes" : "no")} · {t("samePack")}: {t(data.same_pack_version ? "yes" : "no")}</p>
+            <p>{t("sameData")}{t("colon")}{t(data.same_data ? "yes" : "no")} · {t("samePack")}{t("colon")}{t(data.same_pack_version ? "yes" : "no")}</p>
           </section>
           <section className="card">
             <h2>{t("agreement")}</h2>
@@ -912,8 +916,8 @@ function CompareTab({ run, overview }: { run: number; overview: Overview }) {
                 <Tile label={t("ari")} value={show(data.segment_agreement.ari)} />
                 <Tile label={t("sameSegment")} value={show(data.segment_agreement.same_segment_share_pct, 1)} />
               </div>
-            ) : <p className="muted">{t("agreementUnavailable")}: {data.segment_agreement.reason}</p>}
-            <Note>{data.note}</Note>
+            ) : <p className="muted">{t("agreementUnavailable")}{t("colon")}{pick(data.segment_agreement.reason)}</p>}
+            <Note>{pick(data.note)}</Note>
           </section>
           {([["cohort_composition", data.cohort_composition], ["survival_signal", data.survival_signal],
             ["cohort_sizes", data.cohort_sizes]] as [string, Row[]][]).filter(([, rows]) => rows.length > 0)
@@ -942,7 +946,7 @@ function AdvisorTab({ run }: { run: number }) {
         <p className="banner" data-testid="advisor-note">{t("advisorNote")}</p>
         {data.intake_undeclared.length > 0 && (
           <p className="muted" data-testid="advisor-undeclared">
-            {t("advisorUndeclared")}: {data.intake_undeclared.map((name) => tk("part_", name)).join(", ")}.
+            {t("advisorUndeclared")}{t("colon")}{data.intake_undeclared.map((name) => tk("part_", name)).join(", ")}.
           </p>)}
         <section className="card" data-testid="advisor-designs">
           <h2>{t("advisorDesigns")}</h2>
@@ -959,7 +963,7 @@ function AdvisorTab({ run }: { run: number }) {
                     {item.conditions.map((condition) => (
                       <div className="muted" key={condition.row}>{condition.text[lang]}</div>))}
                     {item.verdict === "N" && item.remedy[lang] && (
-                      <div className="muted">{t("advisorRemedy")}: {item.remedy[lang]}</div>)}
+                      <div className="muted">{t("advisorRemedy")}{t("colon")}{item.remedy[lang]}</div>)}
                   </td>
                   <td className="num">
                     {item.minimum_detectable_effect?.in_standard_deviations != null
@@ -1011,7 +1015,7 @@ function Readiness({ data }: { data: NonNullable<Advice["readiness"]> }) {
               <td>{item.detail[lang]}</td>
             </tr>))}</tbody>
         </table>
-        {data.pool && <p className="muted">{t("impactPool")}: {data.pool[lang]}.</p>}
+        {data.pool && <p className="muted">{t("impactPool")}{t("colon")}{data.pool[lang]}.</p>}
       </section>
       {data.calendar.length > 0 && (
         <section className="card" data-testid="readiness-calendar">

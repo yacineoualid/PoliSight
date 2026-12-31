@@ -122,7 +122,7 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
         }}>{t("readText")}</button>
         {error && <p className="error" role="alert">{error}</p>}
         {proposals && (proposals.length === 0 ? <p className="muted">{t("noProposal")}</p> : <ul className="plain" data-testid="proposals">{proposals.map((item) => (
-          <li key={item.field}><strong>{tk("intake_", item.field)}</strong>: {item.value} <span className="muted">“{item.span}”</span>{" "}
+          <li key={item.field}><strong>{tk("intake_", item.field)}</strong>{t("colon")}{item.value} <span className="muted">“{item.span}”</span>{" "}
             <button type="button" onClick={() => accept(item)}>{t("accept")}</button></li>))}</ul>)}
       </details>}
       <Field label={t("policyName")}><input name="policy-title" value={said(policy.title, lang)} maxLength={200} onChange={(e) => put({ title: write(policy.title, lang, e.target.value) })} /></Field>
@@ -267,14 +267,14 @@ function TableColumns({ table, content, set, vocabulary, draft }: Common & { tab
                 <td>{c.header}<br /><small className="muted">{about && <>{t("distinctValues", { n: about.distinct })}{about.empty_pct > 0 && `, ${t("emptyCells", { n: num(about.empty_pct) })}`}
                   {about.declared_missing ? <span data-testid="declared-missing">{`, ${t("declaredMissing", { n: about.declared_missing })}`}</span> : null}{about.labelled && `, ${t("codesReplaced")}`}
                   {about.codes_left ? <><br /><strong>{t("codesLeft", { n: about.codes_left })}</strong></> : null}</>}
-                  {seen && (seen.shown ? <><br />{seen.quartiles?.length ? `${t("quartiles")}: ${seen.quartiles.map((q) => num(q, 2)).join(" · ")}` : seen.values?.slice(0, 5).map((v) => `${v.value} (${v.rows})`).join(", ")}</> : <><br />{t("valuesHidden")}</>)}</small></td>
+                  {seen && (seen.shown ? <><br />{seen.quartiles?.length ? `${t("quartiles")}${t("colon")}${seen.quartiles.map((q) => num(q, 2)).join(" · ")}` : seen.values?.slice(0, 5).map((v) => `${v.value} (${v.rows})`).join(", ")}</> : <><br />{t("valuesHidden")}</>)}</small></td>
                 <td><input type="checkbox" aria-label={`${t("identifies")} ${c.header}`} checked={c.identifier === "direct"} onChange={(e) => column(c.header, { identifier: e.target.checked ? "direct" : "none" })} /></td>
                 <td><select aria-label={`${t("type")} ${c.header}`} value={c.type} onChange={(e) => column(c.header, { type: e.target.value })}>{["number", "yes_no", "date", "label", "text"].map((name) => <option key={name} value={name}>{tk("type_", name)}</option>)}</select>
                   {c.type === "yes_no" && (about?.type !== "yes_no" || about.yes) && <span className="row"><input size={5} aria-label={t("wordYes")} placeholder={t("wordYes")} value={c.yes} onChange={(e) => column(c.header, { yes: e.target.value })} /><input size={5} aria-label={t("wordNo")} placeholder={t("wordNo")} value={c.no} onChange={(e) => column(c.header, { no: e.target.value })} /></span>}</td>
                 <td><input aria-label={`${t("studyName")} ${c.header}`} value={c.name} maxLength={50} onChange={(e) => column(c.header, { name: e.target.value })} />
                   {(c.description || about?.label) && <><br /><input aria-label={`${t("columnInWords")} ${c.header}`} placeholder={t("columnInWords")} value={c.description ?? ""} maxLength={300} data-testid="in-words" onChange={(e) => column(c.header, { description: e.target.value })} /></>}</td>
                 <td><select aria-label={`${t("role")} ${c.header}`} value={c.role} onChange={(e) => column(c.header, { role: e.target.value, when: MOMENT[e.target.value] ?? c.when })}><option value="">{t("noRole")}</option>{roles.map((name) => <option key={name} value={name}>{tk("role_of_", name)}</option>)}</select>
-                  {said && said.role !== c.role && <><br /><button type="button" className="link" data-testid="accept-role" onClick={() => column(c.header, { role: said.role, when: MOMENT[said.role] ?? said.when })}>{t("proposed")}: {tk("role_of_", said.role)}</button></>}</td>
+                  {said && said.role !== c.role && <><br /><button type="button" className="link" data-testid="accept-role" onClick={() => column(c.header, { role: said.role, when: MOMENT[said.role] ?? said.when })}>{t("proposed")}{t("colon")}{tk("role_of_", said.role)}</button></>}</td>
                 {dated && <td>{c.identifier !== "direct" && <select aria-label={`${t("moment")} ${c.header}`} value={c.when} onChange={(e) => column(c.header, { when: e.target.value })}><option value="">{t("toSay")}</option>{["before", "policy", "after"].map((name) => <option key={name} value={name}>{tk("when_", name)}</option>)}</select>}</td>}
               </tr>);
           })}</tbody></table></div>
@@ -411,7 +411,7 @@ function CostsFields({ content, set }: Common) {
 // ---- 5. the check --------------------------------------------------------------------
 
 function CheckStep({ draft, onCreated }: { draft: number; onCreated: () => void }) {
-  const { t, tk } = useI18n();
+  const { t, tk, pick } = useI18n();
   const [found, setFound] = useState<Awaited<ReturnType<typeof api.checkDraft>> | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -425,9 +425,9 @@ function CheckStep({ draft, onCreated }: { draft: number; onCreated: () => void 
       {found && <div data-testid="check-result">
         <p><Badge tone="validated">{t("dataReady")}</Badge> {found.units > 0 && t("unitsRead", { n: found.units })}</p>
         <ul>{Object.entries(found.datasets).map(([name, item]) => <li key={name}>{name}: {Object.entries(item).filter(([k]) => k !== "shape").map(([k, v]) => `${v} ${tk("count_", k)}`).join(", ")}</li>)}</ul>
-        {found.undeclared.length > 0 && <p className="muted">{t("undeclared")}: {found.undeclared.map((name) => tk("part_", name)).join(", ")}. {t("undeclaredHelp")}</p>}
+        {found.undeclared.length > 0 && <p className="muted">{t("undeclared")}{t("colon")}{found.undeclared.map((name) => tk("part_", name)).join(", ")}. {t("undeclaredHelp")}</p>}
         {found.questions === 0 && <p className="muted">{t("noQuestionYet")}</p>}
-        <details><summary>{t("journal")}</summary><DataTable columns={["step", "source", "message", "counts"]} rows={found.journal.map((e) => ({ step: e.step, source: e.source, message: e.message, counts: Object.entries(e.counts).map(([k, v]) => `${k} ${v}`).join(", ") }))} /></details></div>}
+        <details><summary>{t("journal")}</summary><DataTable columns={["step", "source", "message", "counts"]} rows={found.journal.map((e) => ({ step: pick(e.step), source: e.source, message: pick(e.message), counts: pick(e.counted) }))} /></details></div>}
     </section>
   );
 }

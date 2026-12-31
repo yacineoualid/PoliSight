@@ -16,7 +16,7 @@ function Placed({ item, run, me, act }: Tools & { item: PlacedEvidence }) {
   const said = item.why[lang] ?? item.why.en ?? item.why.fr ?? "";
   return (
     <div className="placed" data-testid="evidence" data-id={item.id} data-state={item.state}>
-      <p><strong>{tk("says_", item.says)}</strong>: {said} <span className="muted">{pick(item.mention)}</span></p>
+      <p><strong>{tk("says_", item.says)}</strong>{t("colon")}{said} <span className="muted">{pick(item.mention)}</span></p>
       <p className="muted small">{item.id} · {item.by}{item.reviewer && ` · ${tk("evidence_", item.state)} ${t("byWhom", { who: item.reviewer })}`}{item.certainty.en && ` · ${t("byItself")} ${pick(item.certainty as Localised).toLowerCase()}`}
         {item.state !== "accepted" && <> <Badge tone={WAITS[item.state] ?? "neutral"}>{tk("evidence_", item.state)}</Badge></>}</p>
       {item.comment && <p className="muted small">{item.comment}</p>}

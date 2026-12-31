@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from polisight.api.study_views import Tools
+from polisight.core.french import statement
 from polisight.exchange.answer import (
     MAX_ANSWER,
     Answer,
@@ -244,7 +245,7 @@ def _shown(answer: Answer, run_dir: Path) -> dict[str, Any]:
     findings = {f["id"]: f for f in released_doc(run_dir)["findings"]}
     said = answer.as_dict()
     for item in said["decisions"]:
-        item["statement"] = findings[item["finding"]]["statement"]["text"]
+        item["statement"] = statement(findings[item["finding"]])
     return said
 
 

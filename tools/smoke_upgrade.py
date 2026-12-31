@@ -4,13 +4,15 @@
 
 Both are installations of their own, away from the repository. The old one makes a study, reviews it and signs
 it off, and leaves another one waiting. The new one opens the same folder: nothing may be lost nor changed,
-and both studies can go on. The old one must then refuse the folder in words. Prints counts only.
+and both studies can go on. The old one must then refuse the folder in words if the database changed,
+and open it as it was if not. Prints counts only.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -86,6 +88,13 @@ def seen(program: Program, run: int) -> dict[str, Any]:
                 "GET", f"/api/runs/{run}/readings?lang=en")["readings"].items()}}
 
 
+def schema(python: str) -> int:
+    asked = "from polisight.store.db import SCHEMA_VERSION; print(SCHEMA_VERSION)"
+    said = subprocess.run([python, "-c", asked], capture_output=True, text=True, check=True,
+                          cwd=tempfile.gettempdir())
+    return int(said.stdout)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--old", required=True)
@@ -125,11 +134,16 @@ def main() -> int:
         stop(program)
 
         program = start(args.old, home)
-        said = program.said()
-        assert program.process.poll() not in (None, 0), f"{before} opened a folder that {after} had updated"
-        assert "schema" in said, "the old version does not say why it refuses"
-        program.out.close()
-        print(f"{before} then refuses this folder, and says why: PASS")
+        if schema(args.old) == schema(args.new):
+            assert seen(program, done)["results"] == kept[done]["results"], "going back changed a study"
+            stop(program)
+            print(f"the database is the same: {before} still opens this folder, unchanged: PASS")
+        else:
+            said = program.said()
+            assert program.process.poll() not in (None, 0), f"{before} opened what {after} had updated"
+            assert "schema" in said, "the old version does not say why it refuses"
+            program.out.close()
+            print(f"{before} then refuses this folder, and says why: PASS")
         program = start(args.new, home)
         assert seen(program, done)["results"] == kept[done]["results"]
         stop(program)

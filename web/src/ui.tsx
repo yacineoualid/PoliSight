@@ -22,7 +22,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): [Loaded<T>,
 export function Async<T>({ value, children }: { value: Loaded<T>; children: (data: T) => ReactNode }) {
   const { t } = useI18n();
   if (value.state === "loading") return <p className="muted" aria-busy="true">{t("loading")}…</p>;
-  if (value.state === "error") return <p className="error" role="alert">{t("errorPrefix")}: {value.message}</p>;
+  if (value.state === "error") return <p className="error" role="alert">{t("errorPrefix")}{t("colon")}{value.message}</p>;
   return <>{children(value.data)}</>;
 }
 

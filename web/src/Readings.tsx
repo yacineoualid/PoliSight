@@ -89,7 +89,7 @@ function OpenRecommendation({ run, claim, basis }: { run: number; claim: Reading
     <form className="form proposal" onSubmit={save} data-testid="point-recommendation">
       <label>{t("recTitle")}<input name="title" required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <label>{t("recText")}<textarea name="text" required maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <p className="muted small">{t("restsOn")}: {rests.join(", ")}</p>
+      <p className="muted small">{t("restsOn")}{t("colon")}{rests.join(", ")}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions"><button type="submit" className="primary">{t("save")}</button>
         <button type="button" onClick={() => setOpen(false)}>{t("cancel")}</button></div>
@@ -139,7 +139,7 @@ function PointRow({ run, question, point }: { run: number; question: string; poi
       <label className="check"><input type="checkbox" checked={now.done} onChange={(e) => save({ ...now, done: e.target.checked })} />
         <span><strong>{now.title}.</strong> {now.text}</span></label>
       <div className="point-note">
-        <input aria-label={`${t("comment")}: ${now.title}`} placeholder={t("comment")} maxLength={1000} value={now.comment}
+        <input aria-label={`${t("comment")}${t("colon")}${now.title}`} placeholder={t("comment")} maxLength={1000} value={now.comment}
                onChange={(e) => setNow({ ...now, comment: e.target.value })} onBlur={() => { if (now.comment !== stored.comment) save(now); }} />
         <label className="check"><input type="checkbox" checked={now.in_report} onChange={(e) => save({ ...now, in_report: e.target.checked })} />
           {t("inReport")}</label></div>

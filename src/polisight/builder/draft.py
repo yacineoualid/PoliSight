@@ -15,6 +15,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from polisight.builder.columns import plain
+from polisight.core import french
 from polisight.core.datasets import ROLES
 from polisight.core.pack import MIN_CELL_FLOOR, Pack, PackError, load_pack
 from polisight.prep.ops import validate_operations
@@ -349,5 +350,5 @@ def check(draft: Draft, data_dir: Path) -> dict[str, Any]:
         return {"units": summary["units"], "datasets": {
             name: {k: item[k] for k in ("shape", "rows", "places", "periods", "documents", "contributions")
                    if k in item} for name, item in summary.get("datasets", {}).items()},
-            "journal": counts, "undeclared": pack.policy.undeclared(),
+            "journal": french.journal(counts), "undeclared": pack.policy.undeclared(),
             "questions": len(pack.evaluation.questions)}

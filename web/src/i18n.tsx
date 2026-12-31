@@ -518,6 +518,7 @@ tab_questions: "Questions", tab_policy: "Policy and theory of change", recommend
   linkageLater: "Decisions are taken in the latest run:",
   timeLeft: "about {n} min left", stopJob: "Stop", stopping: "Stopping after the request in progress. What is written is kept.",
   checkingModel: "Checking with a request of real size. Without a graphics card this takes a few minutes.",
+  colon: ": ",
   // The menu of a study, its path, and the words of the engine: kinds, checks, tables and columns.
   group_prepare: "Prepare", group_results: "Results", group_conclude: "Conclude", menuPages: "Pages of the study",
   nextStep: "Next step", nextBy: "for: {who}", standing: "What comes next", options: "Options",
@@ -588,7 +589,7 @@ tab_questions: "Questions", tab_policy: "Policy and theory of change", recommend
   col_categories: "Number of categories", col_alternative: "Rule", col_theme: "Theme",
   col_respondent_group: "Who speaks", col_first: "First theme", col_second: "Second theme",
   col_n_first: "Contributions, first", col_n_second: "Contributions, second", col_seq: "No.", col_step: "Step",
-  col_source: "Source", col_operation: "Operation", col_message: "What was done", word_all: "all",
+  col_source: "Source", col_counts: "Counts", col_message: "What was done", word_all: "all",
   word_matched: "matched", word_unmatched: "not matched", word_atypical: "atypical", word_rest: "others",
   word_rising: "rising", word_falling: "falling", word_flat: "flat",
 };
@@ -1129,6 +1130,7 @@ const fr: Record<Key, string> = {
   linkageLater: "Les décisions se prennent dans la dernière exécution :",
   timeLeft: "encore {n} min environ", stopJob: "Arrêter", stopping: "Arrêt après la requête en cours. Ce qui est écrit est gardé.",
   checkingModel: "Vérification avec une requête de taille réelle. Sans carte graphique, cela prend quelques minutes.",
+  colon: "\u00a0: ",
   // The menu of a study, its path, and the words of the engine: kinds, checks, tables and columns.
   group_prepare: "Préparer", group_results: "Résultats", group_conclude: "Conclure", menuPages: "Pages de l'étude",
   nextStep: "Prochaine étape", nextBy: "à faire par : {who}", standing: "Où en est-elle", options: "Options",
@@ -1199,7 +1201,7 @@ const fr: Record<Key, string> = {
   col_top_category_share_pct: "Part (%)", col_categories: "Nombre de catégories", col_alternative: "Règle",
   col_theme: "Thème", col_respondent_group: "Qui s'exprime", col_first: "Premier thème", col_second: "Second thème",
   col_n_first: "Contributions, premier", col_n_second: "Contributions, second", col_seq: "N°", col_step: "Étape",
-  col_source: "Source", col_operation: "Opération", col_message: "Ce qui a été fait", word_all: "ensemble",
+  col_source: "Source", col_counts: "Effectifs", col_message: "Ce qui a été fait", word_all: "ensemble",
   word_matched: "rapprochées", word_unmatched: "non rapprochées", word_atypical: "atypiques", word_rest: "autres",
   word_rising: "en hausse", word_falling: "en baisse", word_flat: "stable",
 };

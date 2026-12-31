@@ -12,6 +12,7 @@ from typing import Any
 
 import pandas as pd
 
+from polisight.core.french import words_of_others
 from polisight.core.pack import Pack
 from polisight.disclosure.export import ExportBundle
 from polisight.disclosure.gate import OTHER, WITHHELD
@@ -417,12 +418,16 @@ class _Builder:
         software += [[name, str(version)] for name, version in sorted(registry["libraries"].items())]
         self.report.add(Heading(self.t("h_software"), 3),
                         Table([self.t("component"), self.t("version")], software,
-                              self.t("c_software")))
+                              self.t("c_software"), verbatim=True))
 
 
 def build_report(bundle: ExportBundle, pack: Pack, lang: str) -> Report:
     """The report of a run in one language, as format-independent blocks."""
     builder = _Builder(bundle, pack, lang)
+    builder.report.kept = words_of_others(
+        pack.title, pack.policy.model_dump(mode="json"), pack.evaluation.model_dump(mode="json"),
+        bundle.accepted_texts,
+        [[f.get(key) for key in ("name", "review", "document")] for f in bundle.findings])
     if bundle.matrix:
         return build_by_question(builder, pack, lang)
     builder.front()

@@ -33,6 +33,7 @@ class Table:
     caption: str = ""
     count_columns: list[int] = field(default_factory=list)
     numeric_columns: list[int] = field(default_factory=list)
+    verbatim: bool = False              # versions and identifiers: written as they are in any language
 
 
 @dataclass
@@ -51,6 +52,7 @@ class Report:
     subtitle: str
     lang: str
     blocks: list[Block] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)       # words of others, printed as they were written
 
     def add(self, *blocks: Block) -> None:
         self.blocks.extend(blocks)
