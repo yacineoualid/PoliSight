@@ -106,6 +106,7 @@ def _parts(content: bytes) -> dict[str, str]:
 # ---------------------------------------------------------------------------------------- what the file holds
 
 
+@pytest.mark.disclosure
 @pytest.mark.parametrize("name", [TRIAL, AIR, REGISTER])
 def test_the_file_holds_a_closed_list_and_no_name_of_a_column(studies: dict[str, dict[str, Any]], name: str,
                                                               tmp_path: Path) -> None:
@@ -132,6 +133,7 @@ def test_the_file_holds_a_closed_list_and_no_name_of_a_column(studies: dict[str,
     assert "data_hash" not in parts["run.json"] and "platform" not in parts["run.json"]
 
 
+@pytest.mark.determinism
 def test_the_same_content_gives_the_same_file(sent: Desk) -> None:
     again = sent["root"] / "again"
     shutil.copytree(sent["run"], again, ignore=shutil.ignore_patterns("exchange"))
@@ -235,6 +237,7 @@ def test_a_file_that_is_too_large_or_is_something_else(sent: Desk,
         read_request(sent["file"])
 
 
+@pytest.mark.disclosure
 def test_small_cells_are_refused_when_the_file_is_written_too(sent: Desk) -> None:
     path = sent["run"] / "exports" / "findings.json"
     parts = {"findings.json": path.read_bytes()}
