@@ -69,8 +69,11 @@ def add_personal(app: FastAPI, tools: Tools, instance: Instance | None, sign_in:
 
     @app.get("/api/personal/computer")
     def computer(user: User = Depends(evaluator)) -> dict[str, Any]:
-        packs = [{"id": p.name, "title": load_pack(p).title} for p in sorted(packs_dir().iterdir())
-                 if p.name in generators()]
+        found = [(p.name, load_pack(p)) for p in packs_dir().iterdir() if p.name in generators()]
+        # The shortest study first: fewest questions, and after them those that ask none.
+        asked = {name: len(pack.evaluation.questions) for name, pack in found}
+        found.sort(key=lambda one: (asked[one[0]] == 0, asked[one[0]], one[0]))
+        packs = [{"id": name, "title": pack.title} for name, pack in found]
         return {"home": str(here.home), "address": here.address, "pdf": pdf_available(),
                 "demonstrations": packs}
 

@@ -2,8 +2,6 @@
 
 [Français](RELEASE_NOTES.fr.md)
 
-*Draft: this version is not published yet.*
-
 PoliSight evaluates a public policy with the data you hold, on your own computer or on your organisation's server. Your
 data stay there. It also helps before there are any data.
 
@@ -36,7 +34,7 @@ PoliSight, to try it.
 
 | For | File | Guide |
 |---|---|---|
-| One person, on Windows 10 or 11 | `PoliSight-0.3.0-windows-x64.exe` (78 MB; 365 MB once installed) | [On your own computer](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.md) |
+| One person, on Windows 10 or 11 | `PoliSight-0.3.0-windows-x64.exe` (79 MB; 365 MB once installed) | [On your own computer](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.md) |
 | One person, on a Mac or on Linux | `polisight-0.3.0-py3-none-any.whl`, with Python 3.11 to 3.13 | [The same guide, last section](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.md) |
 | An organisation, on its server | the source code of this version, with Docker Compose | [Administrator guide](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/ADMIN_GUIDE.md) |
 
@@ -74,19 +72,21 @@ These verdicts were obtained on four cores without a graphics card, on a few inv
 - **Graphics cards are not used** by the model that PoliSight installs. On a Mac or on Linux, install Ollama first.
 - **PDF on Windows** is made by your browser, from the HTML report.
 - **A study cannot be moved** from a computer to a server by PoliSight: it is created again from its files.
-- **Nothing updates by itself.** A new version is a new installer. Your studies are kept: this was tried from version
-  0.1.0. Copy your folder before, because 0.1.0 no longer opens it afterwards.
+- **Nothing updates by itself.** A new version is a new installer. Your studies are kept: this was tried from versions
+  0.1.0 and 0.2.0. If you come from 0.1.0, copy your folder before, because 0.1.0 no longer opens it afterwards.
 
 ## Not verified yet
 
-- The author installed version 0.2.0 and Gemma 4 E4B on their own PC, and both worked. Nobody else has said so yet, and
-  no time was noted. The other trials of the installer are automatic, on Windows, from the first start to a report.
+- This version has been installed by automatic tests only, on Windows, from the first start to a report. The author
+  installed the one before, 0.2.0, with Gemma 4 E4B on their own PC, and both worked. No time was noted.
 - The method of the thesis gives the same results as its original script on invented data. The comparison on the real
   data is still to be made by the author.
-- No evaluator has used what version 0.2.0 brought: planning before the data, evidence on the theory of change, a
-  review from another computer, the files of other tools. No file of Stata, SPSS or Parquet from a statistical office was
+- No evaluator has told us yet what they think of PoliSight: neither of what version 0.2.0 brought (planning before the
+  data, evidence on the theory of change, a review from another computer, the files of other tools), nor of the menu
+  and the next step of this one. No file of Stata, SPSS or Parquet from a statistical office was
   read: only files written for the tests. A review was exchanged between two installations, not between two people.
-- The words of "How it works" and the headings of the protocol await the author's reading.
+- The words of "How it works", the headings of the protocol and the French of the checks and of the journal await the
+  author's reading. The messages of errors are in English.
 - The installation on a server has been tested in continuous integration, not in an organisation.
 - No large language model has been tried.
 

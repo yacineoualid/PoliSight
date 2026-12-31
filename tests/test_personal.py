@@ -119,7 +119,8 @@ def test_one_person_goes_from_a_demonstration_to_a_report_that_says_so(desk: dic
     begin(desk)
     client = desk["client"]
     about = client.get("/api/personal/computer").json()
-    assert about["home"] == str(desk["instance"].home) and TRIAL in {d["id"] for d in about["demonstrations"]}
+    assert about["home"] == str(desk["instance"].home)
+    assert about["demonstrations"][0]["id"] == TRIAL                    # the shortest study is offered first
     assert client.post("/api/personal/demonstration", json={"pack": "none"}).status_code == 400
     run = client.post("/api/personal/demonstration", json={"pack": TRIAL, "lang": "fr"}).json()["run"]
     path = f"/api/runs/{run}"

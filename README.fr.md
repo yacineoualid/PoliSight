@@ -384,7 +384,7 @@ Python. `docs/PLUGINS.md` (en anglais) explique comment, avec un exemple complet
 
 Windows 10 ou 11, 8 Go de mémoire, 2 Go d'espace disque libre. Ni droits d'administrateur, ni Python.
 
-1. Procurez-vous le programme d'installation, `PoliSight-0.2.0-windows-x64.exe`, sur la
+1. Procurez-vous le programme d'installation, `PoliSight-0.3.0-windows-x64.exe`, sur la
    [page des versions](https://github.com/yacineoualid/PoliSight/releases).
 2. Ouvrez-le. Windows peut avertir qu'il ne connaît pas l'éditeur : le guide dit comment vérifier le
    fichier d'abord.
@@ -570,7 +570,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |
 | Dépendances et licences | | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | État d'avancement | | [PROGRESS.md](docs/PROGRESS.md) |
-| Notes de la prochaine version, en brouillon | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
+| Notes de version | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
 | Changements | | [CHANGELOG.md](CHANGELOG.md) |
 
 ## État du projet
@@ -578,7 +578,7 @@ Chaque promesse est un test exécuté à chaque changement.
 Les quatre phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, les textes par
 question avec l'ordinateur personnel et le modèle local, puis ce que les évaluateurs font avant et après une
 analyse (la préparation, la façon dont une politique agit, la relecture depuis un autre ordinateur, les fichiers
-d'autres outils). Tout est testé sur des données synthétiques, sous Linux et sous Windows. La version `0.2.0`
+d'autres outils). Tout est testé sur des données synthétiques, sous Linux et sous Windows. La version `0.3.0`
 contient tout cela. Quatre vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
@@ -586,8 +586,8 @@ contient tout cela. Quatre vérifications n'ont pas encore été faites :
   installé la version `0.2.0` et Gemma 4 E4B sur son propre PC, et les deux ont fonctionné ;
 - la couche de langue avec un grand modèle sur un serveur : elle n'a été essayée jusqu'ici qu'avec deux
   modèles légers ;
-- ce que la version `0.2.0` a apporté entre les mains d'évaluateurs, avec leurs propres fichiers de Stata ou de
-  SPSS et l'un de leurs collègues.
+- l'ensemble entre les mains d'évaluateurs, avec leurs propres fichiers de Stata ou de SPSS et l'un de leurs
+  collègues.
 
 `docs/PROGRESS.md` indique où en est le travail. Les quatre spécifications sont `docs/SPEC.md`,
 `docs/SPEC_PHASE2.md`, `docs/SPEC_PHASE3.md` et `docs/SPEC_PHASE4.md` (en anglais).
