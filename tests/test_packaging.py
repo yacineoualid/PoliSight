@@ -223,6 +223,12 @@ def _unfinished(root: Path) -> list[str]:
                 ("README.fr.md", "Aucune version n'est encore publiée"),
                 ("SECURITY.md", "Until the first release")]
         problems += [f"{name}: \"{words}\"" for name, words in said if words in " ".join(read(name).split())]
+        # From the second version on: the installer of this one, and notes that are no longer a draft.
+        for name, draft in (("README.md", "in draft"), ("README.fr.md", "en brouillon")):
+            if set(re.findall(r"PoliSight-(\d[\d.]*\d)-windows", read(name))) != {plain}:
+                problems.append(f"{name}: the installer of another version")
+            if draft in read(name):
+                problems.append(f"{name}: \"{draft}\"")
         if f"## {plain} (" not in read("CHANGELOG.md"):
             problems.append(f"CHANGELOG.md has no section {plain}")
         if not re.search(rf"^version: \"?{re.escape(plain)}\"?$", read("CITATION.cff"), flags=re.M):
@@ -245,7 +251,7 @@ def test_a_version_is_the_same_everywhere_and_is_not_announced_by_halves(tmp_pat
     file = tmp_path / "pyproject.toml"
     file.write_text(re.sub(r"\.dev\d+", "", file.read_text(encoding="utf-8"), count=1), encoding="utf-8")
     found = " | ".join(_unfinished(tmp_path))
-    for name in names[1:]:
+    for name in [n for n in names[1:] if n != "SECURITY.md"]:       # it names no version
         assert name.split("/")[-1].split(".")[0] in found or name.endswith("__init__.py"), (name, found)
     assert "the application" in found
 
