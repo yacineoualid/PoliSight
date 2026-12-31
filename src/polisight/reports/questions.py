@@ -9,8 +9,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from polisight.core.evaluation import LEVELS
+from polisight.core.evaluation import LEVELS, TheoryOfChange
 from polisight.core.pack import Pack
+from polisight.core.policy import PolicySpec
 from polisight.core.rules import describe
 from polisight.disclosure.export import ExportBundle
 from polisight.evaluation.answers import by_question
@@ -133,8 +134,9 @@ def _pick(text: dict[str, str] | None, lang: str) -> str:
     return (text or {}).get(lang) or (text or {}).get("en", "")
 
 
-def _policy(report: Report, pack: Pack, lang: str) -> None:
-    policy, blank = pack.policy, t("undeclared", lang)
+def add_policy(report: Report, policy: PolicySpec, theory: TheoryOfChange, lang: str) -> None:
+    """The policy as declared, and how it is expected to work. Also used by a protocol, before any data."""
+    blank = t("undeclared", lang)
     report.add(Heading(t("h_policy", lang)))
     title, summary = _pick(policy.title, lang), _pick(policy.summary, lang)
     if title or summary:
@@ -160,7 +162,6 @@ def _policy(report: Report, pack: Pack, lang: str) -> None:
         rows.append([t("events", lang), "; ".join(f"{e.date}: {_pick(e.text, lang)}"
                                                   for e in policy.concurrent_events)])
     report.add(Table([t("item", lang), t("said", lang)], rows))
-    theory = pack.evaluation.theory_of_change
     if not theory.nodes:
         return
     said = {node.id: _pick(node.text, lang) for node in theory.nodes}
@@ -376,6 +377,7 @@ def _methods(report: Report, bundle: ExportBundle, specs: dict[str, Any], lang: 
 def build_by_question(builder: Any, pack: Pack, lang: str) -> Report:
     """The report of a study with questions. `builder` holds the sections that phase 1 wrote."""
     from polisight.methods.registry import load_registry
+    from polisight.planning.since import add_since
 
     report: Report = builder.report
     bundle: ExportBundle = builder.bundle
@@ -390,8 +392,9 @@ def build_by_question(builder: Any, pack: Pack, lang: str) -> Report:
     texts_of = readings_of(answers, bundle.findings, bundle.limits, pack, bundle.run_dir, lang,
                            candidates=True)
     _summary(report, answers, texts_of, lang)
-    _policy(report, pack, lang)
+    add_policy(report, pack.policy, pack.evaluation.theory_of_change, lang)
     _matrix(report, pack, answers, names, lang)
+    add_since(report, bundle.run_dir, names, pack.privacy.min_cell, lang)
     _results(report, bundle, pack, answers, texts_of, names, lang)
     _unanswered(report, answers, lang)
     builder.texts()

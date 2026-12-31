@@ -161,6 +161,19 @@ class RecommendationEvent(Base):
     note: Mapped[str] = mapped_column(Text, default="")
 
 
+class Protocol(Base):
+    """A sealed protocol of a study that was planned before its data. An amendment is another row."""
+
+    __tablename__ = "protocols"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    draft_id: Mapped[int] = mapped_column()                 # of a study draft; kept if the draft is deleted
+    number: Mapped[int] = mapped_column()
+    hash: Mapped[str] = mapped_column(String(64))
+    sealed: Mapped[str] = mapped_column(Text)               # content and seal (JSON)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
 def _append_only(table: type[Base], what: str) -> None:
     """The rows of a table cannot be rewritten through the application's own connection."""
     name = table.__tablename__
@@ -179,15 +192,17 @@ def _append_only(table: type[Base], what: str) -> None:
 _append_only(AuditEvent, "the audit log")
 _append_only(Recommendation, "the list of recommendations")
 _append_only(RecommendationEvent, "the history of recommendations")
+_append_only(Protocol, "the list of protocols")
 
 
 # Version of the tables. A change of a table adds an entry to MIGRATIONS (the SQL statements
 # that bring version N-1 to version N) and raises SCHEMA_VERSION.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA_KEY = "schema_version"
-# Version 2 adds the two tables of recommendations, version 3 the drafts of studies. New tables are created
-# when the database is opened, before these statements: a step that only adds tables has none.
-MIGRATIONS: dict[int, list[str]] = {2: [], 3: []}
+# Version 2 adds the two tables of recommendations, version 3 the drafts of studies, version 4 the protocols.
+# New tables are created when the database is opened, before these statements: a step that only adds tables
+# has none.
+MIGRATIONS: dict[int, list[str]] = {2: [], 3: [], 4: []}
 
 
 class SchemaError(RuntimeError):

@@ -33,6 +33,7 @@ from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
 from polisight.api.drafts import add_drafts
 from polisight.api.personal import add_personal
+from polisight.api.planning import add_planning
 from polisight.api.plans import add_plans
 from polisight.api.readings import add_readings
 from polisight.api.study_views import Tools, add_study_views
@@ -791,6 +792,7 @@ def create_app(settings: Settings) -> FastAPI:
     add_study_views(app, tools)
     add_readings(app, tools)
     add_drafts(app, tools)
+    add_planning(app, tools)
     add_texts(app, tools)
     add_plans(app, tools)
     add_personal(app, tools, settings.instance, sign_in)

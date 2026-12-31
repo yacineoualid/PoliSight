@@ -206,21 +206,26 @@ def read_lock(path: Path) -> LockedPlan:
 
 def diff_plans(old: Plan, new: Plan) -> list[str]:
     """What changed between two plans, one line per entry."""
-    lines = []
-    before = {(e.question, e.method): e for e in old.entries}
-    after = {(e.question, e.method): e for e in new.entries}
+    return [f"{what:8s} {key[0]} / {key[1]}{': ' + ', '.join(fields) if fields else ''}"
+            for what, key, fields in diff_entries(old.entries, new.entries)]
+
+
+def diff_entries(old: list[PlanEntry], new: list[PlanEntry]) -> list[tuple[str, tuple[str, str], list[str]]]:
+    """Entries added, removed or changed, with the fields that differ."""
+    found: list[tuple[str, tuple[str, str], list[str]]] = []
+    before = {(e.question, e.method): e for e in old}
+    after = {(e.question, e.method): e for e in new}
     for key in sorted(set(before) | set(after)):
-        label = f"{key[0]} / {key[1]}"
         if key not in after:
-            lines.append(f"removed  {label}")
+            found.append(("removed", key, []))
         elif key not in before:
-            lines.append(f"added    {label}")
+            found.append(("added", key, []))
         else:
             a, b = before[key].model_dump(), after[key].model_dump()
             changed = sorted(name for name in a if a[name] != b[name])
             if changed:
-                lines.append(f"changed  {label}: {', '.join(changed)}")
-    return lines
+                found.append(("changed", key, changed))
+    return found
 
 
 def attach_lock(run_dir: Path, locked: LockedPlan) -> None:

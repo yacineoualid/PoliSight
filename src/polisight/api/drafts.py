@@ -30,7 +30,7 @@ from polisight.llm.client import Client
 from polisight.llm.setup import ROLES as SHAPE_ROLES
 from polisight.llm.setup import suggest_columns
 from polisight.prep.ops import _REGISTRY as OPERATIONS
-from polisight.store.db import Study, StudyDraft, User, now
+from polisight.store.db import Protocol, Study, StudyDraft, User, now
 
 CHUNK, MAX_CONTENT = 1 << 20, 2_000_000
 
@@ -110,6 +110,7 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
         with db.session() as session:
             found = list(session.scalars(select(StudyDraft).order_by(StudyDraft.id)))
         return [{"id": d.id, "title": d.title, "created_by": d.created_by, "study": d.study_id,
+                 "planning": "planning" in json.loads(d.content),
                  "updated_at": d.updated_at.isoformat(timespec="seconds")} for d in found]
 
     @app.post("/api/drafts")
@@ -146,6 +147,9 @@ def add_drafts(app: FastAPI, tools: Tools) -> None:
         """A draft that became a study keeps its files: the runs of the study read them."""
         if get(number).study_id is not None:
             raise HTTPException(400, "this draft became a study: its files are still needed")
+        with db.session() as session:
+            if session.scalar(select(Protocol).where(Protocol.draft_id == number).limit(1)) is not None:
+                raise HTTPException(400, "a protocol was sealed from this draft: it is kept")
         shutil.rmtree(folder(number), ignore_errors=True)
         with db.session() as session:
             session.delete(session.get(StudyDraft, number))

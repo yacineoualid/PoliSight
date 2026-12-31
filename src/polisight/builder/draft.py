@@ -104,6 +104,7 @@ class Draft(_Model):
     names: str = ""  # a file with one name per line, removed from the contributions
     evaluation: dict[str, Any] = {}
     economics: dict[str, Any] = {}  # discount rate and worth of a result, each with its source
+    planning: dict[str, Any] = {}  # what was expected before the data (`polisight.planning`): not in the pack
     min_cell: int = Field(default=MIN_CELL_FLOOR, ge=MIN_CELL_FLOOR, le=100)
 
     @model_validator(mode="after")

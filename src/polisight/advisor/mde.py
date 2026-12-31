@@ -237,7 +237,7 @@ def minimum_detectable_effect(
             rd_inputs["jump_in_share_treated"] = jump
         return _result(value, sd, "", basis, rd_inputs)
     deff = 1.0
-    inputs = {"treated": facts.n_treated, "comparison": facts.n_comparison}
+    inputs: dict[str, Any] = {"treated": facts.n_treated, "comparison": facts.n_comparison}
     if cluster and cluster in table.columns:
         sizes = table[cluster].value_counts()
         icc = intra_cluster_correlation(table[column], table[cluster])
