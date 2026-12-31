@@ -5,6 +5,11 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+## 0.3.0 (2027-01-01)
+
+`docs/RELEASE_NOTES.md` says in one page what is new and what is not verified yet. The database does not change:
+version 0.2.0 still opens a folder that this one has used.
+
 ### Finding one's way in a study
 
 - Changed: the pages of a study are in a menu on the left, in the order of the work: *Prepare*, *Results*, *Conclude*.
@@ -16,7 +21,9 @@ Changelog; versions follow semantic versioning.
 - Changed: a demonstration is named after its policy, in the language of the page.
 - Changed: tables, columns, checks, kinds of findings and reports have names in both languages. They showed words of the
   engine, in English.
-- Changed: the button that locks a plan stays in sight, and the menu folds on a narrow screen.
+- Changed: the secondary outcomes of a plan are shown by their name, and the button that locks it stays in sight. The
+  menu folds on a narrow screen.
+- Changed: the first screen offers a demonstration before anything else, and the shortest study first.
 - Fixed: the list of studies did not count the results of the plan.
 
 ### What a French reader sees
@@ -31,6 +38,7 @@ Changelog; versions follow semantic versioning.
 - The files of a run do not change, only what is displayed: the pages of a study already made are in French too. A
   report already written stays as it is.
 - What a person, a document or the study wrote is shown as it was written: "article 3.2" is not a figure.
+- Changed: `tools/smoke_upgrade.py` expects the old version to refuse the folder only when the database changed.
 
 ## 0.2.0 (2026-12-31)
 

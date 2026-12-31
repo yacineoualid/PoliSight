@@ -72,7 +72,7 @@ export function Demonstration({ onDone }: { onDone: () => void }) {
       <div className="actions">
         <select aria-label={t("studyPack")} value={pack} onChange={(e) => setPack(e.target.value)}>
           {packs.map((one) => <option key={one.id} value={one.id}>{pick(one.title)}</option>)}</select>
-        <button type="button" disabled={job !== null || packs.length === 0} onClick={start} data-testid="add-demonstration">{t("addDemonstration")}</button>
+        <button type="button" className="primary" disabled={job !== null || packs.length === 0} onClick={start} data-testid="add-demonstration">{t("addDemonstration")}</button>
       </div>
     </section>
   );

@@ -83,7 +83,7 @@ cd web && npm ci && npm run build && cd ..
 ```
 
 ```bash
-python tools/build_offline_bundle.py --out dist-offline --version 0.2.0
+python tools/build_offline_bundle.py --out dist-offline --version 0.3.0
 ```
 
 Transportez `dist-offline/` jusqu'au serveur sur un support autorisé. Sur le
@@ -101,7 +101,7 @@ Suivez ensuite la section 2 à partir de l'étape du mot de passe, dans le
 répertoire du lot, avec la version de l'image et sans `--build` :
 
 ```bash
-POLISIGHT_VERSION=0.2.0 docker compose up -d
+POLISIGHT_VERSION=0.3.0 docker compose up -d
 ```
 
 Le lot contient les deux images de conteneur, les paquets Python verrouillés,

@@ -2,8 +2,6 @@
 
 [English](RELEASE_NOTES.md)
 
-*Brouillon : cette version n'est pas encore publiée.*
-
 PoliSight évalue une politique publique avec les données que vous détenez, sur votre ordinateur ou sur le serveur de
 votre organisation. Vos données y restent. Il aide aussi avant qu'il y ait des données.
 
@@ -41,7 +39,7 @@ accompagnent PoliSight, pour l'essayer.
 
 | Pour | Fichier | Guide |
 |---|---|---|
-| Une personne, sous Windows 10 ou 11 | `PoliSight-0.3.0-windows-x64.exe` (78 Mo ; 365 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.fr.md) |
+| Une personne, sous Windows 10 ou 11 | `PoliSight-0.3.0-windows-x64.exe` (79 Mo ; 365 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.fr.md) |
 | Une personne, sur un Mac ou sous Linux | `polisight-0.3.0-py3-none-any.whl`, avec Python 3.11 à 3.13 | [Le même guide, dernière section](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.fr.md) |
 | Une organisation, sur son serveur | le code source de cette version, avec Docker Compose | [Guide de l'administrateur](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/ADMIN_GUIDE.fr.md) |
 
@@ -82,21 +80,23 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
 - **PoliSight ne déplace pas une étude** d'un ordinateur vers un serveur : elle y est recréée à partir de ses
   fichiers.
 - **Rien ne se met à jour tout seul.** Une nouvelle version est un nouveau programme d'installation. Vos études sont
-  conservées : cela a été essayé depuis la version 0.1.0. Copiez votre dossier avant, car la 0.1.0 ne l'ouvre plus
-  ensuite.
+  conservées : cela a été essayé depuis les versions 0.1.0 et 0.2.0. Si vous venez de la 0.1.0, copiez votre dossier
+  avant, car elle ne l'ouvre plus ensuite.
 
 ## Pas encore vérifié
 
-- L'auteur a installé la version 0.2.0 et Gemma 4 E4B sur son propre PC, et les deux ont fonctionné. Personne d'autre ne
-  l'a encore rapporté, et aucune durée n'a été notée. Les autres essais du programme d'installation sont automatiques,
-  sous Windows, du premier démarrage au rapport.
+- Seuls des tests automatiques ont installé cette version, sous Windows, du premier démarrage au rapport. L'auteur a
+  installé la précédente, la 0.2.0, avec Gemma 4 E4B sur son propre PC, et les deux ont fonctionné. Aucune durée n'a
+  été notée.
 - La méthode de la thèse donne les mêmes résultats que son script d'origine sur des données inventées. La comparaison
   sur les données réelles reste à faire par l'auteur.
-- Aucun évaluateur n'a utilisé ce que la version 0.2.0 a apporté : la préparation avant les données, les éléments sur
-  la théorie du changement, la relecture depuis un autre ordinateur, les fichiers d'autres outils. Aucun fichier de Stata, de SPSS ou Parquet d'un
-  office statistique n'a été lu : seulement des fichiers écrits pour les tests. Une relecture a été échangée entre deux
-  installations, pas entre deux personnes.
-- Les mots de « Comment elle agit » et les titres du protocole attendent la lecture de l'auteur.
+- Aucun évaluateur ne nous a encore dit ce qu'il pense de PoliSight : ni de ce que la version 0.2.0 a apporté (la
+  préparation avant les données, les éléments sur la théorie du changement, la relecture depuis un autre ordinateur,
+  les fichiers d'autres outils), ni du menu et de la prochaine étape de celle-ci. Aucun fichier de Stata, de SPSS ou
+  Parquet d'un office statistique n'a été lu : seulement des fichiers écrits pour les tests. Une relecture a été
+  échangée entre deux installations, pas entre deux personnes.
+- Les mots de « Comment elle agit », les titres du protocole et le français des contrôles et du journal attendent la
+  lecture de l'auteur. Les messages d'erreur sont en anglais.
 - L'installation sur un serveur a été testée en intégration continue, pas dans une organisation.
 - Aucun grand modèle de langue n'a été essayé.
 

@@ -14,12 +14,13 @@ const variablesOf = (options: PlanOptions, dataset: string, roles?: string[]): s
   Object.entries(options.datasets[dataset]?.roles ?? {}).filter(([role]) => !roles || roles.includes(role))
     .flatMap(([, value]) => value);
 
-function Several({ label, all, chosen, onChange }: { label: string; all: string[]; chosen: string[]; onChange: (next: string[]) => void }) {
+function Several({ label, all, chosen, onChange, said }:
+  { label: string; all: string[]; chosen: string[]; onChange: (next: string[]) => void; said?: (name: string) => string }) {
   if (all.length === 0) return null;
   return (
     <fieldset><legend>{label}</legend><div className="checks">{all.map((name) => (
       <label key={name}><input type="checkbox" checked={chosen.includes(name)}
-        onChange={() => onChange(chosen.includes(name) ? chosen.filter((x) => x !== name) : [...chosen, name])} />{name}</label>))}</div></fieldset>
+        onChange={() => onChange(chosen.includes(name) ? chosen.filter((x) => x !== name) : [...chosen, name])} />{said?.(name) || name}</label>))}</div></fieldset>
   );
 }
 
@@ -153,7 +154,7 @@ function Entry({ entry, options, onChange, onRemove }:
         <label>{t("primaryOutcome")}
           <select value={entry.primary_outcome ?? ""} onChange={(e) => patch({ primary_outcome: e.target.value || null })}>
             <option value="">{t("noneChosen")}</option>{outcomes.map((o) => <option key={o.id} value={o.id}>{pick(o.label)}</option>)}</select></label>
-        <Several label={t("secondaryOutcomes")} all={outcomes.map((o) => o.id).filter((id) => id !== entry.primary_outcome)}
+        <Several label={t("secondaryOutcomes")} said={(id) => pick(outcomes.find((o) => o.id === id)?.label)} all={outcomes.map((o) => o.id).filter((id) => id !== entry.primary_outcome)}
           chosen={entry.secondary_outcomes ?? []} onChange={(secondary_outcomes) => patch({ secondary_outcomes })} />
         {method.family === "impact" && <Several label={t("subgroups")} all={options.datasets[entry.dataset]?.groups ?? []}
           chosen={entry.subgroups ?? []} onChange={(subgroups) => patch({ subgroups })} />}

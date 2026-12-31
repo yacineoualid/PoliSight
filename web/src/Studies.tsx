@@ -169,6 +169,7 @@ export function Studies({ me }: { me: Me }) {
   const { t } = useI18n();
   const [studies, reload] = useLoad(api.studies, []);
   const [creating, setCreating] = useState(false);
+  const request = me.personal && can(me, "reviewer") ? <OpenReview /> : null;
   return (
     <>
       <div className="page-head">
@@ -178,11 +179,11 @@ export function Studies({ me }: { me: Me }) {
       </div>
       {creating && <div className="horizons"><GuidedStudy /><NewStudy onDone={() => { setCreating(false); reload(); }} /></div>}
       {can(me, "analyst") && <Drafts />}
-      {me.personal && can(me, "reviewer") && <OpenReview />}
       <Async value={studies}>{(list) => list.length === 0
-        ? <><p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p>
-            {me.role === "evaluator" && <Demonstration onDone={reload} />}</>
-        : <>{list.map((study) => <StudyCard key={study.id} study={study} me={me} reload={reload} />)}</>}
+        ? <>{me.role === "evaluator" && <Demonstration onDone={reload} />}
+            {request}
+            <p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p></>
+        : <>{request}{list.map((study) => <StudyCard key={study.id} study={study} me={me} reload={reload} />)}</>}
       </Async>
     </>
   );

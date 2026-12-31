@@ -364,7 +364,7 @@ The README of a pack gives its commands, from synthetic data to a report.
 
 Windows 10 or 11, 8 GB of memory, 2 GB of free disk. No administrator rights, no Python.
 
-1. Get the installer, `PoliSight-0.2.0-windows-x64.exe`, from the
+1. Get the installer, `PoliSight-0.3.0-windows-x64.exe`, from the
    [page of releases](https://github.com/yacineoualid/PoliSight/releases).
 2. Open it. Windows may warn that it does not know the publisher: the guide says how to check the file
    first.
@@ -545,7 +545,7 @@ Each promise is a test that runs on every change.
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |
 | Dependencies and licences | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | |
 | Where the work stands | [PROGRESS.md](docs/PROGRESS.md) | |
-| Release notes of the next version, in draft | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
+| Release notes | [RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | [RELEASE_NOTES.fr.md](docs/RELEASE_NOTES.fr.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) | |
 
 ## Status
@@ -553,14 +553,13 @@ Each promise is a test that runs on every change.
 The four phases are built: the method of the thesis, the toolbox for evaluation, the texts by question with the
 personal computer and the local model, then what evaluators do before and after an analysis (planning, how a policy
 works, a review from another computer, the files of other tools). Everything is tested on synthetic data, on Linux
-and on Windows. Version `0.2.0` holds all of it. Four checks have not been made yet:
+and on Windows. Version `0.3.0` holds all of it. Four checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of other people: so far the author alone installed version `0.2.0`
   and Gemma 4 E4B on their own PC, and both worked;
 - the language layer with a large model on a server: so far it was tried with two light ones;
-- what version `0.2.0` brought in the hands of evaluators, with their own files of Stata or SPSS and a colleague of
-  theirs.
+- the whole in the hands of evaluators, with their own files of Stata or SPSS and a colleague of theirs.
 
 `docs/PROGRESS.md` says where the work stands. The four specifications are `docs/SPEC.md`,
 `docs/SPEC_PHASE2.md`, `docs/SPEC_PHASE3.md` and `docs/SPEC_PHASE4.md`.
