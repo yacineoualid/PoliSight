@@ -19,6 +19,19 @@ Changelog; versions follow semantic versioning.
 - Changed: the button that locks a plan stays in sight, and the menu folds on a narrow screen.
 - Fixed: the list of studies did not count the results of the plan.
 
+### What a French reader sees
+
+- Fixed: figures take a comma in French, in the findings, the reports, their tables and their drawings ("1,713"). They
+  had a point.
+- Changed: the details of the checks, the names of the figures, the questions to the expert, the limits of a finding,
+  the journal of preparation and the comparison of two runs are in French. They were in English.
+- Added: the French of every text of the five invented demonstrations. Their currency is called "florins" in both
+  languages.
+- Changed: the description of a file in a study pack can be given in each language.
+- The files of a run do not change, only what is displayed: the pages of a study already made are in French too. A
+  report already written stays as it is.
+- What a person, a document or the study wrote is shown as it was written: "article 3.2" is not a figure.
+
 ## 0.2.0 (2026-12-31)
 
 `docs/RELEASE_NOTES.md` says in one page what is new and what is not verified yet.

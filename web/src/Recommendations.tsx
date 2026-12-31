@@ -48,8 +48,8 @@ function FollowedCard({ item, statuses, reload }: { item: Followed; statuses: st
       <p lang={item.language}>{item.text}</p>
       {item.lost.length > 0 && <p className="banner" data-testid="lost">{t("basisLost", { list: item.lost.join(", ") })}</p>}
       <p className="muted small">
-        {t("cites")}: <a href={`#/runs/${item.run}/findings`}>{item.rests_on.join(", ")}</a>
-        {item.owner && <> · {t("owner")}: {item.owner}</>}{item.due && <> · {t("due")}: {day(item.due)}</>}</p>
+        {t("cites")}{t("colon")}<a href={`#/runs/${item.run}/findings`}>{item.rests_on.join(", ")}</a>
+        {item.owner && <> · {t("owner")}{t("colon")}{item.owner}</>}{item.due && <> · {t("due")}{t("colon")}{day(item.due)}</>}</p>
       <details>
         <summary>{t("history")} ({item.history.length})</summary>
         <ul className="plain" data-testid="history">{item.history.map((event, index) => (

@@ -6,7 +6,7 @@
 
 schema_version: 2
 id: clean_air_regulation
-version: 1.0.0
+version: 1.0.1
 title:
   en: Clean-air regulation in selected districts (fictional)
   fr: Réglementation de la qualité de l'air dans certains districts (fictif)
@@ -20,30 +20,34 @@ policy:
     en: >-
       From January 2021, vehicles above an emission class may not circulate on weekdays in the
       districts listed by decree. Other districts are not covered.
+    fr: >-
+      Depuis janvier 2021, les véhicules au-delà d'une classe d'émission ne peuvent pas
+      circuler en semaine dans les districts désignés par décret. Les autres districts ne sont
+      pas concernés.
   kind: regulation
   applies_to:
     level: place
     entity: {id: district, label: {en: district, fr: district}}
     eligibility:
-      text: {en: Districts listed in the annex of the decree}
+      text: {en: Districts listed in the annex of the decree, fr: "Districts désignés dans l'annexe du décret"}
   timing:
     announced: 2020-09-15
     start: 2021-01-01
   assignment:
     mechanism: place_based
   objectives:
-    - {id: O1, text: {en: Lower the exposure of residents to particulate matter}}
+    - {id: O1, text: {en: Lower the exposure of residents to particulate matter, fr: "Réduire l'exposition des habitants aux particules"}}
   intended_outcomes:
-    - {id: Y1, text: {en: Annual mean concentration of particulate matter falls in regulated districts},
+    - {id: Y1, text: {en: Annual mean concentration of particulate matter falls in regulated districts, fr: "La concentration moyenne annuelle de particules baisse dans les districts réglementés"},
        direction: decrease, objective: O1}
   costs:
-    currency: fictional unit
+    currency: florins
     price_year: 2021
     items:
-      - {id: c_control, label: {en: Roadside controls and signage}, kind: budget,
+      - {id: c_control, label: {en: Roadside controls and signage, fr: "Contrôles routiers et signalisation"}, kind: budget,
          by_year: {2021: 1800000, 2022: 1200000, 2023: 1200000, 2024: 1200000},
          source: {text: Budget annex of the decree (fictional)}}
-  jurisdiction: none (fictional)
+  jurisdiction: Fiction
 
 sources:
   yearbook:
@@ -65,7 +69,7 @@ sources:
 
 datasets:
   air_by_district:
-    description: Air quality by district and year
+    description: {en: Air quality by district and year, fr: "Qualité de l'air par district et par année"}
     shape: place_panel
     entity: {id: district, kind: place, label: {en: district, fr: district}}
     disclosure: public_aggregate
@@ -80,7 +84,7 @@ datasets:
       population: inhabitants
       covariate: [vehicles_per_1000]
   national_air:
-    description: National monthly mean
+    description: {en: National monthly mean, fr: "Moyenne mensuelle nationale"}
     shape: time_series
     disclosure: public_aggregate
     publication: {text: "Monthly national air-quality bulletin (fictional)"}
@@ -90,25 +94,25 @@ datasets:
       period: obs_month
       outcome: [pm10_national]
   decree_texts:
-    description: The decree and its annex
+    description: {en: The decree and its annex, fr: "Le décret et son annexe"}
     shape: document_corpus
     files: ["decree*.txt"]
 
 evaluation:
   theory_of_change:
     nodes:
-      - {id: I1, level: input, text: {en: Budget for controls and signage}}
-      - {id: A1, level: activity, text: {en: Weekday restriction on older vehicles in listed districts}}
-      - {id: P1, level: output, text: {en: Fewer older vehicles circulate in listed districts}}
-      - {id: R1, level: outcome, text: {en: Particulate concentration falls}, indicator: IND1}
-      - {id: L1, level: impact, text: {en: Fewer respiratory admissions among residents}}
+      - {id: I1, level: input, text: {en: Budget for controls and signage, fr: "Budget des contrôles et de la signalisation"}}
+      - {id: A1, level: activity, text: {en: Weekday restriction on older vehicles in listed districts, fr: "Restriction en semaine des véhicules anciens dans les districts désignés"}}
+      - {id: P1, level: output, text: {en: Fewer older vehicles circulate in listed districts, fr: "Moins de véhicules anciens circulent dans les districts désignés"}}
+      - {id: R1, level: outcome, text: {en: Particulate concentration falls, fr: "La concentration de particules baisse"}, indicator: IND1}
+      - {id: L1, level: impact, text: {en: Fewer respiratory admissions among residents, fr: "Moins d'hospitalisations respiratoires parmi les habitants"}}
     links:
       - {source: I1, target: A1}
-      - {source: A1, target: P1, assumption: {en: The restriction is enforced}}
-      - {source: P1, target: R1, assumption: {en: Traffic is a main source of particulate matter there}}
+      - {source: A1, target: P1, assumption: {en: The restriction is enforced, fr: "La restriction est appliquée"}}
+      - {source: P1, target: R1, assumption: {en: Traffic is a main source of particulate matter there, fr: "La circulation y est une source principale de particules"}}
       - {source: R1, target: L1}
     external_factors:
-      - {text: {en: Weather and heating demand vary from year to year}}
+      - {text: {en: Weather and heating demand vary from year to year, fr: "La météo et les besoins de chauffage varient d'une année à l'autre"}}
   indicators:
     - {id: IND1, label: {en: PM10 annual mean by district, fr: moyenne annuelle de PM10 par district}, dataset: air_by_district, variable: pm10_mean,
        unit: "µg/m³", direction: decrease}
@@ -118,7 +122,7 @@ evaluation:
     - id: EQ1
       criterion: coherence
       type: consistency_with_rules
-      text: {en: "What does the decree require, and of whom?"}
+      text: {en: "What does the decree require, and of whom?", fr: "Qu'exige le décret, et de qui ?"}
     - id: EQ2
       criterion: effectiveness
       type: effect_on_outcome
@@ -130,7 +134,7 @@ evaluation:
     - id: EQ3
       criterion: relevance
       type: reach_and_structure
-      text: {en: "Which vehicle owners does the restriction reach?"}
+      text: {en: "Which vehicle owners does the restriction reach?", fr: "Quels propriétaires de véhicules la restriction touche-t-elle ?"}
     - id: EQ4
       criterion: effectiveness
       type: effect_on_outcome

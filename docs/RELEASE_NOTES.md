@@ -13,6 +13,8 @@ data stay there. It also helps before there are any data.
   do now, on every page: lock the plan, review, sign off, read the reports.
 - **See where a study stands.** The overview shows what is done, what the study asks, and how far each answer is.
 - **Read names, not codes.** Tables, columns, checks and reports have names in English and in French.
+- **Read French as French is written.** Figures take a comma, and what was still in English is translated, in the
+  demonstrations too. The pages of a study already made are read this way; a report already written does not change.
 
 ## What you can do with it
 

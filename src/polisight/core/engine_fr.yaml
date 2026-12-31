@@ -1,0 +1,393 @@
+# What the engine writes in English in its files, in French for a reader: sentences of the checks, of the journal of
+# preparation, questions to the expert, and names of statistics. The files of a run keep the English: only what is
+# displayed is put in French (src/polisight/core/french.py). `{x}` stands for a figure or a name, kept as it is.
+# A proposal until the author has read it. A sentence of the engine without its French fails tests/test_french.py.
+
+sentences:
+  # ---- checks of a finding: groups of units
+  - ["mean silhouette {n}", "silhouette moyenne {n}"]
+  - ["smallest segment has at least {n} units", "le plus petit segment compte au moins {n} unités"]
+  - ["a segment is under the minimum cell", "un segment est sous l'effectif minimal"]
+  - ["stability under resampling {a} ± {b} (threshold {c})", "stabilité au rééchantillonnage {a} ± {b} (seuil {c})"]
+  - ["agreement between methods: {pairs}", "accord entre les méthodes : {pairs}"]
+  - ["k={a}: stability {b} ± {c}; the retained k={d} has {e} ± {f}",
+     "k = {a} : stabilité {b} ± {c} ; le k retenu, {d}, a {e} ± {f}"]
+  - ["segments without a distinguishing trait: {names}", "segments sans trait distinctif : {names}"]
+  - ["every segment departs from the population on at least one original variable",
+     "chaque segment s'écarte de la population sur au moins une variable d'origine"]
+  - ["two-of-three concordance; sensitivity band {a} to {b}",
+     "accord de deux détecteurs sur trois ; de {a} à {b} selon le réglage"]
+  - ["the cohort is a variable of the segmentation space; see the cohort diagnostic",
+     "la cohorte est une variable de la segmentation ; voir le diagnostic des cohortes"]
+  - ["rank correlation with cohort {n} over complete cohorts",
+     "corrélation de rang avec la cohorte {n}, sur les cohortes complètes"]
+  - ["descriptive statistic", "statistique descriptive"]
+  - ["computed on {n} units", "calculé sur {n} unités"]
+  - ["computed on fewer units than the minimum cell", "calculé sur moins d'unités que l'effectif minimal"]
+  - ["read on original variables", "lu sur les variables d'origine"]
+  - ["no diagnostic feeds this filter", "aucun diagnostic n'alimente ce filtre"]
+  # ---- checks of an effect
+  - ["at least {n} units in each group", "au moins {n} unités dans chaque groupe"]
+  - ["treated places: {a}, comparison places: {b}", "lieux traités : {a}, lieux de comparaison : {b}"]
+  - ["periods after: {a}, periods before: {b}", "périodes après : {a}, périodes avant : {b}"]
+  - ["estimand, population and period are stated", "la grandeur estimée, la population et la période sont énoncées"]
+  - ["the effect is in the unit of the outcome", "l'effet est dans l'unité du résultat"]
+  - ["inference: robust standard errors", "inférence : erreurs types robustes"]
+  - ["inference: heteroskedasticity-robust standard errors (HC2)",
+     "inférence : erreurs types robustes à l'hétéroscédasticité (HC2)"]
+  - ["inference: cluster-robust standard errors", "inférence : erreurs types robustes par grappes"]
+  - ["inference: cluster-robust standard errors, corrected for few clusters by cohort",
+     "inférence : erreurs types robustes par grappes, corrigées pour le faible nombre de grappes par cohorte"]
+  - ["inference: wild cluster bootstrap, {a} draws, {b} clusters",
+     "inférence : bootstrap sauvage par grappes, {a} tirages, {b} grappes"]
+  - ["inference: randomisation test, {n} draws", "inférence : test de randomisation, {n} tirages"]
+  - ["inference: placebo test over {n} untreated places", "inférence : test placebo sur {n} lieux non traités"]
+  - ["inference: placebo test, {a} draws of {b} places among {c}",
+     "inférence : test placebo, {a} tirages de {b} lieux parmi {c}"]
+  - ["inference: robust bias-corrected interval, local quadratic at the same bandwidth",
+     "inférence : intervalle robuste corrigé du biais, ajustement quadratique local sur la même fenêtre"]
+  - ["inference: autoregressive errors, averaged over the strength of the autocorrelation",
+     "inférence : erreurs autorégressives, en moyenne sur les forces possibles de l'autocorrélation"]
+  # ---- checks of costs, simulations, documents and contributions
+  - ["the effect comes from an accepted impact finding", "l'effet vient d'un constat d'effet accepté"]
+  - ["the effect is a labelled assumption", "l'effet est une hypothèse, signalée comme telle"]
+  - ["price year, discount rate, horizon and perspective are stated",
+     "l'année des prix, le taux d'actualisation, l'horizon et le point de vue sont énoncés"]
+  - ["every variable of both rules is recorded", "chaque variable des deux règles est enregistrée"]
+  - ["the range of the cost reflects the uncertainty of the take-up",
+     "la fourchette du coût traduit l'incertitude sur le recours"]
+  - ["the range of the cost reflects the uncertainty of the take-up and the sampling error",
+     "la fourchette du coût traduit l'incertitude sur le recours et l'erreur d'échantillonnage"]
+  - ["counts under each rule, without an uncertain input", "effectifs sous chaque règle, sans donnée incertaine"]
+  - ["static: no behavioural response, said in the statement",
+     "statique : aucune réaction des personnes, ce que l'énoncé précise"]
+  - ["{n} quotes, each found word for word in the passage it cites",
+     "{n} citations, chacune retrouvée mot pour mot dans le passage cité"]
+  - ["a claim read by a model: the reviewer compares it with the words quoted",
+     "une affirmation lue par un modèle : le relecteur la compare aux mots cités"]
+  - ["the passage is shown with its document and its place", "le passage est montré avec son document et sa place"]
+  - ["the code is defined in a codebook that a person approved",
+     "le code est défini dans une grille de codage qu'une personne a approuvée"]
+  - ["agreement not assessed: a person coded {a} contributions, {b} are needed",
+     "accord non évalué : une personne a codé {a} contributions, il en faut {b}"]
+  - ["agreement not assessed: the code is too rare in the sample (under {n} contributions)",
+     "accord non évalué : le code est trop rare dans l'échantillon (moins de {n} contributions)"]
+  # ---- questions to the expert
+  - ["Do these segments correspond to profiles you recognise in the field?",
+     "Ces segments correspondent-ils à des profils que vous reconnaissez sur le terrain ?"]
+  - ["What name would you give to each segment?", "Quel nom donneriez-vous à chaque segment ?"]
+  - ["Does the profile of {name} match firms or people you know?",
+     "Le profil de {name} correspond-il à des entreprises ou à des personnes que vous connaissez ?"]
+  - ["Which of the traits of the atypical profile call for a file review?",
+     "Quels traits du profil atypique appellent un examen des dossiers ?"]
+  - ["Does this shift match a change in the applicants or in the selection?",
+     "Cette évolution correspond-elle à un changement des candidats ou de la sélection ?"]
+  - ["Is this difference in exposure known, and is it intended?",
+     "Cette différence d'exposition est-elle connue, et est-elle voulue ?"]
+  - ["What name would you give to each topic?", "Quel nom donneriez-vous à chaque thème ?"]
+  - ["Which topics does the official nomenclature fail to capture?",
+     "Quels thèmes la nomenclature officielle ne saisit-elle pas ?"]
+  # ---- comparison of two runs
+  - ["Segments are numbered independently in each run: compare compositions through the agreement index, not segment by segment, unless the agreement is high.",
+     "Les segments sont numérotés séparément dans chaque exécution : comparez les compositions par l'indice d'accord, non segment par segment, sauf si l'accord est élevé."]
+  - ["a run has no retained segmentation", "une des exécutions n'a pas de segmentation retenue"]
+  - ["a group of units is below the minimum cell", "un groupe d'unités est sous l'effectif minimal"]
+  - ["vaults not provided", "l'accord se calcule avec le coffre, réservé aux analystes"]
+  # ---- journal of preparation
+  - ["values that the file declares as missing became missing",
+     "valeurs que le fichier déclare manquantes, rendues manquantes"]
+  - ["codes replaced by their label; codes with a label left among numbers",
+     "codes remplacés par leur libellé ; codes à libellé restés parmi des nombres"]
+  - ["declared columns kept, all others dropped at ingestion",
+     "colonnes déclarées gardées, toutes les autres écartées à la lecture"]
+  - ["unnamed columns purged after counting their non-empty cells",
+     "colonnes sans nom retirées, après le compte de leurs cellules non vides"]
+  - ["empty rows dropped", "lignes vides retirées"]
+  - ["{v}: typed as number", "{v} : lue comme un nombre"]
+  - ["{v}: typed as date", "{v} : lue comme une date"]
+  - ["{v}: surrounding spaces removed", "{v} : espaces de début et de fin retirés"]
+  - ["{v}: label normalised", "{v} : libellé normalisé"]
+  - ["{v}: recoded", "{v} : recodée"]
+  - ["{a} -> {b} through {table} (version {n})", "{a} -> {b} par {table} (version {n})"]
+  - ["{v}: checked against {list} (version {n}); values outside set to missing, rows flagged",
+     "{v} : comparée à {list} (version {n}) ; valeurs hors liste rendues manquantes, lignes signalées"]
+  - ["{a} = {b} - year({c})", "{a} = {b} - année({c})"]
+  - ["{v}: values outside [{a}; {b}] set to missing", "{v} : valeurs hors de [{a} ; {b}] rendues manquantes"]
+  - ["{v}: duplicates flagged", "{v} : doublons signalés"]
+  - ["{v} gt {n}", "{v} > {n}"]
+  - ["{v} eq {n}", "{v} = {n}"]
+  - ["rows kept where {v} has the declared value", "lignes gardées où {v} a la valeur déclarée"]
+  - ["one row per {key}, last {order} kept", "une ligne par {key}, la dernière selon {order} est gardée"]
+  - ["rows counted by {key}", "lignes comptées par {key}"]
+  - ["{v}: normalised key ({profile})", "{v} : clé normalisée ({profile})"]
+  - ["{v}: exact key", "{v} : clé exacte"]
+  - ["{v}: computed on strictly positive pairs", "{v} : calculée sur les paires strictement positives"]
+  - ["{a}: indicator on {b}", "{a} : indicatrice sur {b}"]
+  - ["{v}: share of filled fields", "{v} : part des champs remplis"]
+  - ["{v}: contact details removed from free text", "{v} : coordonnées retirées du texte libre"]
+  - ["study table reduced to the whitelist; direct identifiers moved to the encrypted vault",
+     "table d'étude réduite aux colonnes autorisées ; identifiants directs déplacés dans le coffre chiffré"]
+  - ["matrix built; missing cells set to the neutral value, availability carried by indicators",
+     "matrice construite ; cellules manquantes mises à la valeur neutre, leur présence portée par des indicatrices"]
+  - ["matched and unmatched units of each link compared on profile variables",
+     "unités rapprochées et non rapprochées de chaque lien comparées sur les variables de profil"]
+  - ["space `{name}` built", "espace `{name}` construit"]
+  - ["corpus of free-text documents built", "corpus des textes libres construit"]
+  - ["link {name}: population enriched from {source}", "lien {name} : population enrichie depuis {source}"]
+  - ["link {name}: keys decided by a person", "lien {name} : clés décidées par une personne"]
+  - ["dataset `{name}` checked against its declared shape", "fichier `{name}` comparé à la forme déclarée"]
+  - ["survey `{name}` checked: respondents, weights, clusters and strata",
+     "enquête `{name}` vérifiée : répondants, poids, grappes et strates"]
+  - ["unit identifiers replaced by pseudonyms; correspondence written to the encrypted vault",
+     "identifiants des unités remplacés par des pseudonymes ; correspondance écrite dans le coffre chiffré"]
+  - ["corpus `{name}` read into the evidence library", "corpus `{name}` lu dans la bibliothèque de documents"]
+  - ["corpus `{name}` read; contact details and declared names removed",
+     "corpus `{name}` lu ; coordonnées et noms déclarés retirés"]
+  - ["corpus `{name}` located and not read: it declares no `text` column",
+     "corpus `{name}` trouvé et non lu : il ne déclare pas de colonne `text`"]
+  - ["rows of a derived aggregate that rest on fewer units than the minimum cell dropped",
+     "lignes d'un agrégat calculé reposant sur moins d'unités que l'effectif minimal, retirées"]
+  - ["places under the minimum population removed", "lieux sous la population minimale retirés"]
+  - ["indices computed for each k of the range", "indices calculés pour chaque k de la plage"]
+  - ["stability under resampling computed for candidate k", "stabilité au rééchantillonnage calculée pour les k candidats"]
+  - ["k-means, Ward and Gaussian mixture fitted at k={k}", "k-means, Ward et mélange gaussien ajustés à k = {k}"]
+  - ["quadratic methods computed on a random subsample of {n} units",
+     "méthodes quadratiques calculées sur un sous-échantillon aléatoire de {n} unités"]
+  - ["three detectors run inside each segment; two-of-three rule",
+     "trois détecteurs lancés dans chaque segment ; règle de deux sur trois"]
+  - ["language detected, topic model fitted", "langue détectée, modèle de thèmes ajusté"]
+  - ["findings written with their filters", "constats écrits avec leurs filtres"]
+  - ["claims of the answers kept by an analyst", "affirmations des réponses gardées par un analyste"]
+  - ["contributions counted by code", "contributions comptées par code"]
+  - ["comparison places kept at each rule", "lieux de comparaison gardés à chaque règle"]
+  - ["rows without every period left out of the randomisation test",
+     "lignes sans toutes les périodes écartées du test de randomisation"]
+  - ["{a} = {b}", "{a} = {b}"]
+  # ---- estimates withheld
+  - ["estimate withheld: no treated unit", "estimation non donnée : aucune unité traitée"]
+  - ["estimate withheld: fewer than {n} units in a group", "estimation non donnée : moins de {n} unités dans un groupe"]
+  - ["estimate withheld: fewer than {n} clusters", "estimation non donnée : moins de {n} grappes"]
+  - ["estimate withheld: fewer than two clusters in a group",
+     "estimation non donnée : moins de deux grappes dans un groupe"]
+  - ["estimate withheld: fewer than the minimum number of units in a group",
+     "estimation non donnée : moins d'unités que le minimum dans un groupe"]
+  - ["estimate withheld: fewer than the minimum number of units with every period",
+     "estimation non donnée : moins d'unités que le minimum ont toutes les périodes"]
+  - ["estimate withheld: fewer than the minimum number of units have comparable units",
+     "estimation non donnée : moins d'unités que le minimum ont des unités comparables"]
+  - ["estimate withheld: fewer than the minimum number of units on a side",
+     "estimation non donnée : moins d'unités que le minimum d'un côté du seuil"]
+  - ["estimate withheld: fewer than the minimum number of units inside the bandwidth on a side",
+     "estimation non donnée : moins d'unités que le minimum dans la fenêtre, d'un côté du seuil"]
+  - ["estimate withheld: fewer than the minimum number of units in the window",
+     "estimation non donnée : moins d'unités que le minimum dans la fenêtre"]
+  - ["estimate withheld: the score takes few values and units are clustered: no valid interval",
+     "estimation non donnée : le score prend peu de valeurs et les unités sont groupées, aucun intervalle n'est valide"]
+  - ["estimate withheld: too few points before or after the start",
+     "estimation non donnée : trop peu de points avant ou après le début"]
+  - ["estimate withheld: too few points for the number of terms of the model",
+     "estimation non donnée : trop peu de points pour le nombre de termes du modèle"]
+  - ["estimate withheld: too few units in cells that hold both groups",
+     "estimation non donnée : trop peu d'unités dans les cellules où les deux groupes sont présents"]
+  - ["estimate withheld: no treated place, or too few comparison places, with a complete series",
+     "estimation non donnée : aucun lieu traité, ou trop peu de lieux de comparaison, avec une série complète"]
+  - ["estimate withheld: too few periods before the start",
+     "estimation non donnée : trop peu de périodes avant le début"]
+
+# Steps and operations of the journal, by their name in the engine.
+steps:
+  anomalies: [atypical cases, cas atypiques]
+  audit: [count, compte]
+  check: [check, contrôle]
+  clean: [cleaning, nettoyage]
+  dataset: [file, fichier]
+  disclosure: [disclosure, divulgation]
+  documents: [documents, documents]
+  encode: [encoding, encodage]
+  feature: [computed variable, variable calculée]
+  findings: [findings, constats]
+  impact: [effect, effet]
+  ingest: [reading, lecture]
+  link: [match, rapprochement]
+  map: [grouping, regroupement]
+  privacy: [privacy, confidentialité]
+  segmentation: [segmentation, segmentation]
+  space: [space, espace]
+  text: [text, texte]
+  themes: [themes, thèmes]
+
+# Counts of the journal.
+counts:
+  categories: [categories, catégories]
+  codes_left: [codes left, codes restés]
+  clusters: [clusters, grappes]
+  columns: [columns, colonnes]
+  columns_after: [columns after, colonnes après]
+  columns_before: [columns before, colonnes avant]
+  columns_in_source: [columns in the file, colonnes du fichier]
+  columns_kept: [columns kept, colonnes gardées]
+  columns_replaced: [columns replaced, colonnes remplacées]
+  computable: [computable, calculables]
+  contact_details_removed: [contact details removed, coordonnées retirées]
+  contributions: [contributions, contributions]
+  count: [counted, comptées]
+  decided: [decided, décidées]
+  documents: [documents, documents]
+  duplicates: [duplicates, doublons]
+  attached: [matched by a person, rapprochées par une personne]
+  empty: [empty, vides]
+  excluded: [left out, écartées]
+  excluded_columns: [columns left out, colonnes écartées]
+  fields: [fields, champs]
+  files: [files, fichiers]
+  ghost_columns: [columns without a name, colonnes sans nom]
+  header_mode_positional: [header read by position, en-tête lu par position]
+  key_matched: [matched by key, rapprochées par la clé]
+  left_keys_missing: [without a key, sans clé]
+  matched: [matched, rapprochées]
+  min_cell: [minimum cell, effectif minimal]
+  missing_periods: [missing periods, périodes manquantes]
+  names_removed: [names removed, noms retirés]
+  names_without_key: [names without a key, noms sans clé]
+  neutralised_cells: [cells set to neutral, cellules mises au neutre]
+  neutralised_cells_in_added_variables: [cells set to neutral in added variables, cellules mises au neutre dans les variables ajoutées]
+  non_empty_cells_in_ghost_columns: [cells filled in columns without a name, cellules remplies dans les colonnes sans nom]
+  non_numeric: [not a number, non numériques]
+  out_of_bounds: [out of bounds, hors bornes]
+  out_of_list: [outside the list, hors liste]
+  passages: [passages, passages]
+  pattern_count: [patterns found, motifs trouvés]
+  periods: [periods, périodes]
+  places: [places, lieux]
+  places_removed: [places removed, lieux retirés]
+  population_rows: [rows of the population, lignes de la population]
+  positive: [positive, positives]
+  removed: [removed, retirées]
+  review_queue: [to be decided by a person, à décider par une personne]
+  right_duplicated_keys_first_kept: ["repeated keys, first kept", "clés répétées, première gardée"]
+  right_keys: [keys in the other file, clés de l'autre fichier]
+  right_unmatched: [unmatched in the other file, non rapprochées dans l'autre fichier]
+  rows: [rows, lignes]
+  rows_after: [rows after, lignes après]
+  rows_before: [rows before, lignes avant]
+  rows_dropped: [rows dropped, lignes retirées]
+  rows_kept: [rows kept, lignes gardées]
+  rows_without_weight: [rows without a weight, lignes sans poids]
+  sent_to_review_queue: [sent to a person, soumises à une personne]
+  strata: [strata, strates]
+  strata_with_one_cluster: [strata with one cluster, strates d'une seule grappe]
+  treatment_reversals: [treatments that end, traitements interrompus]
+  units: [units, unités]
+  units_without_text: [units without a text, unités sans texte]
+  unmapped: [without a group, sans regroupement]
+  unmapped_set_to_default: ["without a group, set to the default", "sans regroupement, mises à la valeur par défaut"]
+  unparsable: [unreadable, illisibles]
+  unread_pages: [pages not read, pages non lues]
+  unrecognised: [not recognised, non reconnues]
+
+# Names of the figures of a finding. `diagnostic_*` takes the name of its check, and `variable:median` that of its variable.
+statistics:
+  adjusted_p_value: [adjusted p value, valeur p ajustée]
+  agreement with a person (kappa): [agreement with a person (kappa), accord avec une personne (kappa)]
+  atypical_cases: [atypical cases, cas atypiques]
+  atypical_cases_at_rate: [atypical cases at another setting, cas atypiques à un autre réglage]
+  atypical_share: [share of atypical cases, part de cas atypiques]
+  bandwidth: [width of the window, largeur de la fenêtre]
+  benefit: [benefit, avantage]
+  benefit_cost_ratio: [benefit-cost ratio, rapport avantages-coûts]
+  borderline_share: [share of borderline units, part d'unités frontalières]
+  break_even_effect: [effect at which costs are covered, effet à partir duquel les coûts sont couverts]
+  break_even_value: [value at which costs are covered, valeur à partir de laquelle les coûts sont couverts]
+  comparison_places: [comparison places, lieux de comparaison]
+  comparison_units: [comparison units, unités de comparaison]
+  comparison_units_effective: [comparison units after weighting, unités de comparaison après pondération]
+  cost: [cost, coût]
+  cost_difference: [difference in cost, différence de coût]
+  cost_now: [cost of the present rule, coût de la règle actuelle]
+  cost_per_unit: [cost per unit of outcome, coût par unité de résultat]
+  cost_then: [cost of the other rule, coût de l'autre règle]
+  coverage: [coverage, couverture]
+  cumulated_difference: [cumulated difference, écart cumulé]
+  detectable_effect: [smallest detectable effect, plus petit effet détectable]
+  documents: [documents, documents]
+  documents_in_shares: [documents counted in the shares, documents comptés dans les parts]
+  effect: [effect, effet]
+  effect_of_being_entitled: [effect of being entitled, effet du fait d'avoir droit]
+  effect_per_unit: [effect per unit reached, effet par unité atteinte]
+  entitled_now: [entitled under the present rule, ont droit avec la règle actuelle]
+  entitled_then: [entitled under the other rule, auraient droit avec l'autre règle]
+  entrants: [would enter, entreraient]
+  error_before: [error before the start, erreur avant le début]
+  estimate_bandwidth_x0.5: [estimate in a window half as wide, estimation dans une fenêtre deux fois plus étroite]
+  estimate_bandwidth_x0.75: [estimate in a window 0.75 times as wide, estimation dans une fenêtre 0.75 fois aussi large]
+  estimate_bandwidth_x1.5: [estimate in a window 1.5 times as wide, estimation dans une fenêtre 1.5 fois plus large]
+  estimate_bandwidth_x2: [estimate in a window twice as wide, estimation dans une fenêtre deux fois plus large]
+  estimate_matched: [estimate by matching, estimation par appariement]
+  estimate_regression: [estimate by regression, estimation par régression]
+  estimate_weighting: [estimate by weighting, estimation par pondération]
+  flagged_share: [share of units flagged, part d'unités signalées]
+  interval: [interval, intervalle]
+  jump_in_treatment: [jump in treatment at the threshold, saut du traitement au seuil]
+  leave_one_out: [estimate without one place, estimation sans un des lieux]
+  leavers: [would leave, sortiraient]
+  level_change: [change in level, changement de niveau]
+  mean_silhouette: [mean silhouette, silhouette moyenne]
+  modelled_documents: [documents in the model, documents dans le modèle]
+  net_present_value: [net present value, valeur actuelle nette]
+  outcome_gained: [outcome gained, résultat gagné]
+  p_value: [p value, valeur p]
+  periods_after: [periods after, périodes après]
+  periods_before: [periods before, périodes avant]
+  placebo_ratio_p_value: [p value of the placebo test, valeur p du test placebo]
+  rate: [rate, taux]
+  raw_difference: [difference without adjustment, différence sans ajustement]
+  reference_1: [first other estimate, première autre estimation]
+  reference_2: [second other estimate, deuxième autre estimation]
+  robustness_value: [robustness value, valeur de robustesse]
+  robustness_value_interval: [robustness value of the interval, valeur de robustesse de l'intervalle]
+  segment_share: [share of the segment, part du segment]
+  segments: [number of segments, nombre de segments]
+  share of contributions: [share of contributions, part des contributions]
+  share_following_the_draw: [share that followed the draw, part qui a suivi le tirage]
+  share_of_cohort: [share of the cohort, part de la cohorte]
+  share_of_stock: [share of the whole, part de l'ensemble]
+  share_positive: [simulations with a positive value, simulations où la valeur est positive]
+  share_under_threshold: [simulations under the threshold, simulations sous le seuil]
+  signal_rate: [rate of the signal, taux du signal]
+  size: [size, taille]
+  slope_change: [change in slope, changement de pente]
+  stability_ari_mean: [mean stability (ARI), stabilité moyenne (ARI)]
+  stability_ari_sd: [standard deviation of the stability, écart type de la stabilité]
+  standard_error: [standard error, erreur type]
+  strongest_recorded_entry: [strongest recorded characteristic on entry, caractéristique enregistrée la plus forte sur l'entrée]
+  strongest_recorded_outcome: [strongest recorded characteristic on the outcome, caractéristique enregistrée la plus forte sur le résultat]
+  subgroups_differ_p_value: [difference between subgroups (p value), différence entre sous-groupes (valeur p)]
+  take_up: [take-up, recours]
+  threshold: [threshold, seuil]
+  top_official_category_share: [share of the main official category, part de la première catégorie officielle]
+  topic_share: [share of the topic, part du thème]
+  treated_places: [treated places, lieux traités]
+  treated_units: [treated units, unités traitées]
+  unchanged: [entitled under both rules, ont droit avec les deux règles]
+  units_reached: [units reached, unités atteintes]
+  units_recorded: [units recorded, unités enregistrées]
+  units_undecided: [units that the rule cannot decide on, unités que la règle ne permet pas de classer]
+  value_of_one_unit: [value of one unit of outcome, valeur d'une unité de résultat]
+  vocabulary_terms: [words of the vocabulary, mots du vocabulaire]
+
+suffixes:
+  _low: [lower bound, borne basse]
+  _high: [upper bound, borne haute]
+  ":median": [median, médiane]
+  ":rate": [rate, taux]
+  ":rate_pct": [rate, taux]
+  ":share_pct": [share, part]
+
+verdicts:
+  pass: [passed, satisfait]
+  fail: [not passed, non satisfait]
+  "fail (warning)": [warning, avertissement]
+  not_applicable: [not applicable, sans objet]
+
+units:
+  percentage points: [percentage points, points de pourcentage]

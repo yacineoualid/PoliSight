@@ -5,7 +5,7 @@
 
 schema_version: 2
 id: study_grant_threshold
-version: 1.0.0
+version: 1.0.1
 title:
   en: Study grant under an income threshold (fictional)
   fr: Bourse d'études sous condition de revenu (fictif)
@@ -15,17 +15,21 @@ unit:
 seed: 42
 
 policy:
-  title: {en: Study grant for first-year students of low-income households}
+  title: {en: Study grant for first-year students of low-income households, fr: "Bourse de première année pour les étudiants de ménages à faible revenu"}
   summary:
     en: >-
       Applicants whose household income is at or below 12,000 a year are entitled to a grant for
       their first year of study. The grant must be claimed; not every entitled applicant claims it.
+    fr: >-
+      Les candidats dont le ménage a un revenu annuel de 12 000 au plus ont droit à une bourse
+      pour leur première année d'études. La bourse doit être demandée ; tous ceux qui y ont
+      droit ne la demandent pas.
   kind: tax_or_transfer
   applies_to:
     level: unit
-    entity: {id: applicant, label: {en: applicant}}
+    entity: {id: applicant, label: {en: applicant, fr: "candidat"}}
     eligibility:
-      text: {en: "Household income at or below 12,000 a year"}
+      text: {en: "Household income at or below 12,000 a year", fr: "Revenu annuel du ménage de 12 000 au plus"}
       rule: {all: [{var: household_income, op: "<=", value: 12000}]}
       amount: {kind: fixed, value: 6000}
   timing:
@@ -34,16 +38,16 @@ policy:
     mechanism: threshold
     threshold: {running_variable: household_income, cutoff: 12000, side: below, compliance: partial}
   objectives:
-    - {id: O1, text: {en: Keep students of low-income households in higher education}}
+    - {id: O1, text: {en: Keep students of low-income households in higher education, fr: "Maintenir dans l'enseignement supérieur les étudiants de ménages à faible revenu"}}
   intended_outcomes:
-    - {id: Y1, text: {en: More grant holders enrol in a second year}, direction: increase, objective: O1}
+    - {id: Y1, text: {en: More grant holders enrol in a second year, fr: "Davantage de boursiers s'inscrivent en deuxième année"}, direction: increase, objective: O1}
   costs:
-    currency: fictional unit
+    currency: florins
     price_year: 2022
     items:
-      - {id: c_grant, label: {en: Grants paid}, kind: budget, by_year: {2022: 2400000, 2023: 2500000},
+      - {id: c_grant, label: {en: Grants paid, fr: "Bourses versées"}, kind: budget, by_year: {2022: 2400000, 2023: 2500000},
          source: {text: Budget of the grant agency (fictional)}}
-  jurisdiction: none (fictional)
+  jurisdiction: Fiction
 
 population: applications
 
@@ -144,12 +148,12 @@ dictionary:
 evaluation:
   theory_of_change:
     nodes:
-      - {id: A1, level: activity, text: {en: Grant paid to entitled applicants who claim it}}
-      - {id: P1, level: output, text: {en: Lower cost of the first year for the household}}
-      - {id: R1, level: outcome, text: {en: More students enrol in a second year}, indicator: IND1}
+      - {id: A1, level: activity, text: {en: Grant paid to entitled applicants who claim it, fr: "Bourse versée aux candidats qui y ont droit et la demandent"}}
+      - {id: P1, level: output, text: {en: Lower cost of the first year for the household, fr: "Coût de la première année réduit pour le ménage"}}
+      - {id: R1, level: outcome, text: {en: More students enrol in a second year, fr: "Davantage d'étudiants s'inscrivent en deuxième année"}, indicator: IND1}
     links:
       - {source: A1, target: P1}
-      - {source: P1, target: R1, assumption: {en: Cost is a main reason for dropping out}}
+      - {source: P1, target: R1, assumption: {en: Cost is a main reason for dropping out, fr: "Le coût est une raison principale d'abandon"}}
   indicators:
     - {id: IND1, label: {en: enrolled in second year, fr: inscrit en deuxième année}, dataset: study, variable: enrolled_next_year,
        unit: share, direction: increase}
@@ -159,11 +163,11 @@ evaluation:
     - id: EQ1
       criterion: relevance
       type: reach_and_structure
-      text: {en: "Who applies for the grant, and how do applicants group?"}
+      text: {en: "Who applies for the grant, and how do applicants group?", fr: "Qui demande la bourse, et quels groupes les candidats forment-ils ?"}
     - id: EQ2
       criterion: effectiveness
       type: effect_on_outcome
-      text: {en: "Does the grant raise enrolment in a second year?"}
+      text: {en: "Does the grant raise enrolment in a second year?", fr: "La bourse augmente-t-elle les inscriptions en deuxième année ?"}
       nodes: [R1]
       primary_outcome: IND1
       secondary_outcomes: [IND2]

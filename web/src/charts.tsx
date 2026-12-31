@@ -136,7 +136,7 @@ export function StackedBars({ title, subtitle, stacks, keys, keyLabel }:
                   if (!part || part.value === null) return null;
                   const w = (part.value / 100) * plotWidth, x0 = x;
                   x += w;
-                  const label = `${stack.label} · ${keyLabel(key)}: ${num(part.value)} %`;
+                  const label = `${stack.label} · ${keyLabel(key)}${t("colon")}${num(part.value)} %`;
                   return (
                     <g key={key} onMouseMove={(e) => show(e, label)} onMouseLeave={hide}>
                       <rect x={x0 + 1} y={y} width={Math.max(0, w - 2)} height={18} fill={SERIES[i]} />
@@ -161,7 +161,7 @@ export interface EventRow { period: number; estimate: number; low: number; high:
 /** Estimate and interval by period since entry. The dashed line is entry; one series, one hue. */
 export function EventStudyChart({ title, subtitle, rows, xLabel }:
   { title: string; subtitle: string; rows: EventRow[]; xLabel: string }) {
-  const { num } = useI18n();
+  const { t, num } = useI18n();
   const [tip, show, hide] = useTip();
   const width = 640, height = 240, left = 52, right = 16, topPad = 14, bottom = 40;
   const values = [0, ...rows.flatMap((r) => [r.low, r.high])];
@@ -184,7 +184,7 @@ export function EventStudyChart({ title, subtitle, rows, xLabel }:
           <line x1={px(-0.5)} x2={px(-0.5)} y1={topPad} y2={height - bottom} className="axis" strokeDasharray="4 4" />
           {rows.map((r) => (
             <g key={r.period} onMouseLeave={hide}
-               onMouseMove={(e) => show(e, `${xLabel} ${name(r.period)}: ${num(r.estimate, 2)} (${num(r.low, 2)}; ${num(r.high, 2)})`)}>
+               onMouseMove={(e) => show(e, `${xLabel} ${name(r.period)}${t("colon")}${num(r.estimate, 2)} (${num(r.low, 2)}; ${num(r.high, 2)})`)}>
               <rect x={px(r.period) - 12} y={topPad} width={24} height={height - topPad - bottom} fill="transparent" />
               <line x1={px(r.period)} x2={px(r.period)} y1={py(r.low)} y2={py(r.high)} stroke={SERIES[0]} strokeWidth={2} />
               <circle cx={px(r.period)} cy={py(r.estimate)} r={4.5} fill={SERIES[0]} stroke="var(--surface)" strokeWidth={2} />

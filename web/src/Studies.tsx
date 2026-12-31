@@ -36,7 +36,7 @@ function NewStudy({ onDone }: { onDone: () => void }) {
           <input name="data_dir" value={dataDir} required onChange={(e) => setDataDir(e.target.value)} dir="ltr" />
           <small>{t("dataDirectoryHelp")}</small>
         </label>
-        {error && <p className="error" role="alert">{t("errorPrefix")}: {error}</p>}
+        {error && <p className="error" role="alert">{t("errorPrefix")}{t("colon")}{error}</p>}
         <div className="actions">
           <button type="submit" className="primary">{t("create")}</button>
           <button type="button" onClick={onDone}>{t("cancel")}</button>
@@ -104,7 +104,7 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
       </header>
       {job && <p className="progress" role="status" data-testid="job-progress">
         <span className="spinner" aria-hidden="true" />{tk("step_", job.step)}…</p>}
-      {error && <p className="error" role="alert">{t("runFailed")}: {error}</p>}
+      {error && <p className="error" role="alert">{t("runFailed")}{t("colon")}{error}</p>}
       {study.runs.length > 0 && (
         <div className="table-wrap">
           <table>

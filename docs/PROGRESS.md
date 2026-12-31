@@ -318,8 +318,18 @@ Finding one's way in a study (31 December 2026, after 0.2.0; asked by the author
 - `web/src/Menu.tsx`: the menu in groups, the next step on every page, the path on the overview. The menu folds under 900 pixels.
 - Names in both languages for tables, columns, checks, kinds of findings, reasons and reports. `tests/test_interface.py` reads the closed lists of the engine: a new word without its two labels fails.
 - Found on the way and fixed: the list of studies did not count the results of the plan.
-- Not done, because they change what the engine or the packs write, and so the artefacts: decimal points in the French sentences of the findings ("1.713"), the details of the checks and the journal of preparation in English, some questions and descriptions of the demonstrations in English only.
+- Left for the next pull request: decimal points in French sentences, and what was still in English.
 - The pictures of the README were taken again, except `draft.png` and `assistant.png`, which need the real model: the first shows the page before the menu.
+
+What a French reader sees (31 December 2026; asked by the author: "Correct French first")
+
+- An inventory first: the six demonstrations run from the files to the signed report, and every French text with a decimal point (115 kinds of sentence) or English words (120).
+- `src/polisight/core/french.py` and `engine_fr.yaml` (about 125 sentences, 87 names of figures, the steps and the counts of the journal). Applied where a text is displayed (routes, reports, workbook), never to the files of a run: they keep one form, which the checks on figures and the texts by question read. The words of a person, a document or the study are shown as they were written ("article 3.2"): a test on an accepted text found that the first version changed them.
+- Checked on the six studies, before against after: 1,053 statistics identical, 79 statements identical but for the comma, 4,713 figures of the French reports identical and in the same order.
+- `tests/test_french.py` reads the source: a sentence that the engine can write and that has no French fails, also when no demonstration triggers it.
+- The five invented demonstrations are written in both languages (their versions go from 1.0.0 to 1.0.1, and 1.1.0 to 1.1.1). The Algerian pack does not change.
+- Still in English: the messages of errors that come from the engine, six names of invented sources, the one objective of the Algerian pack, and names of variables (`rural_school`), which belong to the study.
+- The wording of `engine_fr.yaml` is a proposal until the author has read it.
 
 ## Waiting for the author
 
@@ -330,6 +340,8 @@ Finding one's way in a study (31 December 2026, after 0.2.0; asked by the author
 0a''. Try a review between two real computers, with a colleague and by the means that you would use (milestone 21): `docs/PERSONAL_GUIDE.md`. It was only tried here between two installations on one machine.
 
 0a'. Read the words of "How it works" (milestone 20): `docs/TEXTS_BY_QUESTION.md`, in both languages. They are a closed list, and they are evaluation practice more than software.
+
+0a''''. Read the French of `src/polisight/core/engine_fr.yaml`: one line for each sentence, the English and then the French.
 
 0a. Read the headings and the words of the protocol (milestone 19): plan an invented evaluation (`docs/USER_GUIDE.md`, "Planning an evaluation before the data"), open the document, and say which headings your funders or ministries expect and do not find. Every word is in `src/polisight/planning/wording.py`.
 

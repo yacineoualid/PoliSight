@@ -12,12 +12,13 @@ import pytest
 from docx import Document
 
 from polisight.cli import main
+from polisight.core import french
 from polisight.core.pack import Pack
 from polisight.disclosure.export import ExportBundle
 from polisight.reports import ReportError, write_reports
 from polisight.reports.build import build_report
 from polisight.reports.model import Figure, Heading, Table
-from polisight.reports.render import pdf_available, to_docx, to_html
+from polisight.reports.render import in_french, pdf_available, to_docx, to_html
 from polisight.reports.strings import LANGUAGES, REASONS_FR, STRINGS
 from tests.conftest import PACK_DIR, REPO, Run
 
@@ -123,6 +124,7 @@ def test_html_escapes_content(product_exports: ExportBundle, pack: Pack) -> None
 def test_word_report_has_the_same_tables(product_exports: ExportBundle, pack: Pack) -> None:
     for lang in LANGUAGES:
         report = build_report(product_exports, pack, lang)
+        report = in_french(report) if lang == "fr" else report           # figures with a comma, nothing else
         document = Document(str(product_exports.run_dir / "exports" / f"report_{lang}.docx"))
         assert len(document.tables) == len(report.tables())
         for written, table in zip(document.tables, report.tables(), strict=True):
@@ -131,7 +133,7 @@ def test_word_report_has_the_same_tables(product_exports: ExportBundle, pack: Pa
         paragraphs = "\n".join(p.text for p in document.paragraphs)
         assert report.title in paragraphs
         for finding in product_exports.findings[:3]:
-            assert finding["statement"]["text"][lang] in paragraphs or finding["status"] != "candidate"
+            assert french.statement(finding)[lang] in paragraphs or finding["status"] != "candidate"
         assert to_docx(report) == to_docx(report)  # same bytes on every run
         with zipfile.ZipFile(product_exports.run_dir / "exports" / f"report_{lang}.docx") as archive:
             assert {info.date_time for info in archive.infolist()} == {(1980, 1, 1, 0, 0, 0)}

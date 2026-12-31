@@ -10,6 +10,7 @@ import json
 from typing import Any
 
 from polisight.core.evaluation import LEVELS, TheoryOfChange
+from polisight.core.french import words_of_others
 from polisight.core.pack import Pack
 from polisight.core.policy import PolicySpec
 from polisight.core.rules import describe
@@ -187,6 +188,11 @@ def add_policy(report: Report, policy: PolicySpec, theory: TheoryOfChange | None
                    Bullets([_pick(item.text, lang) for item in theory.external_factors]))
 
 
+def _described(pack: Pack, dataset: str, lang: str) -> str:
+    said = pack.datasets[dataset].description
+    return (_pick(said, lang) if isinstance(said, dict) else said) or dataset
+
+
 def _indicator(pack: Pack, name: str, lang: str) -> str:
     indicator = pack.evaluation.indicator(name)
     unit = _pick(indicator.unit_label, lang) or indicator.unit
@@ -230,6 +236,8 @@ def _text(report: Report, reading: dict[str, Any], lang: str) -> None:
             "note"))
     elif any(s["id"] == "brief" for s in sections):
         report.add(Paragraph(t("written", lang), "note"))
+    report.kept += words_of_others([s.get("claims") for s in drafted],
+                                   [p["comment"] for p in reading["points"]])
     for section in sections:
         if section["id"] == "certainty":
             report.add(Heading(f"{section['title']}{' : ' if lang == 'fr' else ': '}{section['label']}", 4))
@@ -311,7 +319,7 @@ def _results(report: Report, bundle: ExportBundle, pack: Pack, answers: list[dic
             rows.append([t("asked_outcome", lang), "; ".join(
                 f"{_indicator(pack, o['id'], lang)}, {t(o['role'], lang)}" for o in a["outcomes"])])
             rows.append([t("asked_data", lang), ", ".join(dict.fromkeys(
-                pack.datasets[o["dataset"]].description or o["dataset"] for o in a["outcomes"]))])
+                _described(pack, o["dataset"], lang) for o in a["outcomes"]))])
         if a["planned"]:
             rows.append([t("design", lang), "; ".join(_pick(names.get(m), lang) or m for m in a["planned"])])
         shown = [d for d in a["possible"] if d["design"] in a["planned"]] or a["possible"]

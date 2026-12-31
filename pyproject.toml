@@ -45,7 +45,7 @@ polisight = "polisight.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-polisight = ["llm/prompts/*.md", "llm/*.yaml", "setup/*.yaml", "readings/*.yaml", "readings/templates/*.yaml", "api/static/*", "api/static/assets/*"]
+polisight = ["core/*.yaml", "llm/prompts/*.md", "llm/*.yaml", "setup/*.yaml", "readings/*.yaml", "readings/templates/*.yaml", "api/static/*", "api/static/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

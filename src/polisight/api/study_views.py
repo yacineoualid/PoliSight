@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from polisight.core.french import figures, statement
 from polisight.core.pack import Pack
 from polisight.evaluation.answers import answers_of
 from polisight.evaluation.theory import SAYS, TheoryError, decide, place, settles, theory_view, withdraw
@@ -111,11 +112,12 @@ def add_study_views(app: FastAPI, tools: Tools) -> None:
         only = {"validated"} if user.role == "decision_maker" else {"validated", "candidate", "not_credible"}
         for answer in answers:
             answer["findings"] = [
-                {"id": f["id"], "status": f["status"], "kind": f["kind"], "statement": f["statement"]["text"],
+                {"id": f["id"], "status": f["status"], "kind": f["kind"],
+                 "statement": statement(f),
                  "named": bool(f.get("questions")), "role": (f.get("plan") or {}).get("role", "none")}
                 for f in answer["findings"] if f["status"] in only]
-            answer["possible"] = [{k: d[k] for k in ("design", "title", "verdict", "reason", "conditions")}
-                                  for d in answer["possible"]]
+            kept = ("design", "title", "verdict", "reason", "conditions")
+            answer["possible"] = [{k: figures(d[k]) for k in kept} for d in answer["possible"]]
             answer["planned"] = [{"id": m, "title": titles.get(m, {"en": m})} for m in answer["planned"]]
             for outcome in answer["outcomes"]:
                 indicator = pack.evaluation.indicator(outcome["id"])
@@ -144,7 +146,7 @@ def add_study_views(app: FastAPI, tools: Tools) -> None:
             shown.append({**{k: v for k, v in asdict(item).items() if k != "content"},
                           "mention": {lang: mentions([item.finding], by_id, lang) for lang in LANGUAGES},
                           "certainty": SCALE[step][1] if step else {}})
-        usable = [{"id": f["id"], "statement": f["statement"]["text"], "kind": f["kind"],
+        usable = [{"id": f["id"], "statement": statement(f), "kind": f["kind"],
                    "detected": f["impact"]["detected"] if f.get("impact") else None,
                    "settles": settles(f, pack)}
                   for f in findings if f["status"] == "validated"] if inside else []

@@ -84,7 +84,7 @@ class PeriodSpec(_Model):
 
 class DatasetSpec(_Model):
     shape: Shape
-    description: str = ""
+    description: str | dict[str, str] = ""          # in one language, or in each
     entity: EntitySpec | None = None
     disclosure: Disclosure = "unit_records"
     publication: Publication | None = None

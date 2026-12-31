@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import io
 import zipfile
+from dataclasses import replace
 from datetime import datetime
 from html import escape
 from pathlib import Path
 
-from polisight.reports.model import Bullets, Figure, Heading, Paragraph, Report, Table
+from polisight.core.french import commas, through
+from polisight.reports.model import Block, Bullets, Figure, Heading, Paragraph, Report, Table
 
 CSS = """
 :root { color-scheme: light; }
@@ -160,10 +162,30 @@ def to_pdf(html: str) -> bytes:
     return bytes(weasyprint.HTML(string=html).write_pdf())
 
 
+def in_french(report: Report) -> Report:
+    """The same report with French figures: 4.058 is printed 4,058, in sentences, tables and drawings. The
+    words of a person, of a document or of the study are printed as they were written."""
+    def said(text: str) -> str:
+        return commas(text, report.kept)
+
+    def block(one: Block) -> Block:
+        if isinstance(one, Heading | Paragraph):
+            return replace(one, text=said(one.text))
+        if isinstance(one, Bullets):
+            return Bullets([said(item) for item in one.items])
+        if isinstance(one, Figure):
+            return Figure(through(one.svg, said), said(one.caption), said(one.alt))
+        rows = one.rows if one.verbatim else [[said(cell) for cell in row] for row in one.rows]
+        return replace(one, rows=rows, columns=[said(name) for name in one.columns],
+                       caption=said(one.caption))
+    return replace(report, blocks=[block(one) for one in report.blocks])
+
+
 def write(report: Report, folder: Path, formats: list[str], withheld: str) -> dict[str, Path]:
     """Write the report in the requested formats; returns format -> path."""
     folder.mkdir(parents=True, exist_ok=True)
     stem = f"report_{report.lang}"
+    report = in_french(report) if report.lang == "fr" else report
     html = to_html(report, withheld)
     written: dict[str, Path] = {}
     if "html" in formats:

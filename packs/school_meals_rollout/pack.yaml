@@ -5,40 +5,44 @@
 
 schema_version: 2
 id: school_meals_rollout
-version: 1.0.0
+version: 1.0.1
 title:
   en: School meals rolled out by district (fictional)
   fr: Repas scolaires déployés par district (fictif)
 seed: 42
 
 policy:
-  title: {en: Free school meals in primary schools}
+  title: {en: Free school meals in primary schools, fr: "Repas gratuits dans les écoles primaires"}
   summary:
     en: >-
       Primary schools of a district serve a free meal from the year their district enters the
       programme. Districts entered in three waves; the remaining districts are not covered yet.
+    fr: >-
+      Les écoles primaires d'un district servent un repas gratuit à partir de l'année où leur
+      district entre dans le programme. Les districts sont entrés en trois vagues ; les autres
+      ne sont pas encore couverts.
   kind: service
   applies_to:
     level: place
-    entity: {id: school_district, label: {en: district}}
+    entity: {id: school_district, label: {en: district, fr: "district"}}
     eligibility:
-      text: {en: Every primary school of a district that has entered the programme}
+      text: {en: Every primary school of a district that has entered the programme, fr: "Chaque école primaire d'un district entré dans le programme"}
   timing:
     start: 2019-09-01
     phases:
-      - {id: wave1, start: 2019-09-01, covers: {en: First wave of districts}}
-      - {id: wave2, start: 2021-09-01, covers: {en: Second wave}}
-      - {id: wave3, start: 2023-09-01, covers: {en: Third wave}}
+      - {id: wave1, start: 2019-09-01, covers: {en: First wave of districts, fr: "Première vague de districts"}}
+      - {id: wave2, start: 2021-09-01, covers: {en: Second wave, fr: "Deuxième vague"}}
+      - {id: wave3, start: 2023-09-01, covers: {en: Third wave, fr: "Troisième vague"}}
   assignment:
     mechanism: phased_rollout
     rollout: {level: place, order_decided_by: criteria}
   objectives:
-    - {id: O1, text: {en: Raise attendance in primary schools}}
+    - {id: O1, text: {en: Raise attendance in primary schools, fr: "Augmenter la présence dans les écoles primaires"}}
   intended_outcomes:
-    - {id: Y1, text: {en: Attendance rises in schools that serve the meal}, direction: increase,
+    - {id: Y1, text: {en: Attendance rises in schools that serve the meal, fr: "La présence augmente dans les écoles qui servent le repas"}, direction: increase,
        objective: O1}
   costs:
-    currency: fictional unit
+    currency: florins
     price_year: 2019
     items:
       - {id: c_meals, label: {en: Meals and kitchens, fr: Repas et cuisines}, kind: budget, prices: current,
@@ -48,7 +52,7 @@ policy:
       - {id: c_time, label: {en: Teachers' time at midday, fr: Temps des enseignants à midi}, kind: opportunity,
          by_year: {2019: 150000, 2020: 150000, 2021: 300000, 2022: 300000, 2023: 450000, 2024: 450000},
          source: {text: Time survey of the education authority (fictional)}}
-  jurisdiction: none (fictional)
+  jurisdiction: Fiction
 
 sources:
   school_years:
@@ -65,7 +69,7 @@ sources:
 
 datasets:
   schools_by_year:
-    description: Attendance by school and school year
+    description: {en: Attendance by school and school year, fr: "Présence par école et par année scolaire"}
     shape: unit_panel
     entity: {id: school, kind: organisation, label: {en: school, fr: école}}
     source: school_years
@@ -78,7 +82,7 @@ datasets:
       outcome: [attendance_rate_pct]
       covariate: [pupils_enrolled, rural_school]
   parent_consultation:
-    description: Open answers of parents and teachers to a consultation on the meals
+    description: {en: Open answers of parents and teachers to a consultation on the meals, fr: "Réponses libres des parents et des enseignants à une consultation sur les repas"}
     shape: qualitative_corpus
     files: ["consultation_answers*.csv"]
     names: ["names_to_remove*.txt"]
@@ -96,12 +100,12 @@ datasets:
 evaluation:
   theory_of_change:
     nodes:
-      - {id: A1, level: activity, text: {en: A free meal is served every school day}}
-      - {id: P1, level: output, text: {en: Pupils eat at school}}
-      - {id: R1, level: outcome, text: {en: Attendance rises}, indicator: IND1}
+      - {id: A1, level: activity, text: {en: A free meal is served every school day, fr: "Un repas gratuit est servi chaque jour d'école"}}
+      - {id: P1, level: output, text: {en: Pupils eat at school, fr: "Les élèves mangent à l'école"}}
+      - {id: R1, level: outcome, text: {en: Attendance rises, fr: "La présence augmente"}, indicator: IND1}
     links:
       - {source: A1, target: P1}
-      - {source: P1, target: R1, assumption: {en: The meal is a reason to come to school}}
+      - {source: P1, target: R1, assumption: {en: The meal is a reason to come to school, fr: "Le repas est une raison de venir à l'école"}}
     external_factors:
       - id: F1
         text: {en: School buses were reorganised in some districts, fr: Les transports scolaires ont été réorganisés dans certains districts}
@@ -112,18 +116,18 @@ evaluation:
     - id: EQ1
       criterion: effectiveness
       type: effect_on_outcome
-      text: {en: "Did the meals raise attendance in the schools that serve them?"}
+      text: {en: "Did the meals raise attendance in the schools that serve them?", fr: "Les repas ont-ils augmenté la présence dans les écoles qui les servent ?"}
       nodes: [R1]
       primary_outcome: IND1
     - id: EQ2
       criterion: sustainability
       type: persistence
-      text: {en: "Does the gain in attendance last after the first year?"}
+      text: {en: "Does the gain in attendance last after the first year?", fr: "Le gain de présence dure-t-il après la première année ?"}
       primary_outcome: IND1
     - id: EQ3
       criterion: relevance
       type: perception_and_experience
-      text: {en: "What do parents and teachers say about the meals?"}
+      text: {en: "What do parents and teachers say about the meals?", fr: "Que disent les parents et les enseignants des repas ?"}
     - id: EQ4
       criterion: efficiency
       type: value_for_money

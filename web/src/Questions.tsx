@@ -41,10 +41,10 @@ function AnswerCard({ answer, run, me, reading, onChange }:
               <dd>{answer.outcomes.map((o) => `${pick(o.label)}${o.unit ? ` (${o.unit})` : ""}, ${t(`role_${o.role}`)}`).join("; ")}</dd></>}
             {answer.planned.length > 0 && <><dt>{t("designUsed")}</dt><dd>{answer.planned.map((m) => pick(m.title)).join("; ")}</dd></>}
             {answer.possible.map((design) => (
-              <div key={design.design}><dt>{pick(design.title)}: {t(`advisor_${design.verdict}`)}</dt>
+              <div key={design.design}><dt>{pick(design.title)}{t("colon")}{t(`advisor_${design.verdict}`)}</dt>
                 <dd>{[pick(design.reason), ...design.conditions.map((c) => pick(c.text))].join(" ")}</dd></div>))}
             {answer.possible.length === 0 && answer.blocked.map((design) => (
-              <div key={design.design} data-testid="blocked"><dt>{pick(design.title)}: {t("advisor_N")}</dt>
+              <div key={design.design} data-testid="blocked"><dt>{pick(design.title)}{t("colon")}{t("advisor_N")}</dt>
                 <dd>{pick(design.reason)}{pick(design.remedy) && <> <strong>{t("wouldAllow")}</strong> {pick(design.remedy)}</>}</dd></div>))}
           </dl>
         </details>)}
@@ -111,7 +111,7 @@ function Intake({ policy }: { policy: PolicyIntake }) {
       <h2>{pick(policy.title) || t("tab_policy")}</h2>
       {pick(policy.summary) && <p>{pick(policy.summary)}</p>}
       <dl>{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      {missing.length > 0 && <p className="muted">{t("undeclared")}: {missing.join(", ")}.</p>}
+      {missing.length > 0 && <p className="muted">{t("undeclared")}{t("colon")}{missing.join(", ")}.</p>}
     </section>
   );
 }

@@ -5,7 +5,7 @@
 
 schema_version: 2
 id: reminder_letter_trial
-version: 1.0.0
+version: 1.0.1
 title:
   en: Randomised trial of a tax reminder letter (fictional)
   fr: Essai randomisé d'une lettre de rappel fiscal (fictif)
@@ -20,20 +20,24 @@ policy:
     en: >-
       Half of the self-employed taxpayers of each tax office, drawn by lot, were sent a letter that
       recalls the filing deadline and how to file. Some letters were returned undelivered.
+    fr: >-
+      La moitié des travailleurs indépendants de chaque centre des impôts, tirée au sort, a
+      reçu une lettre qui rappelle l'échéance et la façon de déclarer. Quelques lettres sont
+      revenues sans avoir été remises.
   kind: information
   applies_to:
     level: unit
     entity: {id: taxpayer, label: {en: taxpayer, fr: contribuable}}
-    eligibility: {text: {en: Self-employed taxpayers registered for at least one year}}
+    eligibility: {text: {en: Self-employed taxpayers registered for at least one year, fr: "Travailleurs indépendants inscrits depuis au moins un an"}}
   timing: {start: 2024-03-01}
   assignment:
     mechanism: randomised
     randomisation: {level: unit, stratified_by: [tax_office], compliance: partial}
   objectives:
-    - {id: O1, text: {en: Raise the share of returns filed on time}}
+    - {id: O1, text: {en: Raise the share of returns filed on time, fr: "Augmenter la part des déclarations déposées à temps"}}
   intended_outcomes:
-    - {id: Y1, text: {en: More taxpayers file on time}, direction: increase, objective: O1}
-  jurisdiction: none (fictional)
+    - {id: Y1, text: {en: More taxpayers file on time, fr: "Davantage de contribuables déclarent à temps"}, direction: increase, objective: O1}
+  jurisdiction: Fiction
 
 population: trial_register
 

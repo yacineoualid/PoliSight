@@ -5,7 +5,7 @@
 
 schema_version: 2
 id: training_jobseekers
-version: 1.1.0
+version: 1.1.1
 title:
   en: Vocational training for jobseekers (fictional)
   fr: Formation professionnelle des demandeurs d'emploi (fictif)
@@ -15,7 +15,7 @@ unit:
 seed: 42
 
 policy_context:
-  jurisdiction: none (fictional)
+  jurisdiction: Fiction
   objectives:
     - Bring registered jobseekers to a recognised qualification and to employment
   instruments:
@@ -33,22 +33,22 @@ policy:
   applies_to:
     level: unit
     entity: {id: trainee, label: {en: trainee, fr: stagiaire}}
-    eligibility: {text: {en: "Registered jobseekers aged 16 to 64, within the places available"}}
+    eligibility: {text: {en: "Registered jobseekers aged 16 to 64, within the places available", fr: "Demandeurs d'emploi inscrits, de 16 à 64 ans, dans la limite des places"}}
   timing: {start: 2021-01-01}
   assignment:
     mechanism: application_and_selection
     selection: {criteria_recorded: false, scores_recorded: false}
   objectives:
-    - {id: O1, text: {en: Bring registered jobseekers to a recognised qualification and to employment}}
+    - {id: O1, text: {en: Bring registered jobseekers to a recognised qualification and to employment, fr: "Conduire les demandeurs d'emploi inscrits à une qualification reconnue et à l'emploi"}}
   intended_outcomes:
-    - {id: Y1, text: {en: Trainees spend more months in work after the course}, direction: increase, objective: O1}
+    - {id: Y1, text: {en: Trainees spend more months in work after the course, fr: "Les stagiaires passent plus de mois en emploi après la formation"}, direction: increase, objective: O1}
   instruments:
     - {id: course, description: Funded training course leading to a certificate}
     - {id: allowance, variable: allowance, description: Monthly allowance paid during the course}
   actors:
     - Public employment service
     - Accredited training centres
-  jurisdiction: none (fictional)
+  jurisdiction: Fiction
 
 population: enrolment
 

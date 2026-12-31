@@ -140,9 +140,9 @@ function SizeAnswer({ found, unit }: { found: SizeFound; unit: string }) {
   if (!found.smallest) return <p className="note" data-testid="no-figure">{pick(found.why as Localised)}</p>;
   const needed = found.needed;
   return (
-    <div data-testid="size-answer"><p>{t("smallestEffect")}: <strong data-testid="smallest">{between(found.smallest.low, found.smallest.high, lang)} {found.kind === "share" ? t("points") : unit}</strong>
+    <div data-testid="size-answer"><p>{t("smallestEffect")}{t("colon")}<strong data-testid="smallest">{between(found.smallest.low, found.smallest.high, lang)} {found.kind === "share" ? t("points") : unit}</strong>
       {found.enough && <> <Badge tone={found.enough === "yes" ? "validated" : found.enough === "no" ? "rejected" : "candidate"}>{tk("enough_", found.enough)}</Badge></>}</p>
-      {needed && found.enough !== "yes" && <p>{t("sizeNeeded")}: {Object.keys(needed.high).map((k) => `${between(needed.low[k] ?? 0, needed.high[k] ?? 0, lang)} ${tk("needed_", k)}`).join("; ")}</p>}
+      {needed && found.enough !== "yes" && <p>{t("sizeNeeded")}{t("colon")}{Object.keys(needed.high).map((k) => `${between(needed.low[k] ?? 0, needed.high[k] ?? 0, lang)} ${tk("needed_", k)}`).join("; ")}</p>}
       {found.notes.length > 0 && <ul className="muted">{found.notes.map((note) => <li key={note.en}>{pick(note)}</li>)}</ul>}</div>
   );
 }
@@ -184,7 +184,7 @@ export function DesignsStep(props: Props) {
       <VersionTabs planning={planning} version={version} choose={choose} />
       {error && <p className="error" role="alert" data-testid="planning-error">{error}</p>}
       {found && <>
-        <h3>{t("designByQuestion")}</h3><p className="muted">{pick(found.if)}:</p>
+        <h3>{t("designByQuestion")}</h3><p className="muted">{pick(found.if)}{t("colon")}</p>
         {found.questions.length === 0 && <p className="empty">{t("noQuestionYet")}</p>}
         {found.questions.map((q) => {
           const mine = version.chosen[q.question] ?? "", said_ = design(mine);
@@ -198,7 +198,7 @@ export function DesignsStep(props: Props) {
                 const indicator = framework.indicators?.find((i) => i.id === s.indicator);
                 return <div key={s.indicator}><p className="muted">{pick(indicator?.label) || s.indicator}</p><SizeAnswer found={s} unit={indicator?.unit ?? ""} /></div>; })}
               {q.not_feasible.length > 0 && <details><summary>{t("notFeasibleDesigns", { n: q.not_feasible.length })}</summary><ul>{q.not_feasible.map((d) => (
-                <li key={d.design}><strong>{pick(design(d.design)?.title)}</strong>: {pick(d.reason)} {d.remedy.en && pick(d.remedy as Localised)} {d.time.en && <em>{pick(d.time as Localised)}</em>}</li>))}</ul></details>}
+                <li key={d.design}><strong>{pick(design(d.design)?.title)}</strong>{t("colon")}{pick(d.reason)} {d.remedy.en && pick(d.remedy as Localised)} {d.time.en && <em>{pick(d.time as Localised)}</em>}</li>))}</ul></details>}
             </article>);
         })}
         <h3>{t("sizeOfStudy")}</h3><p className="muted">{t("sizeHelp")}</p>
