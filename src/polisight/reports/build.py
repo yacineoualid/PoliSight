@@ -152,6 +152,9 @@ class _Builder:
             self.report.add(Paragraph(self.t(
                 "same_person_all" if whole else "same_person_some", name=", ".join(same["people"]),
                 n=len(same["findings"]), total=same["accepted"], ids=", ".join(same["findings"])), "lead"))
+        for other in self.bundle.elsewhere:
+            self.report.add(Paragraph(self.t("elsewhere", name=other["name"], code=other["code"],
+                                             n=other["results"]), "lead"))
         self.report.add(
             Heading(self.t("h_identity")),
             Table([self.t("item"), self.t("value")], rows),

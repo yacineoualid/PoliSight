@@ -15,6 +15,8 @@ data stay there. This version also helps before there are any data.
 - **Say how the policy works, step by step**: accepted results are placed on each link of the theory of change, for it,
   against it or without settling it. The links that nobody has examined come first. It is a state, never a score, and
   never the claim of an effect.
+- **A colleague reviews from their own computer**: a file of released results goes, a signed answer comes back, and the
+  mention of the same person goes from the report. PoliSight sends nothing: you do.
 - **The smallest detectable effect is corrected** for difference in differences and staggered entry. It was too
   optimistic when an outcome changes slowly from one period to the next, and too cautious when it does not. No estimate
   and no verdict changes.

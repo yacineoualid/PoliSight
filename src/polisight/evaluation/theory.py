@@ -9,6 +9,7 @@ A run keeps the history in `evaluation/theory.json`. Nothing in it is ever chang
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -52,6 +53,8 @@ class Evidence:
     state: str = "waiting"  # waiting accepted rejected withdrawn fallen
     reviewer: str = ""
     comment: str = ""
+    code: str = ""  # of the computer that decided, when the decision came in an answer
+    own: bool = False  # and whether it is the analyst's own
 
 
 @dataclass
@@ -86,6 +89,17 @@ def _events(run_dir: Path) -> list[dict[str, Any]]:
     return list(json.loads(path.read_text(encoding="utf-8"))["events"]) if path.is_file() else []
 
 
+def events_of(run_dir: Path) -> list[dict[str, Any]]:
+    """The history as it was written: what was placed, decided on and withdrawn."""
+    return _events(run_dir)
+
+
+def digest_of(event: dict[str, Any]) -> str:
+    """What a reviewer read of a piece of evidence."""
+    said = [event[name] for name in ("target", "finding", "says", "why", "content")]
+    return hashlib.sha256(json.dumps(said, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def _add(run_dir: Path, event: dict[str, Any], at: datetime | None) -> None:
     events = [*_events(run_dir), {**event, "at": (at or datetime.now(UTC)).isoformat(timespec="seconds")}]
     path = _path(run_dir)
@@ -103,8 +117,10 @@ def _listed(events: list[dict[str, Any]], findings: dict[str, dict[str, Any]]) -
         if event["kind"] == "placed":
             out[event["id"]] = {k: event[k] for k in PLACED}
         elif event["kind"] == "decided":
+            origin = event.get("from") or {}
             out[event["id"]] |= {"state": event["decision"], "reviewer": event["by"],
-                                 "comment": event["comment"]}
+                                 "comment": event["comment"], "code": origin.get("code", ""),
+                                 "own": bool(origin.get("own"))}
         else:
             out[event["id"]] |= {"state": "withdrawn"}
     found = []
@@ -163,7 +179,8 @@ def theory_view(pack: Pack, run_dir: Path, findings: list[dict[str, Any]]) -> Vi
     view.factors = {f.id: state_of(view.on(f.id)) for f in theory.external_factors}
     view.steps = {node.id: _step(node, pack, findings) for node in theory.nodes}
     view.alone = [e.id for e in found
-                  if e.state == "accepted" and e.by.strip().casefold() == e.reviewer.strip().casefold()]
+                  if e.state == "accepted"
+                  and (e.own or e.by.strip().casefold() == e.reviewer.strip().casefold())]
     return view
 
 
@@ -283,8 +300,9 @@ def _waiting(run_dir: Path, findings: list[dict[str, Any]], name: str) -> Eviden
 
 
 def decide(run_dir: Path, findings: list[dict[str, Any]], name: str, decision: str, reviewer: str, *,
-           comment: str = "", at: datetime | None = None) -> None:
-    """A reviewer accepts or rejects a piece of evidence. The last decision applies."""
+           comment: str = "", at: datetime | None = None, origin: dict[str, Any] | None = None) -> None:
+    """A reviewer accepts or rejects a piece of evidence. The last decision applies. `origin` names the
+    computer of a decision that came in an answer (`polisight.exchange`)."""
     if decision not in ("accepted", "rejected"):
         raise TheoryError("evidence is accepted or rejected")
     if not reviewer.strip():
@@ -298,7 +316,7 @@ def decide(run_dir: Path, findings: list[dict[str, Any]], name: str, decision: s
                 "it was withdrawn" if state == "withdrawn" else "its result changed or is no longer "
                                                                 "accepted"))
         _add(run_dir, {"kind": "decided", "id": name, "decision": decision, "by": reviewer.strip(),
-                       "comment": comment.strip()}, at)
+                       "comment": comment.strip(), **({"from": origin} if origin else {})}, at)
 
 
 def withdraw(run_dir: Path, findings: list[dict[str, Any]], name: str, by: str, *,

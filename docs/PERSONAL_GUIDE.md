@@ -48,8 +48,41 @@ Everywhere else, the person who reviews is not the one who analysed. Alone, you 
 page of the study say it: "Analysis and review by the same person". It is a statement of fact for your readers,
 not a fault.
 
-To have a colleague review your results on this computer, open *This computer*, then *Users*, and create an
-account with the role of reviewer. The mention goes for the results that they accept, and stays for the others.
+The mention goes for the results that somebody else accepts, and stays for the others. There are two ways.
+
+- **On this computer**: open *This computer*, then *Users*, and create an account with the role of reviewer.
+- **From their own computer**: see the next section.
+
+## A colleague reviews from their own computer
+
+You both have PoliSight. A file goes to your colleague, and an answer comes back. **PoliSight sends nothing**: you
+send these files, by the means that your organisation allows.
+
+1. **You ask.** In your study, open *Review by a colleague*. The page lists what the file holds and what stays with
+   you. Choose *Write the file*, then *Save*, and send it. If some results quote an internal document, a box leaves
+   them out.
+2. **They open it.** On the page of studies, *Open a review request*. The study opens with your results, your plan
+   and your texts, and without your data. Nothing can be run on it.
+3. **They decide**, with the same pages and the same checklist as for their own studies, sign off the review, then
+   choose *Save my answer* and send you the file.
+4. **You record.** Open their answer in *Review by a colleague*. The page shows who decided what, and a code. **Call
+   your colleague and compare the code with the one on their screen**, then choose *Record these decisions*. The
+   reports are written on your computer.
+
+If you correct something afterwards, write a new file. The decisions on the results that have not changed are kept.
+
+**What the file holds**: the results and the tables with small cells withheld, the locked plan, what you declared on
+the policy, the texts by question, and the decisions already made with their comments. **What it does not hold**: the
+data, the lists of names, the names of your files and of their columns, your documents, your notes, and what people
+wrote. The names that the plan and the results give to the variables do travel: a reviewer needs them.
+
+**What the code proves**: the answer comes from that computer, and nobody changed it on the way. It proves neither who
+the person is, nor that they are independent of your analysis. The report says "Reviewed by", the name, and "from
+another computer", and nothing more. An answer made on your own computer keeps the mention of the same person,
+whatever name it carries.
+
+PoliSight refuses an answer to another file, an answer that was changed, and an answer about a result that has changed
+since. It says which, and records nothing.
 
 ## Protect your files
 

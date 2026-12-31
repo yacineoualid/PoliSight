@@ -51,9 +51,44 @@ Partout ailleurs, la personne qui relit n'est pas celle qui a analysé. Sur votr
 les deux : chaque rapport et la page de l'étude le disent, « Analyse et relecture par la même personne ». C'est
 une information pour vos lecteurs, non une faute.
 
-Pour qu'un collègue relise vos résultats sur cet ordinateur, ouvrez *Cet ordinateur*, puis *Utilisateurs*, et
-créez un compte avec le rôle d'expert relecteur. La mention disparaît pour les résultats qu'il accepte, et reste
-pour les autres.
+La mention disparaît pour les résultats que quelqu'un d'autre accepte, et reste pour les autres. Il y a deux façons.
+
+- **Sur cet ordinateur** : ouvrez *Cet ordinateur*, puis *Utilisateurs*, et créez un compte avec le rôle d'expert
+  relecteur.
+- **Depuis son propre ordinateur** : voyez la section suivante.
+
+## Un collègue relit depuis son propre ordinateur
+
+Vous avez tous les deux PoliSight. Un fichier part chez votre collègue, et une réponse revient. **PoliSight n'envoie
+rien** : vous envoyez ces fichiers, par les moyens que votre organisation autorise.
+
+1. **Vous demandez.** Dans votre étude, ouvrez *Relecture par un collègue*. La page liste ce que contient le fichier
+   et ce qui reste chez vous. Choisissez *Écrire le fichier*, puis *Enregistrer*, et envoyez-le. Si des résultats
+   citent un document interne, une case les laisse de côté.
+2. **Il l'ouvre.** Sur la page des études, *Ouvrir une demande de relecture*. L'étude s'ouvre avec vos résultats, votre
+   plan et vos textes, et sans vos données. Rien ne peut y être exécuté.
+3. **Il décide**, avec les mêmes pages et la même liste de contrôle que pour ses propres études, signe la relecture,
+   puis choisit *Enregistrer ma réponse* et vous envoie le fichier.
+4. **Vous enregistrez.** Ouvrez sa réponse dans *Relecture par un collègue*. La page montre qui a décidé quoi, et un
+   code. **Appelez votre collègue et comparez ce code avec celui de son écran**, puis choisissez
+   *Enregistrer ces décisions*. Les rapports sont écrits sur votre ordinateur.
+
+Si vous corrigez quelque chose ensuite, écrivez un nouveau fichier. Les décisions sur les résultats qui n'ont pas
+changé sont gardées.
+
+**Ce que contient le fichier** : les résultats et les tableaux, petits effectifs masqués, le plan verrouillé, ce que
+vous avez déclaré sur la politique, les textes par question, et les décisions déjà prises avec leurs commentaires. **Ce
+qu'il ne contient pas** : les données, les listes de noms, les noms de vos fichiers et de leurs colonnes, vos documents,
+vos notes, et ce que les personnes ont écrit. Les noms que le plan et les résultats donnent aux variables voyagent : un
+relecteur en a besoin.
+
+**Ce que prouve le code** : la réponse vient de cet ordinateur, et personne ne l'a modifiée en chemin. Il ne prouve ni
+qui est la personne, ni qu'elle est indépendante de votre analyse. Le rapport dit « Relu par », le nom, et « depuis un
+autre ordinateur », et rien de plus. Une réponse faite sur votre propre ordinateur garde la mention de la même personne,
+quel que soit son nom.
+
+PoliSight refuse une réponse à un autre fichier, une réponse modifiée, et une réponse sur un résultat qui a changé
+depuis. Il dit laquelle, et n'enregistre rien.
 
 ## Protéger vos fichiers
 

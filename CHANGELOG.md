@@ -5,6 +5,18 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+### A review from another computer (milestone 21)
+
+- Added: on a personal computer, a colleague can review from their own PoliSight. A file of released results goes to
+  them, a signed answer comes back, and the decisions are recorded after a yes. PoliSight writes and reads these files,
+  and never sends them.
+- Added: the file is a closed list of parts, without data nor names of files and columns. It is scanned for small cells
+  when it is written and when it is opened.
+- Added: a received study opens by its declarations alone. Nothing can be run on it.
+- Added: the report says "Reviewed by", the name, and "from another computer". An answer signed by the analyst's own
+  installation keeps the mention of the same person, whatever its name.
+- Changed: the database goes to version 5 (studies received, keys of colleagues). It is done at the first start.
+
 ### Evidence along the theory of change (milestone 20)
 
 - Added: an analyst places an accepted result on a link of the theory of change, or on a factor outside the policy, and

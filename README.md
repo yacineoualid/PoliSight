@@ -40,9 +40,9 @@ organisation's network.
 
 | | On your own computer | On a server |
 |---|---|---|
-| For | one evaluator, alone or with a colleague who reviews on the same computer | an organisation, with separate analysts, reviewers and decision-makers |
+| For | one evaluator, alone or with a colleague who reviews on the same computer or on their own | an organisation, with separate analysts, reviewers and decision-makers |
 | Installation | an installer for Windows, without administrator rights; a package for Mac and Linux | Docker Compose, with or without internet access |
-| Review | you may analyse and review; every report then says that the same person did both | the person who reviews is not the one who analysed |
+| Review | you may analyse and review; every report then says that the same person did both. Or a colleague reviews from their own computer: a file goes, an answer comes back | the person who reviews is not the one who analysed |
 | Language model | a page installs Gemma 4 and tests it on your computer | the model server of your organisation |
 | Start here | [Install on your own computer](#install-on-your-own-computer) | [Install on a server](#install-on-a-server) |
 
@@ -232,6 +232,11 @@ rejects it, then signs off the run. For an effect, the reviewer first answers a 
 the assignment described what really happened, is each assumption plausible.
 
 ![Findings and review: a reviewer decides on each finding](docs/images/review.png)
+
+**Alone on your computer?** A colleague can review from theirs. PoliSight writes a file of released results, without
+data nor names of columns. You send it. Their answer is signed: you compare a code by telephone, then record it.
+
+![An answer from a colleague: who decided what, and the code to compare before recording it](docs/images/exchange.png)
 
 ### Read each question in plain words
 
@@ -504,6 +509,7 @@ Each promise is a test that runs on every change.
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Before the data, the advisor says the same as with them, sizes hold in simulated studies, and a sealed protocol cannot be edited | `pytest -m planning` |
+| A review file holds released results only; an answer that was changed, or that is about something else, is refused | `pytest -m exchange` |
 | Evidence on a link of the theory of change is never worded as an effect, never scored, and falls with its result | `pytest -m theory` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
 | The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
@@ -539,8 +545,8 @@ Each promise is a test that runs on every change.
 
 The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
 question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
-on Windows. Version `0.1.0` is the first public one. A fourth phase has begun: planning before the data, and
-evidence along the theory of change. They are in the code, not in that version. Three checks have not been made yet:
+on Windows. Version `0.1.0` is the first public one. A fourth phase has begun: planning before the data,
+evidence along the theory of change, and a review from another computer. They are in the code, not in that version. Three checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of a person, on their own computer: so far only

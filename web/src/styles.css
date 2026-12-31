@@ -257,3 +257,6 @@ table.evidence td:last-child { min-inline-size: 20rem; }
 progress { inline-size: min(420px, 100%); accent-color: var(--accent); }
 [data-testid="setup"] fieldset, [data-testid="setup"] .card .actions, [data-testid="private-model"] .actions, [data-testid="private-model"] .banner { margin-block-start: 0.9rem; }
 [data-testid="setup"] fieldset .check { margin-block: 0.45rem; }
+.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
+[data-testid="ask-review"] .note, [data-testid="reply"] .note, [data-testid="receive-answer"] .note { margin-block-start: 0.8rem; }
+[data-testid="ask-review"] .table-wrap { margin-block-start: 0.8rem; }

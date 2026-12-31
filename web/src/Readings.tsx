@@ -106,7 +106,7 @@ function SectionView({ section, run, question, me, basis, onChange }:
       <h3>{section.title}{section.label && <> <Badge tone={STEP[section.step ?? "none"]}>{section.label}</Badge></>}</h3>
       {section.id === "next" ? (section.claims ?? []).map((claim, index) => (
         <div key={index} className="next-point"><Claims claims={[claim]} />
-          {reviewer && (claim.cites.length > 0 || basis.length > 0) && <OpenRecommendation run={run} claim={claim} basis={basis} />}</div>))
+          {reviewer && !me.received && (claim.cites.length > 0 || basis.length > 0) && <OpenRecommendation run={run} claim={claim} basis={basis} />}</div>))
         : section.claims && <Claims claims={section.claims} />}
       {(section.reasons ?? section.items) && <ul>{(section.reasons ?? section.items ?? []).map((text) => <li key={text}>{text}</li>)}</ul>}
       {section.by === "model" && <p className="muted small" data-testid="written-by">{t("acceptedText", { model: section.model ?? "", name: section.reviewer ?? "" })}</p>}
@@ -153,7 +153,8 @@ export function ReadingText({ reading, run, me, onChange }: { reading: Reading; 
   const brief = reading.sections.find((section) => section.id === "brief");
   const basis = [...new Set((brief?.claims ?? []).flatMap((claim) => claim.cites))];
   const all = reading.sections.filter((section) => section.claims !== undefined);
-  const inside = me.role !== "decision_maker";
+  // The notes of the evaluators stay with them: a received study shows the texts alone.
+  const inside = me.role !== "decision_maker", points = me.received ? [] : reading.points;
   return (
     <div className="reading" lang={reading.language} data-testid="reading" data-template={reading.template}>
       {reading.sections.map((section) => (
@@ -161,10 +162,10 @@ export function ReadingText({ reading, run, me, onChange }: { reading: Reading; 
       {reading.others > 0 && <p className="muted small">{t("otherResults", { n: reading.others })}</p>}
       {all.length > 0 && all.some((section) => section.by === "rules" && (section.claims ?? []).length > 0) &&
         <p className="muted small" data-testid="by-polisight">{t(all.every((section) => section.by === "rules") ? "byPoliSight" : "restByPoliSight")}</p>}
-      {inside && reading.points.length > 0 && (
-        <details className="points" data-testid="points"><summary>{t("pointsToConsider", { n: reading.points.length })}</summary>
+      {inside && points.length > 0 && (
+        <details className="points" data-testid="points"><summary>{t("pointsToConsider", { n: points.length })}</summary>
           <p className="muted small">{t("pointsNote")}</p>
-          <ul className="plain">{reading.points.map((point) => <PointRow key={point.id} run={run} question={reading.question} point={point} />)}</ul></details>)}
+          <ul className="plain">{points.map((point) => <PointRow key={point.id} run={run} question={reading.question} point={point} />)}</ul></details>)}
       {!inside && reading.points.length > 0 && <section><h3>{t("notedPoints")}</h3>
         <ul>{reading.points.map((point) => <li key={point.id}>{point.text} {point.comment}</li>)}</ul></section>}
     </div>

@@ -78,7 +78,7 @@ def add_readings(app: FastAPI, tools: Tools) -> None:
         if not pack.evaluation.questions:
             return {"model": False, "readings": {}}
         answers, doc = answers_of(pack, directory)
-        return {"model": tools.model("texts") is not None, "readings": readings(
+        return {"model": tools.model("texts") is not None and not pack.received, "readings": readings(
             answers, doc["findings"], doc.get("limits", []), pack, directory, lang,
             inside=user.role != "decision_maker")}
 

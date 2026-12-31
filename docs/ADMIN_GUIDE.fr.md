@@ -330,4 +330,10 @@ manage-bde -status C:
 - **Copies.** Incluez `%LOCALAPPDATA%\PoliSight` dans la sauvegarde de l'ordinateur, vers un emplacement chiffré.
   Ce dossier contient des données personnelles dès qu'une étude en contient.
 - **Une seule personne analyse et relit.** Chaque rapport le dit. Pour une évaluation qui engage l'organisation,
-  préférez le serveur, ou un compte pour une seconde personne sur le même ordinateur.
+  préférez le serveur, un compte pour une seconde personne sur le même ordinateur, ou une relecture depuis un autre
+  ordinateur (`docs/PERSONAL_GUIDE.fr.md`).
+- **Fichiers de relecture.** Sur un ordinateur personnel, PoliSight peut écrire un fichier de résultats publiés pour un
+  collègue. Il ne contient aucune donnée, aucun nom de colonne et aucun effectif sous le minimum, et PoliSight ne
+  l'envoie jamais. C'est la personne qui l'envoie : dites par quels moyens votre organisation l'autorise. La clé qui
+  signe les réponses est dans le dossier `identity` du dossier de PoliSight. Une copie de ce dossier sur un autre
+  ordinateur signe au même nom.

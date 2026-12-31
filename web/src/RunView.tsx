@@ -5,6 +5,7 @@ import {
 } from "./api";
 import { BarChart, CutoffChart, EventStudyChart, TwoLinesChart, type SeriesPoint, LineChart, StackedBars,
   type CutoffPoint, type EventRow, type Stack } from "./charts";
+import { ExchangeTab } from "./Exchange";
 import { useI18n } from "./i18n";
 import { PlanEditor } from "./PlanEditor";
 import { SinceProtocolCard } from "./Planning";
@@ -16,7 +17,7 @@ import { Async, Badge, DataTable, humanise, JobProgress, numberOf, TableCard, us
 
 type Tab = "overview" | "quality" | "structure" | "atypical" | "dynamics" | "text" | "findings" | "insights"
   | "advisor"
-  | "reports" | "compare" | "questions" | "policy" | "plan" | "library" | "voices" | "linkage";
+  | "reports" | "compare" | "exchange" | "questions" | "policy" | "plan" | "library" | "voices" | "linkage";
 
 /** Which view an exported table belongs to. Names come from the engine, not from a study. */
 const groupOf = (name: string): Tab => {
@@ -30,6 +31,8 @@ const groupOf = (name: string): Tab => {
 
 const tabsFor = (me: Me, overview: Overview): Tab[] => {
   const has = (tab: Tab) => overview.tables.some((name) => groupOf(name) === tab);
+  const shown = (["structure", "atypical", "dynamics", "text"] as Tab[]).filter(has);
+  if (overview.received) return ["overview", "exchange", "findings", ...(overview.questions > 0 ? ["questions", "policy", "plan"] as Tab[] : []), "advisor", ...shown];
   const tabs: Tab[] = overview.questions > 0 ? ["overview", "questions", "policy"] : ["overview"];
   if (can(me, "analyst")) tabs.push("quality");
   if (can(me, "analyst") && overview.linkage) tabs.push("linkage");
@@ -39,8 +42,8 @@ const tabsFor = (me: Me, overview: Overview): Tab[] => {
     tabs.push("library");
     if (overview.contributions) tabs.push("voices");
   }
-  for (const tab of ["structure", "atypical", "dynamics", "text"] as Tab[]) if (has(tab)) tabs.push(tab);
-  tabs.push("findings", "insights");
+  tabs.push(...shown, "findings", "insights");
+  if (me.personal && can(me, "analyst")) tabs.push("exchange");
   if (me.role !== "decision_maker" || overview.reviewed_reports.length > 0) tabs.push("reports");
   if (me.role !== "decision_maker") tabs.push("compare");
   return tabs;
@@ -993,11 +996,13 @@ function Readiness({ data }: { data: NonNullable<Advice["readiness"]> }) {
   );
 }
 
-export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) {
+export function RunView({ me: account, run, tab }: { me: Me; run: number; tab: string }) {
   const { t, pick } = useI18n();
   const [overview, reload] = useLoad(() => api.run(run), [run]);
   return (
     <Async value={overview}>{(data) => {
+      // On a received study, a person who evaluates alone is a reviewer and nothing else.
+      const me: Me = data.received ? { ...account, role: "reviewer", roles: ["reviewer"], received: true } : account;
       const tabs = tabsFor(me, data);
       // A decision-maker opens a study on what it says, question by question.
       const first = me.role === "decision_maker" && tabs.includes("questions") ? "questions" : "overview";
@@ -1019,7 +1024,11 @@ export function RunView({ me, run, tab }: { me: Me; run: number; tab: string }) 
           </nav>
           {data.same_person && <p className="banner" data-testid="same-person">{t(
             data.same_person.findings.length === data.same_person.accepted ? "samePersonAll" : "samePersonSome",
-            { name: data.same_person.people.join(", "), n: data.same_person.findings.length, total: data.same_person.accepted })}</p>}
+            { name: data.same_person.people.join(", "), n: data.same_person.findings.length, total: data.same_person.accepted })}
+            {tabs.includes("exchange") && current !== "exchange" && !data.received && <> <a href={`#/runs/${run}/exchange`} data-testid="to-exchange">{t("askColleague")}</a></>}</p>}
+          {data.elsewhere.map((other) => <p key={other.code + other.name} className="note" data-testid="elsewhere">{t("elsewhere", { name: other.name, code: other.code, n: other.results })}</p>)}
+          {data.received && current !== "exchange" && <p className="note" data-testid="received">{t("receivedNote")} <a href={`#/runs/${run}/exchange`}>{t("toAnswer")}</a></p>}
+          {current === "exchange" && <ExchangeTab run={run} me={me} onChange={reload} />}
           {current === "overview" && <OverviewTab run={run} overview={data} />}
           {current === "questions" && <QuestionsTab run={run} me={me} />}
           {current === "policy" && <PolicyTab run={run} me={me} />}
