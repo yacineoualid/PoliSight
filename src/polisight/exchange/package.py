@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from polisight import __version__
-from polisight.core.pack import DECLARED, Pack, PackError, load_pack
+from polisight.core.pack import DECLARED, MIN_CELL_FLOOR, Pack, PackError, load_pack
 from polisight.disclosure.scan import scan_exports
 from polisight.evaluation.answers import answers_of
 from polisight.evaluation.matrix import build_matrix
@@ -175,6 +175,11 @@ def _check(parts: dict[str, bytes], root: Path) -> Path:
     """Lay the parts out, look for small cells, and read them as the pages will."""
     run = _lay_out(parts, root)
     try:
+        # The rule is ours: a file does not choose the smallest cell that it may show.
+        announced = [json.loads(parts[name])["min_cell"] for name in ("manifest.json", "findings.json")]
+        if min(int(value) for value in announced) < MIN_CELL_FLOOR:
+            raise ExchangeError(f"the scan for small cells refuses this file: its minimum is under "
+                                f"{MIN_CELL_FLOOR}")
         problems = scan_exports(run / "exports")
         if problems:
             raise ExchangeError(f"the scan for small cells refuses this file: {problems[0]}")
@@ -225,6 +230,7 @@ def write_request(run_dir: Path, pack: Pack, title: str, by: str, *, quotes: boo
         for name, content in ((HEAD, head), *parts.items()):
             info = zipfile.ZipInfo(name, _ZIP_TIME)
             info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o600 << 16
+            info.create_system = 3          # the same on every system
             archive.writestr(info, content)
     content = stream.getvalue()
     if len(content) > MAX_FILE:

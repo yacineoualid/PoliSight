@@ -300,7 +300,7 @@ Milestone 21 (a review from another computer)
 - `src/polisight/exchange/`: `declared.py` (what a reviewer needs of the declarations), `package.py` (the review file: closed list of parts, hashes, scan at both ends, opening), `answer.py` (signed answer, checked and recorded whole), `keys.py` (one pair of keys by installation, a code of sixteen characters).
 - `core/pack.py` opens a study by its declarations alone (`declared.json`). `api/exchange.py`: routes of personal mode, and the closed list of what may be asked of a received study. Database version 5: `received_studies`, `colleagues`, both append-only.
 - `web/src/Exchange.tsx`, tab *Review by a colleague*; *Open a review request* on the page of studies.
-- Tests: `tests/test_exchange.py` (32, new); `web/e2e/exchange.cjs` with two installations.
+- Tests: `tests/test_exchange.py` (35, new); `web/e2e/exchange.cjs` with two installations.
 - Decisions: `docs/SPEC_PHASE4.md` section 15.
 
 ## Waiting for the author

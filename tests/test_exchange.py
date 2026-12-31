@@ -185,6 +185,13 @@ def _small(parts: dict[str, bytes]) -> None:
     parts["findings.json"] = json.dumps(doc).encode()
 
 
+def _floor(parts: dict[str, bytes]) -> None:
+    """A file that chooses its own minimum, so that small cells go through."""
+    _small(parts)
+    for name in ("findings.json", "manifest.json"):
+        parts[name] = json.dumps({**json.loads(parts[name]), "min_cell": 1}).encode()
+
+
 def _head(**change: Any) -> Callable[[dict[str, bytes]], None]:
     def apply(parts: dict[str, bytes]) -> None:
         parts[HEAD] = canonical({**json.loads(parts[HEAD]), **change})
@@ -202,6 +209,7 @@ def _head(**change: Any) -> Callable[[dict[str, bytes]], None]:
     (lambda p: p.update({"findings.json": b"{}"}), True, "cannot be read|scan"),
     (lambda p: p.update({"declared.json": b"{}"}), True, "cannot be read"),
     (_small, True, "small cells"),
+    (_floor, True, "its minimum is under 5"),
     (_head(version=2), False, "newer PoliSight"),
     (_head(format="other"), False, "not a review file"),
     (_head(thread=3), False, "not a review file"),
@@ -270,6 +278,8 @@ def test_the_decisions_come_back_and_the_mention_goes(sent: Desk) -> None:
         page = (run / "reviewed" / f"report_{lang}.html").read_text("utf-8")
         assert words in page and answer.code in page
         assert "same person" not in page and "la même personne" not in page
+    with pytest.raises(ExchangeError, match="recorded already"):
+        record_answer(answer, run, pack, "ada")                     # a second click
     with pytest.raises(ExchangeError, match="recorded already"):
         read_answer((opened / "exchange" / "answer.json").read_bytes(), run, home)
 
@@ -341,6 +351,23 @@ def test_each_refusal_of_an_answer_says_which_and_records_nothing(sent: Desk) ->
     changed["statement"]["text"]["en"] = "Another text"
     path.write_text(json.dumps(doc), encoding="utf-8")
     assert f"`{first['finding']}` changed after the file" in refused(content)
+
+
+def test_reports_that_cannot_be_written_take_the_decisions_back(sent: Desk) -> None:
+    opened = _open(sent)
+    _decide(opened)
+    answer = read_answer(write_answer(opened, sent["colleague"], "Claire"), sent["run"], sent["analyst"])
+    calls = []
+
+    def fails() -> None:
+        calls.append(reviewed_findings(sent["run"])["signoff"])
+        raise OSError("no space left")
+
+    with pytest.raises(OSError, match="no space"):
+        record_answer(answer, sent["run"], sent["pack"], "ada", after=fails)
+    assert calls[0] is not None and calls[1] is None            # written, then taken back
+    assert not (sent["run"] / "reviews.json").exists()
+    assert record_answer(answer, sent["run"], sent["pack"], "ada")["signed_off"]
 
 
 def test_a_new_file_keeps_what_did_not_change(sent: Desk) -> None:

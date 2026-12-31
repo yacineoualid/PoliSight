@@ -69,6 +69,16 @@ async function main() {
   const tabs = await grace.locator("nav.tabs a").allInnerTexts();
   expect(!tabs.some((name) => /Quality|Documents|Compare|Reports|Insights/.test(name)), "a received study offers results and nothing to run");
   expect(await grace.locator('[data-testid="write-answer"]').isDisabled(), "there is no answer before a decision");
+  for (const name of await grace.locator("nav.tabs a").evaluateAll((all) => all.map((a) => a.dataset.testid))) {
+    await grace.click(`[data-testid="${name}"]`);
+    await grace.waitForLoadState("networkidle");
+    await grace.waitForTimeout(150);
+    const wrong = await grace.locator('main [role="alert"], main .error').allInnerTexts();
+    if (wrong.length > 0) throw new Error(`${name}: ${wrong.join(" | ")}`);
+    await shot(grace, `received-${name}`);
+  }
+  expect(true, "each page of a received study opens without an error");
+  await grace.click('[data-testid="tab-exchange"]');
   await grace.click('[data-testid="reply"] a[href$="/findings"]');
   await grace.waitForSelector(".finding");
   const cards = grace.locator('.finding:has([data-testid="accept"])'), count = await cards.count();

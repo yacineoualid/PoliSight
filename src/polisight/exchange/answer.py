@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +52,7 @@ from polisight.validation.review import (
 
 ANSWER, VERSION, MAX_ANSWER = "polisight-review-answer", 1, 5_000_000
 # What recording an answer can change in a run: put back as it was when one decision is refused.
+_LOCK = threading.Lock()
 CHANGED = ("reviews.json", "evaluation/theory.json", "readings/texts.json", f"{FOLDER}/answers.json")
 
 
@@ -274,11 +277,20 @@ def _texts(answer: Answer, run_dir: Path, pack: Pack, origin: dict[str, Any], re
 def record_answer(answer: Answer, run_dir: Path, pack: Pack, by: str, *, at: datetime | None = None,
                   after: Callable[[], None] | None = None) -> dict[str, Any]:
     """Record the decisions of an answer, all of them or none."""
+    with _LOCK:                 # one answer at a time: a second click must not record it twice
+        if any(a["digest"] == answer.digest for a in answers_received(run_dir)):
+            raise ExchangeError("this answer was recorded already")
+        return _record(answer, run_dir, pack, by, at, after)
+
+
+def _record(answer: Answer, run_dir: Path, pack: Pack, by: str, at: datetime | None,
+            after: Callable[[], None] | None) -> dict[str, Any]:
     before = {name: (run_dir / name).read_bytes() if (run_dir / name).is_file() else None for name in CHANGED}
     moment = (at or datetime.now(UTC)).isoformat(timespec="seconds")
     reviewer, answer.skipped = answer.payload.name, list(answer.skipped)
     origin = {"code": answer.code, "own": answer.own, "request": answer.payload.request[:16],
               "recorded_at": moment, "recorded_by": by}
+    written = False
     try:
         for item in answer.payload.decisions:
             when = item.at.isoformat(timespec="seconds")
@@ -306,6 +318,7 @@ def record_answer(answer: Answer, run_dir: Path, pack: Pack, by: str, *, at: dat
                  "skipped": answer.skipped, "signed_off": signed, "waiting": waiting(run_dir)}
         keep(run_dir / FOLDER / "answers.json",
              pretty({"answers": [*answers_received(run_dir), entry]}))
+        written = True
         if after is not None:
             after()
     except Exception as exc:
@@ -314,6 +327,9 @@ def record_answer(answer: Answer, run_dir: Path, pack: Pack, by: str, *, at: dat
                 keep(run_dir / name, content)
             else:
                 (run_dir / name).unlink(missing_ok=True)
+        if written and after is not None:       # the reports of before, with the decisions of before
+            with suppress(Exception):
+                after()
         if isinstance(exc, ReviewError):
             raise ExchangeError(f"nothing was recorded: {exc}") from exc
         raise

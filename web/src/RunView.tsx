@@ -79,8 +79,8 @@ function OverviewTab({ run, overview }: { run: number; overview: Overview }) {
   return (
     <>
       <div className="tiles">
-        <Tile label={t("units")} value={summary.units ?? "–"} />
-        <Tile label={t("segments")} value={summary.structure_retained === false ? "–" : summary.k ?? "–"} />
+        {!overview.received && <><Tile label={t("units")} value={summary.units ?? "–"} />
+          <Tile label={t("segments")} value={summary.structure_retained === false ? "–" : summary.k ?? "–"} /></>}
         <Tile label={t("findings")} value={Object.values(overview.finding_counts).reduce((a, b) => a + b, 0)} />
         <Tile label={t("withheldCells")} value={overview.withheld_cells} />
       </div>
