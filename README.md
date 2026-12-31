@@ -126,6 +126,8 @@ questions, and checks on the data. No file to write: the result is an ordinary s
 
 - Columns that name or number somebody are flagged first. Until then no value is shown;
   afterwards, only values that five rows or more share.
+- Files of Excel, CSV, Stata, SPSS and Parquet. Labels replace codes, and the values that a file declares as missing
+  are counted.
 - When each column was recorded (before the policy, by it, after it) is asked, never assumed.
 - When files are linked by name, the names that found no match are decided on by a person.
 
@@ -278,6 +280,10 @@ decides.
   say. Accepted results and texts, and nothing else.
 - **Recommendations**: owner, due date, status, and every change with its author. PoliSight sends
   no message and no reminder.
+- **Tables and charts to take away**: Excel, CSV, PNG, SVG. A picture carries its source and its state inside the
+  image, and that of an effect its design and its interval.
+
+![A chart taken away: title, interval, state, design and source are in the image](docs/images/picture.png)
 
 ![Decision-maker view, in French, after sign-off](docs/images/decision-maker-fr.png)
 
@@ -509,6 +515,7 @@ Each promise is a test that runs on every change.
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Before the data, the advisor says the same as with them, sizes hold in simulated studies, and a sealed protocol cannot be edited | `pytest -m planning` |
+| The same study gives the same run from CSV, Excel 97, Stata, SPSS and Parquet; a workbook holds no small cell and no formula | `pytest -m formats` |
 | A review file holds released results only; an answer that was changed, or that is about something else, is refused | `pytest -m exchange` |
 | Evidence on a link of the theory of change is never worded as an effect, never scored, and falls with its result | `pytest -m theory` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
@@ -546,7 +553,7 @@ Each promise is a test that runs on every change.
 The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
 question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
 on Windows. Version `0.1.0` is the first public one. A fourth phase has begun: planning before the data,
-evidence along the theory of change, and a review from another computer. They are in the code, not in that version. Three checks have not been made yet:
+evidence along the theory of change, a review from another computer, and the files of other tools. They are in the code, not in that version. Three checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of a person, on their own computer: so far only

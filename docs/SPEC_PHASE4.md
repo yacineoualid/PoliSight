@@ -457,3 +457,26 @@ A review from another computer. No new library: `cryptography` was there for the
 
 Not verified: two real computers, two people, and the means of sending of an organisation. A mail server may refuse a
 `.zip` file.
+
+---
+
+## 16. Decisions taken during milestone 22
+
+The tools that evaluators already use. Three optional libraries, no change of the database.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M22-1 | Stata | Read by pyreadstat, like SPSS, and not by pandas | One way for labels and declared missing values. pandas gives neither the letters `.a` to `.z` nor which label belongs to which column without its private parts |
+| M22-2 | A process of its own | For Stata, SPSS and Parquet, whose readers are compiled code. 300 seconds and 4 GB at most. It gives back what a CSV file would hold, over a pipe: no copy of the data is written | From there on nothing knows which tool wrote the file, so that the run is the same. Excel 97 is read like `.xlsx`: its reader is written in Python and fails without harm |
+| M22-3 | Codes with a label | Replaced when at least half of the values present have a label. Otherwise the numbers stay, and the page asks whether these codes are missing values. Two codes with the same label stay apart | An age of 98 labelled "refused" is a danger that few files declare |
+| M22-4 | Periods | `%tm`, `%tq`, `MOYR` and `QYR` become 2021-03 and 2021-Q1 | Read as they are stored, they are numbers of months since 1960 |
+| M22-5 | Parquet | With fastparquet, as decided (question P9). Tried on files that the most common tool, pyarrow, wrote in fourteen ways: every column was exact but two kinds, refused. Yes and no with empty cells cannot be read, nor two rare encodings. Such a column is named | It never gave a wrong value in these trials. As a guard, each column is compared with the counts and the bounds that its writer left in the file. A library that reads everything adds 16 MB (DuckDB) or 30 MB (pyarrow) to an installer of 75: the author's decision |
+| M22-6 | Optional | Extra `formats`. The installer, the container and the lock files hold it. Without it, the message names the library | As for PDF documents |
+| M22-7 | Workbook | A sheet with the results is added to what section 7.2 asked: what each one says, its status, what must be read with it | Tables without their results are read alone |
+| M22-8 | CSV | A text that begins with `=`, `+`, `-` or `@` receives an apostrophe. In Excel it is typed as a text | A CSV file has no types |
+| M22-9 | Names of files | They say `reviewed` or `not_reviewed` | A file travels without its page |
+| M22-10 | Pictures | Always in the light colours, three times the size of the screen. The drawing of an interval is taken away too | They go on paper, and it is the picture of an effect that people paste |
+| M22-11 | Received studies | Tables and pictures can be taken from a study received for review (milestone 21) | The same rights as on screen |
+
+Not verified: no file from a real statistical office was read. The author's own files of Stata or SPSS would be the best
+trial, on their own computer.

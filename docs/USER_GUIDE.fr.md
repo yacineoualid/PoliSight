@@ -79,7 +79,7 @@ plus tard : l'étude figure sous *Études en préparation*.
    champ qui rend une méthode d'évaluation possible ou non. Si votre organisation exploite un
    modèle local, vous pouvez coller un décret ou une circulaire : des valeurs sont proposées avec
    les mots qui les appuient, et rien n'est rempli avant que vous ne l'acceptiez.
-2. **Fichiers.** Envoyez les données (CSV, Excel) et les textes de la politique (PDF, Word, HTML,
+2. **Fichiers.** Envoyez les données (CSV, Excel, Stata, SPSS, Parquet) et les textes de la politique (PDF, Word, HTML,
    texte), puis dites ce qu'est une ligne de chaque fichier : une unité du registre, un complément
    sur ces unités, une unité ou un lieu à une période, une réponse d'enquête, une contribution
    écrite. Si les en-têtes ne sont pas sur la première ligne, dites combien de lignes les précèdent.
@@ -151,6 +151,30 @@ Tous les chiffres d'un plan sont des projections. Aucun ne figure parmi les rés
 aucune unité sont listés avec les plus proches. Choisissez l'unité que vous reconnaissez, ou dites
 qu'il n'y en a pas. Vos décisions s'appliquent à la prochaine exécution de l'étude, où elles
 peuvent encore être corrigées.
+
+## Fichiers de Stata, de SPSS et Parquet (analyste)
+
+PoliSight les lit tels quels, et dit ce qu'il a fait, colonne par colonne, quand vous choisissez *Lire les colonnes*.
+
+- **Libellés.** Les mots du fichier pour une colonne sont proposés comme sa description. Les codes sont remplacés par
+  leurs libellés. Dans une colonne de nombres où seuls quelques codes en ont un, les nombres restent, et la page
+  demande : « sont-ce des valeurs manquantes ? ». Sinon, 98 pour « refus » compterait comme un âge.
+- **Les valeurs manquantes** que le fichier déclare deviennent manquantes. La page et le journal disent combien.
+- **Parquet.** Une colonne que cette version ne peut pas lire est nommée, et jamais donnée avec des valeurs fausses.
+  Cela arrive avec une colonne de oui et de non qui a des cellules vides. Enregistrez le fichier en CSV pour l'utiliser.
+
+Un fichier endommagé est refusé, et rien d'autre ne s'arrête.
+
+## Emporter des tableaux et des graphiques
+
+- **Un graphique** : *PNG* ou *SVG*, sous le graphique. L'image contient son titre, sa source et son état : accepté par
+  un relecteur, non relu, ou non crédible. Celle d'un effet contient aussi sa méthode et son intervalle. Ils restent
+  dans l'image quand vous la collez dans un document.
+- **Un tableau** : *Excel* ou *CSV*, sous le tableau.
+- **Tout** : sur la vue d'ensemble, *Tous les tableaux et résultats dans un fichier Excel*. Sa première feuille dit s'ils
+  ont été relus. Le nom de chaque fichier le dit aussi.
+
+Vous emportez ce que vous voyez à l'écran, et rien de plus. Chaque téléchargement est dans le journal d'audit.
 
 ## Dire comment la politique agit (analyste, expert relecteur)
 

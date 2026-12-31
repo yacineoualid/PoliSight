@@ -134,6 +134,8 @@ ordinaire.
 
 - Les colonnes qui nomment ou numérotent quelqu'un sont repérées d'abord. Avant cela, aucune
   valeur n'est montrée ; ensuite, seulement celles que partagent cinq lignes ou plus.
+- Des fichiers d'Excel, CSV, Stata, SPSS et Parquet. Les libellés remplacent les codes, et les valeurs qu'un
+  fichier déclare manquantes sont comptées.
 - Le moment où chaque colonne a été relevée (avant la politique, par elle, après elle) est
   demandé, jamais supposé.
 - Quand des fichiers sont rapprochés par le nom, une personne se prononce sur les noms restés
@@ -293,6 +295,10 @@ pourquoi. Un relecteur décide.
   peuvent pas dire. Les résultats et textes acceptés, et rien d'autre.
 - **Recommandations** : responsable, échéance, état, et chaque changement avec son auteur.
   PoliSight n'envoie ni message ni rappel.
+- **Des tableaux et des graphiques à emporter** : Excel, CSV, PNG, SVG. Une image porte sa source et son état dans
+  l'image même, et celle d'un effet sa méthode et son intervalle.
+
+![Un graphique emporté : titre, intervalle, état, méthode et source sont dans l'image](docs/images/picture.png)
 
 ![Vue du décideur, en français, après signature de la revue](docs/images/decision-maker-fr.png)
 
@@ -534,6 +540,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Avant les données, le conseil dit la même chose qu'avec elles, les tailles tiennent dans des études simulées, et un protocole scellé ne se modifie pas | `pytest -m planning` |
+| La même étude donne la même exécution depuis CSV, Excel 97, Stata, SPSS et Parquet ; un classeur ne contient ni petit effectif ni formule | `pytest -m formats` |
 | Un fichier de relecture ne contient que des résultats publiés ; une réponse modifiée, ou qui parle d'autre chose, est refusée | `pytest -m exchange` |
 | Un élément placé sur un lien de la théorie du changement n'est jamais formulé comme un effet, jamais noté, et tombe avec son résultat | `pytest -m theory` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
@@ -572,7 +579,7 @@ Les trois phases sont construites : la méthode de la thèse, la boîte à outil
 textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
 synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Une
 quatrième phase a commencé : la préparation avant les données, les éléments placés sur la théorie du
-changement, et la relecture depuis un autre ordinateur. Elles sont dans le code, pas dans cette version. Trois vérifications n'ont pas encore été faites :
+changement, la relecture depuis un autre ordinateur, et les fichiers d'autres outils. Elles sont dans le code, pas dans cette version. Trois vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
 - le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls

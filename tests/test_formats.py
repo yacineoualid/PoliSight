@@ -6,6 +6,7 @@ missing is counted, a damaged file stops its reader and nothing else.
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import io
 import json
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -55,6 +57,28 @@ SHORT = {"Taxpayer number": "numero", "Name": "nom", "Tax office": "office", "Tr
          "Filed late last year (1/0)": "late", "Drawn for the letter (1/0)": "drawn",
          "Letter delivered (1/0)": "delivered", "Filed on time (1/0)": "ontime",
          "Days after the deadline": "days"}
+
+
+# Sixty invented rows as pyarrow 27 writes them: several pages by column, and cells left empty. The common way
+# to write Parquet is not that of the library that reads it here.
+WRITTEN_BY_PYARROW = (
+    "eNqVVm1MG2Uc/931ej1K2crR59aDspSXluJ4n7COEK2RmRmRkM25OPuBhlZYxFFacOgHcjglWdSF1W1Rs0RjxG8YXWb8YmRj"
+    "hjGiZp/0CxHExegHAzE6TBDjc3dce12LL+Tenv/z/P6//3vpeehIM+HJjwwZDBMv4egNukaxxy3shv7nFrY/IHGBPNLiYvqw"
+    "bmwGPmnc8saPMahmAQYsOFjBwwYBBSiEA0XYBQNe9AQLC0OpvmHIgErNm6n3pkmcBjUfyCPVqbfGNeqBQww41gkRJXCBQMIe"
+    "yChFGTwohwF2GMR5fW5MU3hNPudKdeLZZZPPXlSgElWohg81CKAW92Ef6tCAxnt9/oAhJ8LETandGer2NEmTiTpXqlOv2TTq"
+    "niIGt5vQjBbsRyvacABBHISBKtAZOdJOurpUIhHQcOU/g6YH6B5KRC30fXQ0aqevQ8mROu+NDwdjSXpYJKIRH6eG9bRxAQs9"
+    "6bZnzhnJZ63R1GE2g+JNKH4H1NY4az0fTeH/cc0us9ZUZ6rAQOlh/DfUmo21Vqc46IlXmJzM6wHbFUrXtaKGP1eaXe3TNPzA"
+    "7Qexsv7bH38ixPKC3REyUA54CxdsLZanlAnv/inrHctbM+/jlxVIet2/xOQUvo7cm+ZzhtTCz5VmF/4Mg5+MHYglLiLtkUvL"
+    "POUhA1hoGBJ6YEpeYH+d+PLJI1dXBD0YF3YIhlKTJvSG0sHIkma3we8M7meNLSioUFCp0IZQ4FPgrwkZeBqWqgXHa/wVWK73"
+    "KkKTM8o/8vSjkYkqvTVezGkNXWd9mjiQMSdLmt0arzNYN3aoNbUK7UcFdUpdyEAK6PWqhkwicf3axag0ZaGMqwx5j0YkROz0"
+    "Bn2qJnCrh2kPcl/Qp2QPmFYaZcHG5nYqBstZzM3vlj862R4tunXplZnIiWfXPn4n4p6MMG9Un02xxw8uPt6dOH9m6QfPt8H5"
+    "+u7hsw8vfe84Hpwr6o5PWJaSX7feXBJVxxcZ8jY1I0gEeqfN+EsjvqOaIQRMK92M2eVt33u36Pyd3yVf62/v7HxMvRbq7363"
+    "yaiZ6Tk23W3fCN5sPTf86tHwqvN08AY5Fz9TEl7BxuXkV82fXk7cqmBUE1zEZVQGr7eXm2HcjDqXtLfRCuoAsc64Mgg+B8Gb"
+    "EVvjGmIf+c8cs8sa4mKpgdAL5B8QazYNMc0STh5shZtP9g3EnosQOwjnY93WvqHRUyMgDvrNJ2L9J4dO+dDloRBipyIuERmJ"
+    "gbD00xKNvOBzdA2qW1BPR/oTsVgU0pjskcN+eCiBj4e8rZI4pDFp3S7N2fxCh3mop39DxUAeKTVa9tA0gwjoqOVlv/gMlara"
+    "HXIreKdsWKnpn+SkNzn/FcG/aPO0ifkmnlxHA0QdUDU6VZ3SHCeb1dp1ozVHNZ137dLngn+1sCO33egoFAN5pDsbzera1dhp"
+    "yl+2Shc4/7uuDqOCtUYSA6ZVRhl3jzLIhJeNuGvqpiz08l91d2xnXkxnXlPBZ9kjKZXSmF+QPitDwBuPJIZHYyP1ffF4fSSR"
+    "GDrtfT6WSNK4elsONDQ1NMlhWgPmi450oIf+l/Q3C8h+Dw==")
 
 
 def write_xls(table: pd.DataFrame, path: Path, sheet: str = "Feuille") -> None:
@@ -203,6 +227,19 @@ def test_a_parquet_column_is_never_given_with_wrong_values(tmp_path: Path, monke
     found = formats.Loaded(pd.DataFrame())
     assert list(formats._read_parquet(tmp_path / "t.parquet", found).columns) == ["s"]
     assert set(found.unread) == {"n", "x", "d"} and "does not agree" in found.unread["x"]
+
+
+def test_a_parquet_file_of_the_most_common_tool(tmp_path: Path) -> None:
+    """Whole numbers with empty cells are read. Yes and no with empty cells are not, and it is said."""
+    (tmp_path / "t.parquet").write_bytes(zlib.decompress(base64.b64decode(WRITTEN_BY_PYARROW)))
+    found = load(tmp_path / "t.parquet")
+    kept = [i for i in range(60) if i % 7 != 3]
+    said = {name: [None if pd.isna(v) else v for v in found.table[name]] for name in found.table}
+    assert [said["count"][i] for i in kept] == kept and said["count"][3] is None
+    assert [said["rate"][i] for i in kept] == [i / 4 for i in kept]
+    assert [said["region"][i] for i in kept] == [["Nord", "Sud", "Est, îles"][i % 3] for i in kept]
+    assert said["day"][0] == "2021-01-01" and said["day"][58] == "2021-02-28" and said["day"][3] is None
+    assert found.unread == {"agreed": "written in a way that this version cannot read"}
 
 
 # ---------------------------------------------------------------------------------- a file that is damaged
