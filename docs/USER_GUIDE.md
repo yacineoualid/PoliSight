@@ -153,6 +153,11 @@ feasible, with the reason and the data that would change the answer. The
 verdicts come from a table of rules, not from a model; their thresholds are
 conventions. No effect is estimated there.
 
+*Smallest detectable effect* is an approximation. For difference in
+differences and staggered entry, it can be too optimistic when the outcome
+changes slowly from one period to the next, as income or employment do: take
+it as a lower bound.
+
 The tab *Analysis plan* starts with the analyses that the study proposes, if any. Add, change or
 remove some: the question, the design (with the advisor's verdict next to it), the outcomes, the
 groups to look at separately, the parameters. *Check the plan* says what is missing. **Lock the

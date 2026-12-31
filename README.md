@@ -495,7 +495,7 @@ Each promise is a test that runs on every change.
 | PoliSight on your own computer | [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) | [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) |
 | Administrator guide | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) |
 | The method | [METHOD.md](docs/METHOD.md) | |
-| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md) | |
+| Specification | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md), [SPEC_PHASE4.md](docs/SPEC_PHASE4.md) (next) | |
 | Texts by question: templates, scale, points | [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) | |
 | Local language model | [LLM.md](docs/LLM.md) | |
 | Adding a method as a plug-in | [PLUGINS.md](docs/PLUGINS.md) | |

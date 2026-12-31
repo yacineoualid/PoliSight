@@ -167,6 +167,11 @@ données qui changeraient la réponse. Les verdicts viennent d'une table de
 règles, non d'un modèle ; leurs seuils sont des conventions. Aucun effet n'y
 est estimé.
 
+*Plus petit effet détectable* est une approximation. Pour la différence de
+différences et les entrées échelonnées, il peut être trop optimiste quand le
+résultat change lentement d'une période à l'autre, comme le revenu ou
+l'emploi : prenez-le comme une borne basse.
+
 L'onglet *Plan d'analyse* part des analyses que propose l'étude, s'il y en a. Ajoutez-en,
 changez-les ou retirez-en : la question, la méthode (avec le verdict du conseil à côté), les
 résultats, les groupes à examiner séparément, les paramètres. *Vérifier le plan* dit ce qui
