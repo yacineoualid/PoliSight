@@ -1,0 +1,342 @@
+# PoliSight phase 4: specification
+
+Status: proposed, for the author's review. No product code is written before it is approved.
+
+Request of the author (31 December 2026): what would make PoliSight more useful for evaluators. Four additions were proposed and retained: plan an evaluation before any data exist, weigh the evidence along the theory of change, have a colleague review from their own computer, and work with the tools that evaluators already use.
+
+`docs/SPEC.md`, `docs/SPEC_PHASE2.md` and `docs/SPEC_PHASE3.md` stay valid except where section 9 changes them. Other documents cite the sections of this one as "P4 section n".
+
+---
+
+## 1. What this specification rests on
+
+Trials made on 31 December 2026, on invented data and on the shipped packs. They are small programs, not product code.
+
+### 1.1 The advisor works without data
+
+The decision table reads 49 facts about a policy and its data. Today they are counted in files. Typed by hand instead, for four imaginary policies, they give sensible verdicts with no change to the table:
+
+| Imaginary policy | Verdict |
+|---|---|
+| 400 people drawn by lot, outcome recorded before and after | randomised experiment feasible |
+| The same with 40 people | not feasible: too few units in a group |
+| Everybody at once, nothing recorded before | no design among the four that fit such a file |
+| 60 places in three waves, 20 never covered | staggered entry, on conditions |
+
+What blocks a study without data today is elsewhere: `builder/draft.py` refuses it ("the study has no data yet: add a file").
+
+### 1.2 The size of a study: a usual formula that promises too much
+
+Formulas that need no data were compared with simulated studies. Each figure is the share of studies that find an effect which the formula calls detectable. It should be 0.80.
+
+| Case | Share found |
+|---|---|
+| Two groups, clusters, partial take-up, a share in percent (6 cases) | 0.78 to 0.80 |
+| Before and after with a comparison group, units that differ in a lasting way | 0.78 to 0.81 |
+| The same, with an outcome that drifts from period to period | **0.16 and 0.41** |
+
+The last line is not a detail. Income, employment and attendance do drift: a period looks more like the one before than like the first. The usual formula holds one correlation for all pairs of periods, and real series do not. The defect is known (Burlig, Preonas and Woerman, NBER working paper 26250).
+
+Three calculations were then compared on ten kinds of outcome and length, with both references that a before-after comparison can use (20 cases):
+
+| Calculation | Share found |
+|---|---|
+| Usual formula | 0.12 to 0.80 |
+| **PoliSight today**: spread of the change between two consecutive earlier periods | 0.40 to 1.00 |
+| The correlation between every pair of periods, with a part that lasts and a part that fades | **0.78 to 0.82** |
+
+With the reference that PoliSight itself uses, the last period before the start, today's figure gives 0.60 to 0.94. **So the "smallest detectable effect" that the advisor shows for difference in differences and staggered entry can be too optimistic, by up to 22 % in these cases, when an outcome moves slowly.** No estimate, interval or verdict depends on it. The user guide now says so, and milestone 19 corrects it.
+
+### 1.3 A review far from the data
+
+The run of a demonstration was cut down to its released results, and the review was made on that copy.
+
+| Tried | Result |
+|---|---|
+| Accept every result, answer the checklist, sign off | works, on two studies (16 and 3 results) |
+| Bring the decisions back to the complete run | same status for every result |
+| Size of the file to send | 28 and 13 kB |
+| Scan for cells under the minimum | PASS |
+| Pages by question | work with the complete study pack, **not** with a pack without its sources: the loader refuses it |
+| Reports after review, from the copy alone | **not possible**: they are built from tables that stay with the run |
+
+Two things must stay out of the file. The complete pack holds the names of columns, corrections of values and lists of names. `advice.json` holds the counts behind the verdicts, which the application already hides.
+
+### 1.4 The files of other tools
+
+| Format | Read by | To add on Windows | Tried here |
+|---|---|---|---|
+| Stata `.dta` | pandas, already present | nothing | labels, dates, accents and Arabic kept |
+| SPSS `.sav` | pyreadstat, Apache 2.0 | 2.2 MB | the same |
+| Excel 97 `.xls` | xlrd, BSD | 0.1 MB | not tried |
+| Parquet | fastparquet and cramjam, Apache 2.0 and MIT | 2.5 MB | read correctly |
+| Parquet | pyarrow, Apache 2.0 | 30 MB, for an installer of 75 | not tried |
+
+- **SPSS files declare missing values, and the library removes them in silence.** An income of 99999 declared as missing came back empty, with nothing said. It has to be counted.
+- **Writing Excel naively is dangerous.** A cell that holds the text `=1+1` was written as a formula. Typed as text, it was not.
+
+### 1.5 The theory of change as it stands
+
+Three of the six shipped packs declare one: 11 steps, 8 links, an assumption on 4 of them. Results can be placed by rule on 3 steps, those with an indicator. **No link can be filled by rule**: a measured effect says that the policy changed an outcome, not through which step. A person has to say what a result means for a link.
+
+### 1.6 Not checked
+
+- No evaluator was asked. The order of the additions is a judgement (section 12, question P1).
+- pyreadstat and fastparquet were tried on Linux only. No file from a real statistical office was read.
+- Section 5 borrows from contribution analysis (J. Mayne, ILAC Brief 16, 2008), known here through summaries only. The author's reading of that section matters more than the others.
+
+---
+
+## 2. Principles
+
+1. **Planned is not found.** A figure worked out before the data is a projection. It never appears among results.
+2. **Every number entered has a source.** PoliSight proposes no spread, no correlation and no size of effect.
+3. **Evidence on a link is not a measure of effect.** The wording comes from a closed list and never says that the policy "contributed", "led to" or "caused".
+4. **Only released results travel.** A person sends the file. PoliSight does not.
+5. **Nothing is lost in silence.** What a format holds and PoliSight does not keep is counted in the journal.
+
+Out of scope: collecting data (forms, surveys in the field); drawing a sample or a lot (question P4); an opinion of the language model on a design, a link or a size; a review through a website; pictures in the Word report; a shared study that two people edit.
+
+---
+
+## 3. Before starting
+
+`main` holds the number `0.1.0` and is not published. The first commit of milestone 19 would put new work under that number. Either `0.1.0` is published first (default), or the number becomes `0.2.0.dev0` and `0.1.0` is dropped. `docs/RELEASING.md`, step 5, gives the change.
+
+---
+
+## 4. Milestone 19: plan an evaluation before the data
+
+### 4.1 Where it starts
+
+"Create a study" asks one more question: "I have data" or "I am planning". The second opens the same pages (policy, questions, theory of change) and replaces the files by **expected data**. What is typed stays in the draft of the study, where declarations are kept already: no run, no vault, no pack until there is a file.
+
+For each expected file: what a row is, how many units inside and outside the policy, clusters or places, periods before and after, what will be recorded and when, who holds it, and when it would be available.
+
+### 4.2 The advice
+
+The same table, the same thresholds, the same words. The facts come from the declaration instead of a file.
+
+- What is not declared counts as absent. The verdict then says what to record, which is what an evaluator needs at that stage.
+- Each verdict opens with "If the data are as you describe".
+- A remedy that depends on the start of the policy (a draw by lot, a baseline) is marked "still possible" or "too late", from the date declared.
+- Up to four versions of the plan are kept side by side: drawn by lot, in waves, by a threshold, everybody at once.
+
+### 4.3 How many units
+
+| Design | Calculation |
+|---|---|
+| Experiment | two groups, with clusters, take-up and loss to follow-up |
+| Matching and weighting | the same, shown as a best case: it takes no account of units without a match |
+| Difference in differences, staggered entry | from the correlation between every pair of periods, with a lasting part and a fading part (section 1.2) |
+| Regression discontinuity | the calculation of the advisor, on the units expected near the threshold |
+| Synthetic control, time series | no figure: the shortest series that the table accepts, and what to collect. With an earlier series, a study with data gives the figure |
+
+The evaluator enters each number with its source, as in the pages on costs, as a value or as a range. Two answers: the smallest effect that could be detected with this size, and the size needed for the effect that would matter to the decision. With ranges, the table shows both ends. **If a before-after design is retained and nothing is said about how the outcome drifts, there is no figure**, and the page says why.
+
+The same calculation then replaces the one of the advisor for studies with data: the correlations are read in the periods before the start. The correction is recorded in `CHANGELOG.md`, and the figures of the shipped packs before and after are given in this document.
+
+### 4.4 The data to ask for
+
+One table by file: what to record, for whom, when, who holds it, and which question fails without it. It is derived from what each method declares that it needs (`MethodSpec.requires`) and from the remedies of the table. Nothing is written twice.
+
+### 4.5 The protocol
+
+A document in English or French (Word, HTML, and PDF where it exists today): the policy, the theory of change, the questions with their outcomes, the design retained and those that were not, the size with its sources, the data to collect, the analyses planned, the calendar, the protection of the data, and **what the study will not be able to conclude**.
+
+- It can be **sealed**: hash, time, author. A sealed protocol is never edited. An amendment names its parent and gives its reason, as a plan does.
+- A clock can be changed on one's own computer. The page says that a seal does not prove a date to others, and that a public register of studies does.
+- **It does not replace the locked plan.** The plan names real files, and no effect is estimated without it.
+
+### 4.6 When the data arrive
+
+The files are added to the same draft. The study keeps its protocol, and shows expected against found: units, periods, verdicts, detectable effect. When the plan is locked, its differences with the protocol are listed, and the report has a part "What changed since the protocol". A study without a protocol is unchanged.
+
+Accepted when: a study is planned, sealed and exported in the browser, in both languages, without a file; the same draft then receives the files of `training_jobseekers`, and the report lists the differences; `pytest -m planning` finds, for each design with a figure, a share of 0.77 to 0.83 in simulated studies, drifting outcomes included.
+
+---
+
+## 5. Milestone 20: evidence along the theory of change
+
+### 5.1 Steps and links
+
+- **On a step**, PoliSight places results by rule, through its indicator: effect measured, no effect detected, described only, not measured.
+- **On a link**, a person places an accepted result, a passage of a document or a theme, and says one of three things: it supports the link, it goes against it, it does not settle it. One sentence says why. A reviewer accepts or rejects it, as for a result.
+- **Other explanations** (`external_factors`, listed today and nothing more) receive evidence in the same way.
+
+The state of a link follows by rule from what was accepted: **not examined**, **supported**, **contradicted**, **mixed**, **not settled**. There is no count, no average and no score. Each piece of evidence keeps its own degree of certainty, from the scale of phase 3.
+
+What is refused:
+
+- a result that is not credible, not accepted, or whose text has changed since: the evidence falls, as a text does today;
+- "no effect detected" as evidence against a link: it only ever counts as "does not settle it";
+- the same result on every link of a path. The page says that an effect at the end of a path says nothing of its middle.
+
+### 5.2 What the reader sees
+
+The drawing of the theory of change, with a line by state and its name written on it (never the colour alone). Then a table: each link, its assumption, its evidence, its state. First in the list are the links that nobody examined, because they show where to look next.
+
+A sixth template, "How it works", answers a new type of question, `mechanism`. PoliSight writes it from rules, and its degree of certainty is **at most "With reservations"**: no design has estimated a link. A local model may word it under the checks that exist. The template always states: "This describes how well each step is documented. It does not measure an effect of the policy."
+
+Closed wording, to be read by the author before it is final, in both languages:
+
+| State | English | French |
+|---|---|---|
+| supported | "Documented by accepted evidence" | « Étayé par des éléments validés » |
+| contradicted | "Accepted evidence goes against it" | « Des éléments validés vont à son encontre » |
+| mixed | "Accepted evidence points both ways" | « Des éléments validés vont dans les deux sens » |
+| not settled | "Examined, and not settled" | « Examiné, sans conclusion » |
+| not examined | "Nobody has examined it" | « Personne ne l'a examiné » |
+
+### 5.3 Where it is kept
+
+`<run>/evaluation/theory.json`, a history that is only added to, like `reviews.json`. The pack does not change: `mechanism` is one more value of a closed list, and an external factor may have an identifier.
+
+Accepted when: on `school_meals_rollout` and `clean_air_regulation`, each state appears in the application and in the report, in both languages; `pytest -m theory` shows that no sentence of the template passes the causal check as a claim of effect, and that evidence falls when its result changes.
+
+---
+
+## 6. Milestone 21: a review from another computer
+
+### 6.1 The journey
+
+1. The analyst chooses "Ask a colleague to review". The page lists what the file holds, and what it does not. PoliSight writes the file; **the analyst sends it**, by the means that their organisation allows.
+2. The colleague, on their own PoliSight, chooses "Open a review request". The study opens as **received**: results, plan, advice, texts by question, evidence of section 5. No data, no name of a column of the source files, nothing to run.
+3. They decide with the same pages and the same checklist, sign off, and save an answer.
+4. The analyst opens the answer. PoliSight checks it, shows who decided what, and records the decisions after a yes.
+
+A new round is a new file. The results that have not changed keep their decision.
+
+### 6.2 What the file holds
+
+A compressed folder of JSON and CSV, with a list of its files and their hashes: the released findings and tables, the locked plan and its deviations, the advice without its counts, the texts, the declared part of the study (policy, questions, indicators, theory of change, costs), the author of the analysis. No HTML, nothing that runs.
+
+The scan for small cells runs when the file is written **and** when it is opened. A quote from a document is a released result: the page says that quotes travel, since an internal document may not.
+
+Section 1.3 gives the change that this needs: the engine learns to open a study by its declarations alone. The reports after review are built on the analyst's computer, which has the tables, once the answer is there.
+
+### 6.3 Who reviewed
+
+Each installation makes a pair of keys at its first review, with a library that is already present (`cryptography`). An answer is signed. The analyst sees a short code and compares it with their colleague's, by telephone for example.
+
+What this proves: the answer comes from that computer, for this file, and nobody changed it. **What it does not prove: that the colleague is independent, or is who they say they are.** The report says exactly what is known: "Reviewed by X, from another computer".
+
+The mention "same person" today compares names. It would also compare keys: decisions signed by the analyst's own installation keep the mention, whatever the name.
+
+### 6.4 What is refused
+
+An answer to another file; results that changed after the file was written; a file with an entry that is not on its list, a wrong hash, a size over the limit or a newer version; an answer whose signature fails. Each refusal says which, and nothing is recorded.
+
+On a server, nothing changes: reviewers have accounts there. The two entries of the menu exist on a personal computer only.
+
+Accepted when: two installations in the browser test exchange a file and an answer, and the mention "same person" is gone from the report; `pytest -m exchange` covers each refusal, the content of the file against a closed list, and the scan.
+
+---
+
+## 7. Milestone 22: the tools that evaluators already use
+
+### 7.1 Reading
+
+Stata (`.dta`), SPSS (`.sav`), Excel 97 (`.xls`) and Parquet, in the browser and from a pack. Not OpenDocument: the library has no ready package and three licences to sort out, and LibreOffice saves as `.xlsx`.
+
+- **Labels.** The name of a column in words is proposed as its description. Codes that have a label are replaced by it. As today, no value is shown before the columns that identify people are flagged, then only values that five rows share.
+- **Missing values.** Values declared as missing in the file become missing in the study, and are counted by column in the journal.
+- **Dates** follow the type of the file.
+- Reading runs in a process of its own, with a limit of time and memory: a damaged file stops that process and not PoliSight.
+
+### 7.2 Taking results away
+
+- **Tables**: each table on screen as Excel or CSV, and all the tables of a run in one workbook. Its first sheet gives the study, the run, the date, whether the results are reviewed, the minimum cell and the number of withheld cells. Text is always written as text, never as a formula.
+- **Charts**: SVG or PNG, made by the browser from the chart on screen, with no library.
+- **A picture travels alone.** It carries its title, its source and its state inside the image. An effect carries its design and its interval. A result that nobody has accepted says "not reviewed", and one that failed its checks says "not credible".
+- The same rights as on screen: a decision-maker takes accepted results only. Each download is in the audit log.
+
+Accepted when: the same invented study, saved in each format, gives the same run as from CSV; the journal counts the declared missing values; `pytest -m disclosure` covers the workbook; a cell that starts with `=` opens as text.
+
+---
+
+## 8. Architecture
+
+| Package | Content | Reads a file of units |
+|---|---|---|
+| `planning/` (new) | expected data, facts from declarations, size, data to ask for, protocol | no |
+| `advisor/mde.py` | calculation from the correlations between periods, shared with `planning/` | as today |
+| `evaluation/theory.py` (new) | evidence on steps and links, states | no |
+| `readings/` | sixth template | no |
+| `exchange/` (new) | review file, answer, keys, checks | no |
+| `prep/ingest.py`, `builder/` | four more formats | as today |
+
+New dependencies, milestone 22 only: pyreadstat (with narwhals), xlrd, fastparquet (with cramjam and fsspec). Together 28 MB once installed on Linux, before the check of their licences and of the Windows installer.
+
+Database: version 4 (protocols, only added to), version 5 (keys of colleagues, origin of a study). Pack schema: version 2, unchanged. A pack that uses `mechanism` is refused by an older PoliSight.
+
+None of these packages opens a connection. The language model receives nothing that it does not receive today.
+
+---
+
+## 9. Rules that would change
+
+Approving this specification approves these changes to `CLAUDE.md`, made in the milestone named and not before.
+
+| Rule today | Proposed | Milestone |
+|---|---|---|
+| (none) | "A figure worked out before the data is a projection: it states the source of each number entered and never appears among results" | 19 |
+| "Impact, simulation and cost methods run only under a locked analysis plan" | unchanged, with: "A sealed protocol does not replace it" | 19 |
+| "Feasibility of a design is decided by the advisor's decision table, never by the language model" | unchanged | |
+| (none) | "Evidence on a link of the theory of change is never presented as a measure of effect, and its state is never a score" | 20 |
+| "When the analyst and the reviewer are the same person, every report and the view of the study say so" | unchanged, with: "A review signed by the analyst's own installation counts as the same person" | 21 |
+| "No data leaves the organisation's network" | unchanged, with: "A review file holds released results only, and PoliSight never sends it" | 21 |
+| "Minimum cell size of five on every table, chart, export and LLM input" | unchanged: a download is an export | 22 |
+
+---
+
+## 10. Verification
+
+New markers, all part of plain `pytest`:
+
+- `planning`: facts from declarations against facts counted in the shipped packs, with the same verdicts; each calculation against simulated studies; no figure without its source; seal and amendment; a planned study never yields a finding.
+- `theory`: states, refusals, wording, evidence that falls.
+- `exchange`: closed content, scan, each refusal, same person by key.
+- `formats`: the same study from each format; labels, missing values, dates, accents and Arabic; a damaged file.
+
+Existing ones extended: `disclosure` (review file, workbook), `determinism` (protocol, "How it works", review file), `no_egress` (new pages), `guardrails` (sixth template), `personal` (keys), `packaging` (database versions 4 and 5).
+
+Browser test, in English and French: plan, seal, add the data; place evidence and read the drawing; exchange between two installations; download a table and a chart.
+
+The guides follow in both languages at each milestone. A seventh pack is not needed.
+
+---
+
+## 11. Milestones
+
+Each ends with passing checks, a pull request and an update of `docs/PROGRESS.md`. Acceptance is at the end of sections 4 to 7.
+
+| # | Milestone | Section | Needs |
+|---|---|---|---|
+| 19 | Plan an evaluation before the data; correction of the detectable effect | 4 | |
+| 20 | Evidence along the theory of change | 5 | |
+| 21 | Review from another computer | 6 | 20, whose evidence travels in the file |
+| 22 | Formats, tables and charts | 7 | |
+
+Milestone 22 depends on nothing and is the smallest: it can move anywhere.
+
+---
+
+## 12. Open questions
+
+Work proceeds on the defaults unless told otherwise.
+
+| # | Question | Proposed default |
+|---|---|---|
+| P1 | Order of the milestones? If two or three evaluators try `0.1.0` meanwhile, what stops them may change it | 19, 20, 21, 22, and a pause after 19 to look at what they said |
+| P2 | Publish `0.1.0` before milestone 19 (section 3)? | Yes |
+| P3 | The detectable effect that is too optimistic (section 1.2): correct it before `0.1.0`? | No: in milestone 19. It changes no result, and the guide now warns of it |
+| P4 | Should PoliSight make the draw by lot itself, and give the list of those drawn? It would put a list of units in a file that leaves zone A | No. The protocol says how to draw so that anyone can check it |
+| P5 | May a person write, and a reviewer accept, that the policy "plausibly contributed" to an outcome (contribution analysis)? Today's rules reserve such words for an impact design | No. The report shows the state of each link and leaves that sentence to the evaluator, in their own report |
+| P6 | Is "at most with reservations" right for "How it works"? | Yes |
+| P7 | A review from another computer: on a personal computer only? | Yes. A server has accounts |
+| P8 | May quotes from documents travel in the review file? | Yes, listed on the page before the file is written, with a box to leave them out |
+| P9 | Parquet: worth its 2.5 MB? | Yes, with the light library. Statistical offices publish in it |
+| P10 | Who reads the wording of section 5.2 and the headings of the protocol? | The author, during milestones 19 and 20, as for the texts by question |
+
+Not decided here: the exact list of headings of the protocol. Milestone 19 submits it to the author, since funders and ministries have their own.
