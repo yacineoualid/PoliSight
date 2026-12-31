@@ -282,7 +282,7 @@ Milestone 19 (planning before the data)
 - `src/polisight/advisor/drift.py`: the smallest detectable effect of designs over time, from the drift of the outcome and the weights of the estimator. The advisor uses it too: the figure was too optimistic for an outcome that moves slowly.
 - `src/polisight/api/planning.py`, `web/src/Planning.tsx`: pages "Expected data", "Designs and size", "Protocol", and "Since the protocol" next to the analysis plan. Database version 4 (sealed protocols).
 - Report: "What changed since the protocol", for a study that had one. The others are unchanged.
-- Tests: `tests/test_planning.py` (new), `web/e2e/planning.cjs`. `tools/planning_study.py` gives the table of the milestone.
+- Tests: `tests/test_planning.py` (30, new), `web/e2e/planning.cjs`. `tools/planning_study.py` gives the table of the milestone.
 - Version number: `0.2.0.dev0`, with draft release notes.
 - Decisions and measures: `docs/SPEC_PHASE4.md` section 13.
 

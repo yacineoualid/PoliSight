@@ -23,7 +23,9 @@ function useVersion(props: Props) {
   const [chosen, choose] = useState(planning.retained || planning.versions[0]?.id || "V1");
   const version = planning.versions.find((v) => v.id === chosen) ?? planning.versions[0] ?? newVersion("V1");
   const put = (patch: Partial<Planning>) => props.set({ ...props.content, planning: { ...planning, ...patch } });
-  const change = (patch: Partial<PlanningVersion>) => put({ versions: planning.versions.map((v) => (v.id === version.id ? { ...v, ...patch } : v)) });
+  // The policy is assigned as the version retained says, also when that version changes later.
+  const change = (patch: Partial<PlanningVersion>) => props.set({ ...props.content, planning: { ...planning, versions: planning.versions.map((v) => (v.id === version.id ? { ...v, ...patch } : v)) },
+    ...(patch.assignment && planning.retained === version.id ? { policy: { ...props.content.policy, assignment: patch.assignment } } : {}) });
   return { planning, version, choose, put, change };
 }
 

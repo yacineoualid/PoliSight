@@ -123,6 +123,8 @@ async function seal(page) {
 
 async function arrive(page) {
   await at(page, "data-arrived").click();
+  await step(page, "policy");
+  expect(await page.inputValue('select[name="mechanism"]') === "randomised", "the policy is assigned as the version retained says");
   await step(page, "files");
   await page.setInputFiles('[data-testid="send-files"]', path.join(DATA_DIR, "trial.csv"));
   await page.locator('[data-testid="file"][data-name="trial.csv"] [data-testid="shape"]').selectOption("register");

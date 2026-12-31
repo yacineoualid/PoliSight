@@ -269,4 +269,4 @@ def test_an_evaluation_is_planned_then_receives_its_data_in_the_browser(tmp_path
     data.mkdir()
     letter = generate("reminder_letter_trial", tmp_path / "letter", n_units=1200, seed=42).out_dir
     shutil.copy(next(letter.glob("*.csv")), data / "trial.csv")
-    assert _drive("planning.cjs", tmp_path, [data])["steps"] >= 14
+    assert _drive("planning.cjs", tmp_path, [data])["steps"] >= 15

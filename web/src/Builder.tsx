@@ -134,8 +134,8 @@ function PolicyStep({ content, set, vocabulary, draft }: Common) {
           <input type="date" name={name} value={timing[name] ?? ""} onChange={(e) => { const next = { ...timing, [name]: e.target.value }; if (!e.target.value) delete next[name]; put({ timing: next }); }} /></Field>))}</div>
       <Field label={t("policyCovers")}><input name="covers" value={said(policy.applies_to?.eligibility?.text, lang)} maxLength={600}
         onChange={(e) => put({ applies_to: { level: LEVEL[mechanism] ?? "unit", eligibility: { ...policy.applies_to?.eligibility, text: write(policy.applies_to?.eligibility?.text, lang, e.target.value) } } })} /></Field>
-      {content.planning && <p className="note">{t("assignedByVersion")}</p>}
-      {!content.planning && <><Field label={t("assignment")} help={t("assignmentHelp")}><select name="mechanism" value={mechanism} onChange={(e) => assign(e.target.value)}>
+      {content.planning && !content.tables && <p className="note">{t("assignedByVersion")}</p>}
+      {(!content.planning || content.tables) && <><Field label={t("assignment")} help={t("assignmentHelp")}><select name="mechanism" value={mechanism} onChange={(e) => assign(e.target.value)}>
         {vocabulary.mechanisms.map((name) => <option key={name} value={name}>{name === "undeclared" ? t("undeclared") : tk("assigned_", name)}</option>)}</select></Field>
       <AssignmentDetail assignment={assignment} detail={detail} /></>}
       <datalist id="variables">{(content.tables ?? []).flatMap((table) => table.columns).filter((c) => c.use).map((c) => <option key={c.name} value={c.name} />)}</datalist>
