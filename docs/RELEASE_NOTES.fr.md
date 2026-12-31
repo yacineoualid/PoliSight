@@ -1,27 +1,15 @@
-# PoliSight 0.2.0
+# PoliSight 0.3.0
 
 [English](RELEASE_NOTES.md)
 
+*Brouillon : cette version n'est pas encore publiée.*
+
 PoliSight évalue une politique publique avec les données que vous détenez, sur votre ordinateur ou sur le serveur de
-votre organisation. Vos données y restent. Cette version aide aussi avant qu'il y ait des données.
+votre organisation. Vos données y restent. Il aide aussi avant qu'il y ait des données.
 
 ## Nouveau dans cette version
 
-- **Préparer une évaluation avant les données** : comparer jusqu'à quatre façons de faire, voir quelles méthodes sont
-  possibles, combien d'unités il faut et quelles données demander. Le protocole est un document Word, HTML ou PDF,
-  scellé avec son empreinte et son heure. Quand les données arrivent, le rapport dit ce qui a changé depuis.
-- **Dire comment la politique agit, étape par étape** : des résultats acceptés sont placés sur chaque lien de la théorie
-  du changement, en sa faveur, à son encontre ou sans conclure. Les liens que personne n'a examinés viennent en tête.
-  C'est un état, jamais une note, et jamais l'énoncé d'un effet.
-- **Des fichiers de Stata, de SPSS et Parquet**, avec leurs libellés et les valeurs qu'ils déclarent manquantes.
-- **Des tableaux et des graphiques à emporter** : Excel, CSV, PNG et SVG. Une image dit d'où elle vient, et si son
-  résultat a été relu.
-- **Un collègue relit depuis son propre ordinateur** : un fichier de résultats publiés part, une réponse signée revient,
-  et la mention de la même personne disparaît du rapport. PoliSight n'envoie rien : c'est vous.
-- **La démonstration sur des lieux** prend maintenant quelques secondes. Elle prenait des minutes.
-- **Le plus petit effet détectable est corrigé** pour la différence de différences et les entrées échelonnées. Il était
-  trop optimiste quand un résultat change lentement d'une période à l'autre, et trop prudent dans le cas contraire.
-  Aucune estimation ni aucun verdict ne change.
+Rien encore : les prochains changements viendront de ce que les évaluateurs diront de la version 0.2.0.
 
 ## Ce que vous pouvez faire
 
@@ -46,12 +34,12 @@ accompagnent PoliSight, pour l'essayer.
 
 | Pour | Fichier | Guide |
 |---|---|---|
-| Une personne, sous Windows 10 ou 11 | `PoliSight-0.2.0-windows-x64.exe` (78 Mo ; 365 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
-| Une personne, sur un Mac ou sous Linux | `polisight-0.2.0-py3-none-any.whl`, avec Python 3.11 à 3.13 | [Le même guide, dernière section](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/PERSONAL_GUIDE.fr.md) |
-| Une organisation, sur son serveur | le code source de cette version, avec Docker Compose | [Guide de l'administrateur](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/docs/ADMIN_GUIDE.fr.md) |
+| Une personne, sous Windows 10 ou 11 | `PoliSight-0.3.0-windows-x64.exe` (78 Mo ; 365 Mo une fois installé) | [Sur votre ordinateur](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.fr.md) |
+| Une personne, sur un Mac ou sous Linux | `polisight-0.3.0-py3-none-any.whl`, avec Python 3.11 à 3.13 | [Le même guide, dernière section](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/PERSONAL_GUIDE.fr.md) |
+| Une organisation, sur son serveur | le code source de cette version, avec Docker Compose | [Guide de l'administrateur](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/docs/ADMIN_GUIDE.fr.md) |
 
 Le programme d'installation n'est pas signé : Windows peut dire qu'il ne connaît pas l'éditeur. Comparez son empreinte
-à celle du fichier `PoliSight-0.2.0-windows-x64.exe.sha256` avant de l'ouvrir. Le guide dit comment faire.
+à celle du fichier `PoliSight-0.3.0-windows-x64.exe.sha256` avant de l'ouvrir. Le guide dit comment faire.
 
 ## Un modèle de langue, si vous le souhaitez
 
@@ -92,12 +80,13 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
 
 ## Pas encore vérifié
 
-- Le programme d'installation n'a été utilisé que par des tests automatiques, sous Windows, du premier démarrage au
-  rapport. La page qui installe le modèle a été essayée dans un navigateur avec un modèle factice, et le vrai Gemma
-  installé sous Windows par une commande. Personne n'a encore utilisé ni l'un ni l'autre sur son ordinateur.
+- L'auteur a installé la version 0.2.0 et Gemma 4 E4B sur son propre PC, et les deux ont fonctionné. Personne d'autre ne
+  l'a encore rapporté, et aucune durée n'a été notée. Les autres essais du programme d'installation sont automatiques,
+  sous Windows, du premier démarrage au rapport.
 - La méthode de la thèse donne les mêmes résultats que son script d'origine sur des données inventées. La comparaison
   sur les données réelles reste à faire par l'auteur.
-- Aucun évaluateur n'a utilisé ce qui est nouveau dans cette version. Aucun fichier de Stata, de SPSS ou Parquet d'un
+- Aucun évaluateur n'a utilisé ce que la version 0.2.0 a apporté : la préparation avant les données, les éléments sur
+  la théorie du changement, la relecture depuis un autre ordinateur, les fichiers d'autres outils. Aucun fichier de Stata, de SPSS ou Parquet d'un
   office statistique n'a été lu : seulement des fichiers écrits pour les tests. Une relecture a été échangée entre deux
   installations, pas entre deux personnes.
 - Les mots de « Comment elle agit » et les titres du protocole attendent la lecture de l'auteur.
@@ -107,7 +96,7 @@ Ces verdicts ont été obtenus sur quatre cœurs, sans carte graphique, sur quel
 ## Licence, citation, problèmes
 
 Le code est sous licence MIT, la documentation sous CC BY 4.0. Pour citer PoliSight, utilisez
-[CITATION.cff](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/CITATION.cff). Signalez un problème dans les
+[CITATION.cff](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/CITATION.cff). Signalez un problème dans les
 [tickets](https://github.com/yacineoualid/PoliSight/issues), jamais avec des données réelles ; un problème de sécurité
-passe par le [canal privé](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/SECURITY.md). Tous les changements sont
-dans le [journal des changements](https://github.com/yacineoualid/PoliSight/blob/v0.2.0/CHANGELOG.md).
+passe par le [canal privé](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/SECURITY.md). Tous les changements sont
+dans le [journal des changements](https://github.com/yacineoualid/PoliSight/blob/v0.3.0/CHANGELOG.md).
