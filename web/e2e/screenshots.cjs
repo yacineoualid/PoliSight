@@ -73,6 +73,40 @@ async function planning(page, shot) {
   await shot("planning");
 }
 
+/** Accepted results placed on the links of the theory of change, then the drawing with its signs. */
+async function theory(page, shot) {
+  const post = (path, data = {}) => page.request.post(`${SECOND}/api/runs/1/${path}`, { headers: HEADERS, data });
+  const why = { en: "Attendance rose in the schools that serve the meals, compared with those that do not yet", fr: "La présence a augmenté dans les écoles qui servent les repas, comparées à celles qui ne les servent pas encore" };
+  await signIn(page, SECOND, "analyst");
+  const { findings } = await (await page.request.get(`${SECOND}/api/runs/1/theory`)).json();
+  const effect = findings.find((f) => f.kind === "impact_estimate" && !f.only);
+  const { id } = await (await post("theory", { target: "P1>R1", finding: effect.id, says: "supports", why })).json();
+  await signOut(page);
+  await signIn(page, SECOND, "reviewer");
+  await post(`theory/${id}/accept`);
+  await openRun(page, "policy", '[data-testid="theory-link"][data-state="supported"]');
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('[data-testid="theory"]').getBoundingClientRect().top + window.scrollY - 76));
+  await page.waitForTimeout(200);
+  await shot("theory");
+  await signOut(page);
+}
+
+/** The analyses of the second instance run and accepted, through its routes: for a single picture. */
+async function prepared(page) {
+  const run = `${SECOND}/api/runs/1`, post = (path, data = {}) => page.request.post(`${run}/${path}`, { headers: HEADERS, data });
+  await signIn(page, SECOND, "analyst");
+  const { entries } = await (await page.request.get(`${run}/plan`)).json();
+  const { job } = await (await post("plan", { entries: entries.filter((e) => e.method.startsWith("impact.")) })).json();
+  while (["queued", "running"].includes((await (await page.request.get(`${SECOND}/api/jobs/${job}`)).json()).status)) await page.waitForTimeout(500);
+  await signOut(page);
+  await signIn(page, SECOND, "reviewer");
+  const doc = await (await page.request.get(`${run}/findings`)).json();
+  const checklist = Object.fromEntries(Object.keys(doc.checklist ?? {}).map((item) => [item, { answer: "yes" }]));
+  for (const finding of doc.findings.filter((f) => f.status === "candidate")) await post(`findings/${finding.id}/review`, { decision: "accepted", comment: "", name: "", ...(finding.impact ? { checklist } : {}) });
+  await post("signoff");
+  await signOut(page);
+}
+
 (async () => {
   if (!PASSWORD) throw new Error("set POLISIGHT_PASSWORD to the password of the demonstration accounts");
   const browser = await chromium.launch();
@@ -85,6 +119,11 @@ async function planning(page, shot) {
   if (process.env.POLISIGHT_ONLY === "planning") {
     await signIn(page, SECOND, "analyst");
     await planning(page, shot);
+    return browser.close();
+  }
+  if (process.env.POLISIGHT_ONLY === "theory") {
+    await prepared(page);
+    await theory(page, shot);
     return browser.close();
   }
   await signIn(page, FIRST, "analyst");
@@ -167,6 +206,7 @@ async function planning(page, shot) {
   }
   await page.request.post(`${SECOND}/api/runs/1/signoff`, { headers: HEADERS });
   await signOut(page);
+  await theory(page, shot);
   const toQuestion = () => page.evaluate((card) => window.scrollTo(0, document.querySelector(card).getBoundingClientRect().top + window.scrollY - 76), QUESTION);
   await page.setViewportSize({ width: 1280, height: 1000 });
   if (MODEL_URL && MODEL) {

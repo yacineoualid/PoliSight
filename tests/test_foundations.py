@@ -467,7 +467,7 @@ def test_evaluation_matrix_says_what_cannot_be_answered_and_why(air: dict[str, A
     pack = air["pack"]
     rows = build_matrix(pack, load_registry(entry_points=[]))
     by_question = {row["question"]: row for row in rows}
-    assert [row["criterion"] for row in rows] == ["relevance", "coherence", "effectiveness", "effectiveness"]
+    assert [row["criterion"] for row in rows] == ["relevance", "coherence", *["effectiveness"] * 3]
     # A method exists for this type of question, and the data do not allow it.
     assert by_question["EQ3"]["status"] == UNANSWERABLE and "unit registry" in by_question["EQ3"]["reason"]
     assert by_question["EQ1"]["status"] == NO_PLAN_NEEDED      # the documents can be asked at any time

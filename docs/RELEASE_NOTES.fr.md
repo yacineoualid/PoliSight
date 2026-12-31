@@ -12,6 +12,9 @@ votre organisation. Vos données y restent. Cette version aide aussi avant qu'il
 - **Préparer une évaluation avant les données** : comparer jusqu'à quatre façons de faire, voir quelles méthodes sont
   possibles, combien d'unités il faut et quelles données demander. Le protocole est un document Word, HTML ou PDF,
   scellé avec son empreinte et son heure. Quand les données arrivent, le rapport dit ce qui a changé depuis.
+- **Dire comment la politique agit, étape par étape** : des résultats acceptés sont placés sur chaque lien de la théorie
+  du changement, en sa faveur, à son encontre ou sans conclure. Les liens que personne n'a examinés viennent en tête.
+  C'est un état, jamais une note, et jamais l'énoncé d'un effet.
 - **Le plus petit effet détectable est corrigé** pour la différence de différences et les entrées échelonnées. Il était
   trop optimiste quand un résultat change lentement d'une période à l'autre, et trop prudent dans le cas contraire.
   Aucune estimation ni aucun verdict ne change.

@@ -262,15 +262,17 @@ def theory_of_change(columns: list[tuple[str, list[tuple[str, str]]]], links: li
     name of each level and its (identifier, text) nodes; a level without nodes is left out. `states` gives the
     state of each link, and `words` what each state is called, for the legend."""
     columns = [c for c in columns if c[1]]
-    box, gap, top, line = 172, 44, 40, 15
+    box, gap, top, line = 172, 66 if states else 44, 40, 15      # room for the sign on a link
     width = 12 + len(columns) * box + (len(columns) - 1) * gap + 12
     texts = {name: _wrapped(text) for _, nodes in columns for name, text in nodes}
     tall = {name: 26 + line * len(lines) for name, lines in texts.items()}
     height = top + max((sum(tall[n] + 16 for n, _ in nodes) for _, nodes in columns), default=0) + 8
     legend = [s for s in LINKS if s in set((states or {}).values())]
     parts = [_open(width, height + 18 * len(legend), label)]
-    parts.append(f'<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" '
-                 f'markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="{MUTED}"/>'
+    size = 'markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse"' if states else \
+        'markerWidth="7" markerHeight="7"'
+    parts.append(f'<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" {size} '
+                 f'orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="{MUTED}"/>'
                  '</marker></defs>')
     place: dict[str, tuple[int, float, float]] = {}        # column, left, middle
     for i, (level, nodes) in enumerate(columns):

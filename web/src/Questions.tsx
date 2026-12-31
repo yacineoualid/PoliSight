@@ -1,9 +1,9 @@
 // What the study says on each evaluation question, and the policy as the evaluators declared it.
 import { useState } from "react";
-import { api, type Answer, type Me, type PolicyIntake, type Reading, type Theory } from "./api";
-import { TheoryChart } from "./charts";
+import { api, type Answer, type Me, type PolicyIntake, type Reading } from "./api";
 import { useI18n } from "./i18n";
 import { ReadingText } from "./Readings";
+import { TheoryCard } from "./Theory";
 import { Async, Badge, Progress, useJob, useLoad } from "./ui";
 
 const TONE: Record<Answer["state"], string> = {
@@ -116,32 +116,11 @@ function Intake({ policy }: { policy: PolicyIntake }) {
   );
 }
 
-function TheoryCard({ theory }: { theory: Theory }) {
-  const { t, pick } = useI18n();
-  const said = Object.fromEntries(theory.nodes.map((node) => [node.id, pick(node.text)]));
-  return (
-    <section className="card" data-testid="theory">
-      <TheoryChart title={t("theoryOfChange")} subtitle={t("theoryNote")} theory={theory} />
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>{t("fromNode")}</th><th>{t("leadsTo")}</th><th>{t("assumption")}</th></tr></thead>
-          <tbody>{theory.links.map((link) => (
-            <tr key={`${link.source}-${link.target}`}><td>{link.source}. {said[link.source]}</td>
-              <td>{link.target}. {said[link.target]}</td>
-              <td>{pick(link.assumption) || <span className="muted">–</span>}</td></tr>))}</tbody>
-        </table>
-      </div>
-      {theory.external_factors.length > 0 && <><h3>{t("externalFactors")}</h3>
-        <ul>{theory.external_factors.map((factor, index) => <li key={index}>{pick(factor.text)}</li>)}</ul></>}
-    </section>
-  );
-}
-
-export function PolicyTab({ run }: { run: number }) {
+export function PolicyTab({ run, me }: { run: number; me: Me }) {
   const [value] = useLoad(() => api.questions(run), [run]);
   return (
     <Async value={value}>{(data) => (
-      <><Intake policy={data.policy} />{data.theory.nodes.length > 0 && <TheoryCard theory={data.theory} />}</>
+      <><Intake policy={data.policy} />{data.theory.nodes.length > 0 && <TheoryCard run={run} me={me} />}</>
     )}</Async>
   );
 }

@@ -155,7 +155,7 @@ def test_texts_in_the_browser(tmp_path: Path) -> None:
         write_reports(run, load_pack(folder), formats=["html"])
     write_advice(load_pack(air), runs[0][1])
     write_reports(runs[0][1], load_pack(air), formats=["html"])
-    assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 19
+    assert _drive("texts.cjs", tmp_path, data, runs)["steps"] >= 26
 
 
 def test_the_text_of_a_question_in_the_browser(studies: dict[str, dict[str, Any]], tmp_path: Path) -> None:

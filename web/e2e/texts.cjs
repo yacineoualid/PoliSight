@@ -87,6 +87,44 @@ async function main() {
   expect(await page.locator('[data-testid="theory"] svg rect').count() === 5
     && await page.locator('[data-testid="theory"] svg path.link').count() === 4, "the theory of change is drawn");
   await shot(page, "policy");
+
+  // An accepted result is placed on a link by an analyst, and decided on by a reviewer.
+  const link = page.locator('[data-testid="theory-link"][data-link="A1>P1"]');
+  const toTheory = async () => { await page.click('[data-testid="run-1"] a'); await page.click('[data-testid="tab-policy"]'); await link.waitFor(); };
+  expect(await link.getAttribute("data-state") === "unexamined" && await page.locator('[data-testid="place"]').count() === 0, "nobody has examined the link, and a reviewer places nothing");
+  await page.click('[data-testid="sign-out"]');
+  await signIn(page, "analyst");
+  await toTheory();
+  await link.locator('[data-testid="place"]').click();
+  const form = link.locator('[data-testid="place-form"]');
+  await form.locator('select[name="finding"]').selectOption({ index: 1 });
+  await form.locator('select[name="says"]').selectOption("supports");
+  await form.locator('textarea[name="why"]').fill("The controls led to fewer vehicles");
+  await form.locator('button[type="submit"]').click();
+  await page.waitForSelector('[data-testid="theory-error"]');
+  expect((await page.innerText('[data-testid="theory-error"]')).includes("states an effect"), "a document is not given the words of an effect");
+  await form.locator('textarea[name="why"]').fill("The decree names the authority that carries out the controls");
+  await form.locator('button[type="submit"]').click();
+  await link.locator('[data-testid="evidence"][data-state="waiting"]').waitFor();
+  expect(await link.getAttribute("data-state") === "unexamined", "evidence that waits changes nothing");
+  await page.click('[data-testid="sign-out"]');
+  await signIn(page, "reviewer");
+  await toTheory();
+  await link.locator('[data-testid="accept-evidence"]').click();
+  await page.waitForSelector('[data-testid="theory-link"][data-link="A1>P1"][data-state="supported"]');
+  expect(await page.locator('[data-testid="theory-link"]').last().getAttribute("data-link") === "A1>P1", "the links that nobody examined stay first");
+  expect((await page.innerText('[data-testid="signs"]')).includes("Documented by accepted evidence"), "the signs of the drawing are explained");
+  await page.click('[data-testid="lang-fr"]');
+  await page.waitForFunction(() => document.body.innerText.includes("Personne ne l'a examiné"));
+  await shot(page, "fr-theory");
+  await page.click('[data-testid="lang-en"]');
+  await shot(page, "theory");
+  await page.click('[data-testid="tab-questions"]');
+  const how = page.locator('[data-question="EQ5"][data-state="answered"]');
+  await how.waitFor();
+  expect((await how.innerText()).includes("It does not measure an effect of the policy") && (await how.innerText()).includes("Fragile"), "the question on how it works is answered, within its limits");
+  await how.scrollIntoViewIfNeeded();
+  await shot(page, "theory-question");
   await page.click('[data-testid="tab-insights"]');
   await page.click('[data-testid="write-recommendation"]');
   await page.fill('[data-testid="new-recommendation"] input[name="title"]', "Publish the results of the controls");

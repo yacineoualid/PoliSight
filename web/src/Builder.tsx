@@ -312,7 +312,7 @@ const expectedOutcomes = (content: DraftContent) => {
 export interface Framework {
   indicators?: { id: string; label: Localised; dataset: string; variable: string; unit: string; direction: string }[];
   questions?: { id: string; criterion: string; type: string; text: Localised; primary_outcome?: string | null }[];
-  theory_of_change?: { nodes: { id: string; level: string; text: Localised }[]; links: { source: string; target: string; assumption: Localised }[] };
+  theory_of_change?: { nodes: { id: string; level: string; text: Localised }[]; links: { source: string; target: string; assumption: Localised }[]; external_factors?: { id?: string; text: Localised }[] };
 }
 
 function QuestionsStep(props: Common) {
@@ -343,14 +343,17 @@ function QuestionsStep(props: Common) {
           <select aria-label={t("criterion")} value={item.criterion} onChange={(e) => change({ criterion: e.target.value })}>{vocabulary.criteria.map((name) => <option key={name} value={name}>{tk("crit_", name)}</option>)}</select>
           <select aria-label={t("questionType")} value={item.type} onChange={(e) => change({ type: e.target.value })}>{vocabulary.question_types.map((name) => <option key={name} value={name}>{tk("asks_", name)}</option>)}</select>
           <select aria-label={t("primaryOutcome")} value={item.primary_outcome ?? ""} onChange={(e) => change({ primary_outcome: e.target.value || null })}><option value="">{t("noneChosen")}</option>{(plan.indicators ?? []).map((i) => <option key={i.id} value={i.id}>{i.id}. {pick(i.label) || i.variable}</option>)}</select></>}</Lines>
-      <Lines title={t("theoryOfChange")} testid="theory-nodes" items={theory.nodes} add={t("addNode")} onChange={(nodes) => put({ theory_of_change: { nodes, links: theory.links.filter((l) => [l.source, l.target].every((id) => nodes.some((n) => n.id === id))) } })}
+      <Lines title={t("theoryOfChange")} testid="theory-nodes" items={theory.nodes} add={t("addNode")} onChange={(nodes) => put({ theory_of_change: { ...theory, nodes, links: theory.links.filter((l) => [l.source, l.target].every((id) => nodes.some((n) => n.id === id))) } })}
         make={() => ({ id: nextId("N", theory.nodes), level: "activity", text: { en: "" } })}>
         {(item, change) => <><strong>{item.id}</strong><select aria-label={t("level")} value={item.level} onChange={(e) => change({ level: e.target.value })}>{vocabulary.levels.map((name) => <option key={name} value={name}>{tk("level_", name)}</option>)}</select>
           <input aria-label={t("inWords")} placeholder={t("inWords")} value={said(item.text, lang)} onChange={(e) => change({ text: write(item.text, lang, e.target.value) })} /></>}</Lines>
-      {theory.nodes.length > 1 && <Lines title={t("whatLeadsToWhat")} items={theory.links} add={t("addLink")} onChange={(links) => put({ theory_of_change: { nodes: theory.nodes, links } })}
+      {theory.nodes.length > 1 && <Lines title={t("whatLeadsToWhat")} items={theory.links} add={t("addLink")} onChange={(links) => put({ theory_of_change: { ...theory, links } })}
         make={() => ({ source: theory.nodes[0]?.id ?? "", target: theory.nodes[1]?.id ?? "", assumption: {} })}>
         {(item, change) => <>{(["source", "target"] as const).map((end) => <select key={end} aria-label={t(end === "source" ? "fromNode" : "leadsTo")} value={item[end]} onChange={(e) => change({ [end]: e.target.value })}>{theory.nodes.map((n) => <option key={n.id}>{n.id}</option>)}</select>)}
           <input aria-label={t("assumption")} placeholder={t("assumption")} value={said(item.assumption, lang)} onChange={(e) => change({ assumption: e.target.value ? write(item.assumption, lang, e.target.value) : {} })} /></>}</Lines>}
+      {theory.nodes.length > 0 && <Lines title={t("externalFactors")} testid="factors" items={theory.external_factors ?? []} add={t("addFactor")} onChange={(external_factors) => put({ theory_of_change: { ...theory, external_factors } })}
+        make={() => ({ text: { en: "" } })}>
+        {(item, change) => <input aria-label={t("factorOutside")} placeholder={t("factorOutside")} value={said(item.text, lang)} onChange={(e) => change({ text: write(item.text, lang, e.target.value) })} />}</Lines>}
       <fieldset><legend>{t("eligibilityRule")}</legend><p className="muted">{t("eligibilityHelp")}</p>
         <RuleEditor rule={policy.applies_to?.eligibility?.rule} variables={recorded} onChange={(rule) => set({ ...content, policy: { ...policy, applies_to: { level: policy.applies_to?.level ?? "unit", eligibility: { ...policy.applies_to?.eligibility, rule } } } })} /></fieldset>
       <CostsFields {...props} />

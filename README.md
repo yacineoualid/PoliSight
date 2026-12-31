@@ -30,6 +30,7 @@ organisation's network.
 | Does it work, and for whom? | Seven designs, from the randomised experiment to the interrupted time series, under a plan locked in advance |
 | What would another rule change? | Who would enter, who would leave, and what it would cost |
 | Is it worth its cost? | Cost-effectiveness and cost-benefit, from costs that you declare |
+| How does it work, and which step is not documented? | The theory of change, with the accepted results placed on each link and what nobody has examined |
 | What do the laws and past reports say? | Answers that quote the documents, with the article and the page |
 | What do people say about it? | Themes of open answers, with a measure of how far the coding can be trusted |
 | What does it all mean, in plain words? | A text for each question, in English and French, with how sure we are and what cannot be concluded |
@@ -249,6 +250,19 @@ documents and voices.
   The evaluator ticks them, comments them, and chooses what the report shows.
 
 [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) gives the templates, the scale and the points.
+
+### Say how the policy works, step by step
+
+An effect at the end of a path does not say through which step it came. Accepted results are placed on each link
+of the theory of change: for it, against it, or without settling it, with a sentence that says why. A reviewer
+decides.
+
+- **A state, never a score**: documented, contradicted, both ways, not settled, or examined by nobody.
+- **Other explanations** receive evidence in the same way.
+- Evidence falls with the result that it rests on. No text says that the policy "contributed": such words are for
+  a measured effect.
+
+![Theory of change with the state of each link, and the evidence placed on it](docs/images/theory.png)
 
 ### Report, and follow up
 
@@ -490,6 +504,7 @@ Each promise is a test that runs on every change.
 | A violated assumption that can be seen makes the result not credible | `pytest -m diagnostics` |
 | No effect without a locked plan, a checklist and a reviewer | `pytest -m impact` |
 | Before the data, the advisor says the same as with them, sizes hold in simulated studies, and a sealed protocol cannot be edited | `pytest -m planning` |
+| Evidence on a link of the theory of change is never worded as an effect, never scored, and falls with its result | `pytest -m theory` |
 | Simulations and costs match figures worked out apart, and use accepted effects only | `pytest -m "simulation or economics"` |
 | The report follows the questions, and quotes in brief accepted results only | `pytest tests/test_questions.py` |
 | Each question has its text, no draft is shown before it is accepted, and a text falls with its results | `pytest -m readings` |
@@ -524,8 +539,8 @@ Each promise is a test that runs on every change.
 
 The three phases are built: the method of the thesis, the toolbox for evaluation, then the texts by
 question, the personal computer and the local model. Everything is tested on synthetic data, on Linux and
-on Windows. Version `0.1.0` is the first public one. A fourth phase has begun with planning before the data; it is in
-the code, not in that version. Three checks have not been made yet:
+on Windows. Version `0.1.0` is the first public one. A fourth phase has begun: planning before the data, and
+evidence along the theory of change. They are in the code, not in that version. Three checks have not been made yet:
 
 - the replication on the real data of the thesis, which only its author can run;
 - the installer and the assistant in the hands of a person, on their own computer: so far only

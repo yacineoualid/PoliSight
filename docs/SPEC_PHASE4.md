@@ -409,3 +409,26 @@ there. On an outcome that drifts, it was too optimistic (section 1.2).
 - No evaluator has used these pages. The pause after this milestone is for that (question P1).
 - The calculation takes the outcome to vary as much in every period and every group, and to fade at a steady pace.
 - Whole groups followed over time: the correlation inside a group is taken to be the same for the change as for the level.
+
+---
+
+## 14. Decisions taken during milestone 20
+
+Evidence along the theory of change. No new library, no change of the database.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M20-1 | What can be placed | An accepted result of any kind. A passage of a document or a theme becomes one first, as today: it is kept by an analyst and accepted by a reviewer | One rule for all: what is placed was already read by somebody. Section 5.1 listed three kinds |
+| M20-2 | No model | The text of "How it works" is written by rules only. A local model is not offered for it | The closed list of words is the content. A model that writes it again would undo it, and "documented" is one word away from "caused". Section 5.2 allowed it |
+| M20-3 | The reason | Written by the analyst, in one or two languages, 600 characters at most. It may state an effect only from a result that measures one; the design and the interval are then written after it | The rule on causal wording applies to the claim as displayed, whoever writes it |
+| M20-4 | Every link of a path | Refused when the last link of a path would receive the same result as all the others. The same result on some of them is allowed | A document may speak of two steps |
+| M20-5 | Who decides | An analyst places and withdraws, a reviewer accepts and rejects. On a personal computer the same person may do both: the page and the report say so | Same rule as for a result |
+| M20-6 | Certainty | "Fragile" as long as one of the links asked about is not documented, or rests on fragile results only; "With reservations" otherwise | Question P6 |
+| M20-7 | Steps | An effect accepted on the indicator of a step, on the whole population; or no effect detected; or a description; or nothing. By rule | |
+| M20-8 | Drawing | A sign on the link and dashes, with a legend in words. The words do not fit on the link itself | Never the colour alone |
+| M20-9 | Other studies | A study that asks no question on how the policy works, and where nothing was accepted, keeps the report that it had | |
+| M20-10 | A new run | Starts without evidence: its results have other identifiers and may say something else | |
+| M20-11 | Factors | Declared in the browser too. The page used to drop those of a study that had some when its theory was edited | Found while writing this milestone |
+
+Not verified: no evaluator has used it, and the closed list awaits the author's reading (question P10,
+`docs/TEXTS_BY_QUESTION.md`).

@@ -57,6 +57,32 @@ the plan, and the limits of the methods. The template adds one sentence.
 | What documents and people say | `qualitative.themes` | A subject raised often is not always the one that matters most to those concerned. | Un sujet souvent évoqué n'est pas toujours celui qui compte le plus pour les personnes concernées. |
 | What documents and people say | any other | What documents state and what people say does not measure an effect. | Ce qu'énoncent les documents et ce que disent les gens ne mesure pas un effet. |
 
+## How it works: the words of the theory of change
+
+A question on how the policy works is answered from the results that an analyst placed on the links of the
+theory of change and that a reviewer accepted. **No model words it**: these sentences are a closed list. A
+link has one of five states, and no count nor score. The scale stops at "With reservations", since no design has
+estimated a link, and falls to "Fragile" as long as one of the links asked about is not documented.
+
+| Where | Sentence | In French |
+|---|---|---|
+| a link that a result speaks for, and none against | Documented by accepted evidence: {links}. | Étayé par des éléments validés : {links}. |
+| a link that a result speaks against, and none for | Accepted evidence goes against it: {links}. | Des éléments validés vont à son encontre : {links}. |
+| a link with both | Accepted evidence points both ways: {links}. | Des éléments validés vont dans les deux sens : {links}. |
+| a link where results were placed and none settles it | Examined, and not settled: {links}. | Examiné, sans conclusion : {links}. |
+| a link on which nothing was accepted | Nobody has examined it: {links}. | Personne ne l'a examiné : {links}. |
+| a result placed for a link | {link}. For it: {why} | {link}. En sa faveur : {why} |
+| a result placed against it | {link}. Against it: {why} | {link}. À son encontre : {why} |
+| a result that does not settle it | {link}. Without settling it: {why} | {link}. Sans conclure : {why} |
+| a factor outside the policy | Outside the policy, “{factor}” counts: {why} | Hors de la politique, « {factor} » joue : {why} |
+| a factor outside the policy | Outside the policy, “{factor}” does not count: {why} | Hors de la politique, « {factor} » ne joue pas : {why} |
+| a factor outside the policy | Outside the policy, “{factor}”, without settling it: {why} | Hors de la politique, « {factor} », sans conclure : {why} |
+| how sure we are | No design has estimated a link. Each one is documented by results that a person placed there and that a reviewer accepted. | Aucun plan d'évaluation n'a estimé un lien. Chacun est étayé par des résultats qu'une personne y a placés et qu'un relecteur a acceptés. |
+| how sure we are | Not every step is documented: {links}. | Toutes les étapes ne sont pas étayées : {links}. |
+| how sure we are | What documents this step is itself fragile: {links}. | Ce qui étaye cette étape est lui-même fragile : {links}. |
+| what to look at next | Look for evidence on: {links}. | Cherchez des éléments sur : {links}. |
+| what to look at next | Outside the policy, look at: {links}. | Hors de la politique, examinez : {links}. |
+
 ## What to look at next: points by kind of policy
 
 A model may choose one or two of them and word them for the policy; without a model, the first two are shown.

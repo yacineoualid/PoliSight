@@ -5,6 +5,18 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+### Evidence along the theory of change (milestone 20)
+
+- Added: an analyst places an accepted result on a link of the theory of change, or on a factor outside the policy, and
+  says why; a reviewer accepts or rejects it. Each link has a state from a closed list, and no score. Evidence falls
+  with its result.
+- Added: a type of question, "how it works", and its text, written by rules only. It is never surer than "with
+  reservations".
+- Added: the drawing with a sign and dashes for each state, in the application and in the report, and what the study
+  holds on each step.
+- Added: factors outside the policy can be declared in the browser. Editing the theory there no longer drops them.
+- Changed: two of the shipped packs ask how the policy works.
+
 ### Planning before the data (milestone 19)
 
 - Added: an evaluation can be planned before there are any data. What is expected is declared, up to four versions are
