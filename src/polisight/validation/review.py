@@ -58,8 +58,9 @@ def released_doc(run_dir: Path) -> dict[str, Any]:
 
 def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, *, comment: str = "",
                   name: str = "", checklist: dict[str, Any] | None = None,
-                  now: datetime | None = None) -> dict[str, Any]:
-    """Record a decision on one released finding. The history is kept; the last decision applies."""
+                  now: datetime | None = None, origin: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Record a decision on one released finding. The history is kept; the last decision applies. `origin`
+    names the computer of a decision that came in an answer (`polisight.exchange`)."""
     if decision not in DECISIONS:
         raise ReviewError(f"decision must be one of {DECISIONS}")
     if not reviewer.strip():
@@ -93,6 +94,8 @@ def record_review(run_dir: Path, finding_id: str, decision: str, reviewer: str, 
                              "at": (now or datetime.now(UTC)).isoformat(timespec="seconds")}
     if effect and decision != "rejected":
         entry["checklist"] = clean(checklist or {})
+    if origin:
+        entry["from"] = origin
     data["decisions"].append(entry)
     data["signoff"] = None      # a new decision reopens the review
     _save(run_dir, data)
@@ -149,7 +152,8 @@ def _same_person(run_dir: Path, findings: list[dict[str, Any]], decisions: list[
                  ) -> dict[str, Any] | None:
     """Accepted results that nobody but their analyst has reviewed. None when there is none.
 
-    One person may analyse and review on their own computer; every report then says so."""
+    One person may analyse and review on their own computer; every report then says so. A decision signed by
+    the analyst's own installation counts as theirs, whatever name it carries."""
     known = {name.casefold(): name for name in analysts(run_dir)}
     accepted = [f["id"] for f in findings if f["status"] == "validated"]
     people: set[str] = set()
@@ -157,12 +161,25 @@ def _same_person(run_dir: Path, findings: list[dict[str, Any]], decisions: list[
     for finding in findings:
         if finding["status"] != "validated":
             continue
-        last = {e["reviewer"].strip(): e["decision"] for e in decisions if e["finding"] == finding["id"]}
-        signed = {name for name, decision in last.items() if decision in {"accepted", "amended"}}
-        if signed and all(name.casefold() in known for name in signed):
+        last = {e["reviewer"].strip(): e for e in decisions if e["finding"] == finding["id"]}
+        signed = {name: e for name, e in last.items() if e["decision"] in {"accepted", "amended"}}
+        if signed and all(name.casefold() in known or (e.get("from") or {}).get("own")
+                          for name, e in signed.items()):
             alone.append(finding["id"])
-            people |= signed
+            people |= set(signed)
     return {"people": sorted(people), "findings": alone, "accepted": len(accepted)} if alone else None
+
+
+def _elsewhere(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Who decided from another computer on results that are shown, and the code of that computer. It does
+    not say that they are independent: PoliSight does not know."""
+    found: dict[tuple[str, str], int] = {}
+    for finding in findings:
+        origin = (finding.get("review") or {}).get("from")
+        if origin and not origin["own"] and finding["status"] in {"validated", "rejected"}:
+            key = (finding["review"]["reviewer"], origin["code"])
+            found[key] = found.get(key, 0) + 1
+    return [{"name": name, "code": code, "results": n} for (name, code), n in sorted(found.items())]
 
 
 def sign_off(run_dir: Path, reviewer: str, *, now: datetime | None = None) -> dict[str, Any]:
@@ -216,6 +233,7 @@ def reviewed_findings(run_dir: Path) -> dict[str, Any]:
     doc["signoff"] = data["signoff"]
     _review_took_place(doc)
     doc["same_person"] = _same_person(run_dir, doc["findings"], data["decisions"])
+    doc["elsewhere"] = _elsewhere(doc["findings"])
     return doc
 
 

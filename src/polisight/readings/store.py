@@ -76,7 +76,8 @@ def save_drafts(run_dir: Path, drafts: list[dict[str, Any]]) -> int:
 
 
 def decide(run_dir: Path, question: str, language: str, section: str, state: str, reviewer: str, *,
-           stands_on: str, claims: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+           stands_on: str, claims: list[dict[str, Any]] | None = None, at: str = "",
+           origin: dict[str, Any] | None = None) -> dict[str, Any]:
     """Record a reviewer's decision on one section. `claims` are those of an edited text, already checked."""
     if section not in WORDED:
         raise ReadingError("only the sections that a model may word are decided on")
@@ -93,7 +94,9 @@ def decide(run_dir: Path, question: str, language: str, section: str, state: str
             raise ReadingError("there is no draft for this section")
         if state != "rejected" and text["basis"] != stands_on:
             raise ReadingError("the results changed since this text was written: draft it again")
-        text |= {"state": state, "reviewer": reviewer, "at": _now()}
+        text.pop("from", None)
+        text |= {"state": state, "reviewer": reviewer, "at": at or _now(),
+                 **({"from": origin} if origin else {})}
         if claims:
             text["claims"] = claims
         _save(run_dir, texts)

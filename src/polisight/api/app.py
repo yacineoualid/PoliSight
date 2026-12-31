@@ -32,6 +32,7 @@ from sqlalchemy import func, select
 from polisight import __version__
 from polisight.analysis.compare import CompareError, compare_runs
 from polisight.api.drafts import add_drafts
+from polisight.api.exchange import add_exchange, refuse_on_received
 from polisight.api.personal import add_personal
 from polisight.api.planning import add_planning
 from polisight.api.plans import add_plans
@@ -47,6 +48,7 @@ from polisight.evaluation.plan import (
     pack_entries,
     run_lock,
 )
+from polisight.exchange.package import received_of
 from polisight.jobs.queue import (
     LLM_SETTING,
     Worker,
@@ -73,6 +75,7 @@ from polisight.store.db import (
     AuditEvent,
     Database,
     Job,
+    Received,
     Run,
     Setting,
     Study,
@@ -187,8 +190,12 @@ def create_app(settings: Settings) -> FastAPI:
         if settings.start_worker:
             worker.stop()
 
+    def closed_list(request: Request) -> None:
+        if user_of_token(db, request.cookies.get(COOKIE)) is not None:
+            refuse_on_received(db, request)
+
     app = FastAPI(title="PoliSight", version=__version__, docs_url=None, redoc_url=None,
-                  openapi_url=None, lifespan=lifespan)
+                  openapi_url=None, lifespan=lifespan, dependencies=[Depends(closed_list)])
     app.state.db, app.state.settings, app.state.worker = db, settings, worker
     failures: dict[str, tuple[int, float]] = {}
 
@@ -332,6 +339,7 @@ def create_app(settings: Settings) -> FastAPI:
     def list_studies(user: User = Depends(require(*STUDY_ROLES))) -> list[dict[str, Any]]:
         with db.session() as session:
             studies = list(session.scalars(select(Study).order_by(Study.id)))
+            received = {r.study_id: r for r in session.scalars(select(Received))}
             runs = list(session.scalars(select(Run).order_by(Run.id)))
         out = []
         for study in studies:
@@ -340,7 +348,9 @@ def create_app(settings: Settings) -> FastAPI:
             if user.role == "decision_maker" and not visible:
                 continue
             out.append({"id": study.id, "title": study.title, "pack": study.pack_id,
-                        "created_by": study.created_by, "runs": [run_public(r) for r in visible]})
+                        "created_by": study.created_by, "runs": [run_public(r) for r in visible],
+                        "received": {"by": received[study.id].sender, "round": received[study.id].round}
+                        if study.id in received else None})
         return out
 
     @app.post("/api/studies")
@@ -416,9 +426,10 @@ def create_app(settings: Settings) -> FastAPI:
         return data
 
     def refresh_reviewed_reports(run: Run) -> None:
-        """Reports after review exist exactly while the review is signed off."""
+        """Reports after review exist exactly while the review is signed off. Those of a received study are
+        written where its tables are, once the answer is there."""
         shutil.rmtree(Path(run.directory) / REVIEWED_DIR, ignore_errors=True)
-        if not signed_off(run):
+        if not signed_off(run) or pack_of(run).received:
             return
         with db.session() as session:
             study = session.get(Study, run.study_id)
@@ -461,7 +472,8 @@ def create_app(settings: Settings) -> FastAPI:
                 "withheld_cells": files["withheld_cells"], "reports": reports,
                 "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
                 "limits": doc.get("limits", []), "signoff": doc["signoff"],
-                "same_person": doc.get("same_person"),
+                "same_person": doc.get("same_person"), "elsewhere": doc.get("elsewhere", []),
+                "received": received_of(Path(run.directory)) is not None,
                 "registry": {k: registry[k] for k in ("run_id", "seed", "mode", "code_version",
                                                       "created_at", "libraries") if k in registry}}
 
@@ -651,6 +663,8 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/compare")
     def compare(a: int, b: int, user: User = Depends(require("analyst", "reviewer"))) -> dict[str, Any]:
         run_a, run_b = get_run(a, user, "compare"), get_run(b, user, "compare")
+        if pack_of(run_a).received:
+            raise HTTPException(409, "this study was received for review: it holds results only")
         if run_a.study_id != run_b.study_id:
             raise HTTPException(400, "the two runs belong to different studies")
         with db.session() as session:
@@ -798,6 +812,7 @@ def create_app(settings: Settings) -> FastAPI:
     add_texts(app, tools)
     add_plans(app, tools)
     add_personal(app, tools, settings.instance, sign_in)
+    add_exchange(app, tools, settings.personal)
 
     # ---- the single-page application ----------------------------------------------
 

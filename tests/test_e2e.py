@@ -37,7 +37,7 @@ from polisight.reports import write_reports
 from polisight.synth import generate
 from polisight.synth.dz_startup_label import SyntheticStudy
 from polisight.validation.checklist import CHECKLIST
-from polisight.validation.review import record_review, reviewed_findings, sign_off
+from polisight.validation.review import add_analyst, record_review, reviewed_findings, sign_off
 from tests.conftest import PACK_DIR, REPO
 from tests.test_qualitative import fill
 
@@ -270,3 +270,58 @@ def test_an_evaluation_is_planned_then_receives_its_data_in_the_browser(tmp_path
     letter = generate("reminder_letter_trial", tmp_path / "letter", n_units=1200, seed=42).out_dir
     shutil.copy(next(letter.glob("*.csv")), data / "trial.csv")
     assert _drive("planning.cjs", tmp_path, [data])["steps"] >= 15
+
+
+def test_a_review_goes_to_another_computer_and_back(studies: dict[str, dict[str, Any]],
+                                                    tmp_path: Path) -> None:
+    """Two installations, each with its own person: a file goes from one to the other, and an answer back."""
+    node = _node()
+    import uvicorn
+
+    from polisight.api.app import Settings, create_app
+    from polisight.store.db import EVALUATOR, Run, Study, create_user
+
+    name, run = "reminder_letter_trial", tmp_path / "run"
+    shutil.copytree(studies[name]["run"], run)
+    add_analyst(run, "ada")
+    for finding in reviewed_findings(run)["findings"]:                 # reviewed by the analyst alone
+        if finding["status"] == "candidate":
+            record_review(run, finding["id"], "accepted", "ada", checklist={
+                item: {"answer": "yes"} for item in CHECKLIST} if finding.get("impact") else None)
+    sign_off(run, "ada")
+    servers, addresses = [], []
+    for person in ("ada", "grace"):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        home = tmp_path / person
+        app = create_app(Settings(home=home, packs_dirs=[PACK_DIR.parent], personal=True, start_worker=False,
+                                  instance=personal.Instance(home=home, port=port)))
+        create_user(app.state.db, person, EVALUATOR, PASSWORD, personal=True)
+        if person == "ada":
+            with app.state.db.session() as session:
+                session.add(Study(id=1, title="Reminder letters (fictional)", pack_id=name,
+                                  pack_path=str(PACK_DIR.parent / name), data_dir="", created_by="ada"))
+                session.flush()
+                session.add(Run(id=1, study_id=1, directory=str(run), vault="", status="done",
+                                created_by="ada"))
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+        threading.Thread(target=server.run, daemon=True).start()
+        servers.append(server)
+        addresses.append(f"http://127.0.0.1:{port}")
+    try:
+        deadline = time.monotonic() + 20
+        while not all(server.started for server in servers) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        done = subprocess.run(
+            [node, str(SCRIPT.parent / "exchange.cjs")], cwd=SCRIPT.parent, capture_output=True, text=True,
+            timeout=300, env={**os.environ, "ADA_URL": addresses[0], "GRACE_URL": addresses[1],
+                              "PASSWORD": PASSWORD, "FILES": str(tmp_path),
+                              "SHOTS": os.environ.get("POLISIGHT_E2E_SHOTS", "")})
+        assert done.returncode == 0, done.stderr[-3000:]
+        assert json.loads(done.stdout.strip().splitlines()[-1])["steps"] >= 12
+    finally:
+        for server in servers:
+            server.should_exit = True
+    page = (run / "reviewed" / "report_fr.html").read_text("utf-8")
+    assert "depuis un autre ordinateur" in page and "même personne" not in page

@@ -313,4 +313,9 @@ manage-bde -status C:
 - **Copies.** Include `%LOCALAPPDATA%\PoliSight` in the backup of the computer, to an encrypted place. This folder
   holds personal data as soon as a study does.
 - **One person who analyses and reviews.** Each report says so. For an evaluation that commits the organisation,
-  prefer the server, or an account for a second person on the same computer.
+  prefer the server, an account for a second person on the same computer, or a review from another computer
+  (`docs/PERSONAL_GUIDE.md`).
+- **Review files.** On a personal computer, PoliSight can write a file of released results for a colleague. It holds no
+  data, no name of a column and no cell under the minimum, and PoliSight never sends it. The person does: say which
+  means your organisation allows. The key that signs answers is in the folder `identity` of the home of PoliSight. A
+  copy of that folder on another computer signs in the same name.

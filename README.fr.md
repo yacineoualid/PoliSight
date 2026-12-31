@@ -43,9 +43,9 @@ décideur.*
 
 | | Sur votre ordinateur | Sur un serveur |
 |---|---|---|
-| Pour | un évaluateur, seul ou avec un collègue qui relit sur le même ordinateur | une organisation, avec des analystes, des relecteurs et des décideurs distincts |
+| Pour | un évaluateur, seul ou avec un collègue qui relit sur le même ordinateur ou sur le sien | une organisation, avec des analystes, des relecteurs et des décideurs distincts |
 | Installation | un programme d'installation pour Windows, sans droits d'administrateur ; un paquet pour Mac et Linux | Docker Compose, avec ou sans accès à internet |
-| Relecture | vous pouvez analyser et relire ; chaque rapport dit alors que la même personne a fait les deux | la personne qui relit n'est pas celle qui a analysé |
+| Relecture | vous pouvez analyser et relire ; chaque rapport dit alors que la même personne a fait les deux. Ou un collègue relit depuis son ordinateur : un fichier part, une réponse revient | la personne qui relit n'est pas celle qui a analysé |
 | Modèle de langue | une page installe Gemma 4 et le teste sur votre ordinateur | le serveur de modèle de votre organisation |
 | Commencer ici | [Installer sur votre ordinateur](#installer-sur-votre-ordinateur) | [Installer sur un serveur](#installer-sur-un-serveur) |
 
@@ -245,6 +245,12 @@ contrôle : l'attribution décrite est-elle ce qui s'est vraiment passé, chaque
 plausible.
 
 ![Constats et revue : un relecteur décide de chaque constat](docs/images/review.png)
+
+**Seul sur votre ordinateur ?** Un collègue peut relire depuis le sien. PoliSight écrit un fichier de résultats
+publiés, sans données ni noms de colonnes. Vous l'envoyez. Sa réponse est signée : vous comparez un code par
+téléphone, puis vous l'enregistrez.
+
+![La réponse d'un collègue : qui a décidé quoi, et le code à comparer avant de l'enregistrer](docs/images/exchange.png)
 
 ### Lire chaque question en langage clair
 
@@ -528,6 +534,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | Une hypothèse violée de façon visible rend le résultat non crédible | `pytest -m diagnostics` |
 | Pas d'effet sans plan verrouillé, liste de contrôle et relecteur | `pytest -m impact` |
 | Avant les données, le conseil dit la même chose qu'avec elles, les tailles tiennent dans des études simulées, et un protocole scellé ne se modifie pas | `pytest -m planning` |
+| Un fichier de relecture ne contient que des résultats publiés ; une réponse modifiée, ou qui parle d'autre chose, est refusée | `pytest -m exchange` |
 | Un élément placé sur un lien de la théorie du changement n'est jamais formulé comme un effet, jamais noté, et tombe avec son résultat | `pytest -m theory` |
 | Simulations et coûts concordent avec des chiffres calculés à part, et n'utilisent que des effets acceptés | `pytest -m "simulation or economics"` |
 | Le rapport suit les questions, et ne cite en bref que des résultats acceptés | `pytest tests/test_questions.py` |
@@ -564,8 +571,8 @@ Chaque promesse est un test exécuté à chaque changement.
 Les trois phases sont construites : la méthode de la thèse, la boîte à outils d'évaluation, puis les
 textes par question, l'ordinateur personnel et le modèle local. Tout est testé sur des données
 synthétiques, sous Linux et sous Windows. La version `0.1.0` est la première version publique. Une
-quatrième phase a commencé : la préparation avant les données, et les éléments placés sur la théorie du
-changement. Elles sont dans le code, pas dans cette version. Trois vérifications n'ont pas encore été faites :
+quatrième phase a commencé : la préparation avant les données, les éléments placés sur la théorie du
+changement, et la relecture depuis un autre ordinateur. Elles sont dans le code, pas dans cette version. Trois vérifications n'ont pas encore été faites :
 
 - la réplication sur les données réelles de la thèse, que seul son auteur peut lancer ;
 - le programme d'installation et l'assistant entre les mains d'une personne, sur son ordinateur : seuls

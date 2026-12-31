@@ -6,7 +6,9 @@ export type Localised = Partial<Record<Lang, string>>;
 
 export interface Me { id: number; username: string; role: Role; roles: Role[]; version: string; llm_configured: boolean; study_drafts: boolean; personal: boolean;
   /** What the test of the model of this computer found, by use. Empty on a server. */
-  model_verdicts: Record<string, string> }
+  model_verdicts: Record<string, string>;
+  /** Set by the view of a received study: only a reviewer's decisions are offered. */
+  received?: boolean }
 /** What an account may do. The person who evaluates alone on their computer holds several roles. */
 export const can = (me: Me, role: Role): boolean => me.roles.includes(role);
 /** Accepted results that only the person who made the analysis has reviewed. */
@@ -17,7 +19,7 @@ export interface RunInfo {
              structure_retained?: boolean };
   signed_off: boolean;
 }
-export interface Study { id: number; title: string; pack: string; created_by: string; runs: RunInfo[] }
+export interface Study { id: number; title: string; pack: string; created_by: string; runs: RunInfo[]; received: { by: string; round: number } | null }
 export interface PackInfo { id: string; title: Localised; version: string; min_cell: number; sources: string[] }
 export interface Job { id: number; kind: string; run: number; status: string; step: string; error: string;
                        result: Record<string, number> }
@@ -27,7 +29,9 @@ export interface Overview extends RunInfo {
   study: { id: number; title: string; pack: Localised; unit: Localised };
   min_cell: number; tables: string[]; withheld_cells: number; reports: string[]; reviewed_reports: string[];
   questions: number; linkage: boolean; contributions: boolean; finding_counts: Record<string, number>; limits: Limit[]; signoff: Signoff | null;
-  same_person: SamePerson | null;
+  same_person: SamePerson | null; elsewhere: { name: string; code: string; results: number }[];
+  /** Opened from the file of somebody else: results to decide on, and no data. */
+  received: boolean;
   registry: { run_id?: string; seed?: number; mode?: string; code_version?: string; created_at?: string };
 }
 export type Cell = string | number | boolean | null;
@@ -232,6 +236,20 @@ export interface Theory {
   nodes: { id: string; level: "input" | "activity" | "output" | "outcome" | "impact"; text: Localised }[];
   links: { source: string; target: string; assumption: Localised }[]; external_factors: { id: string; text: Localised }[];
 }
+/** A review from another computer: what was sent and answered, or what was decided on a received study. */
+export interface Exchange {
+  received: { title: string; by: string; at: string; round: number; quotes: boolean; opened_at: string } | null;
+  holds?: { findings: number; quotes: string[]; tables: number; evidence: number; texts: number; plan: boolean; decisions: number } | null;
+  sent?: { round: number; at: string; by: string; quotes: boolean; size: number }[];
+  answers?: { round: number; name: string; code: string; own: boolean; recorded_at: string; decisions: number; signed_off: boolean }[];
+  code?: string; total?: number; decided?: { decisions: number; evidence: number; texts: number }; signed_off?: boolean; answer?: boolean;
+}
+export interface AnswerShown {
+  name: string; at: string; code: string; own: boolean; round: number; skipped: string[]; signoff: string | null; known: { name: string; at: string }[];
+  decisions: { finding: string; decision: string; comment: string; name: string; statement: Localised }[];
+  evidence: { id: string; decision: string }[]; texts: { question: string; section: string; state: string }[];
+}
+export interface AnswerRecorded { signed_off: boolean; waiting: number; decisions: number; skipped: string[]; name: string }
 /** The theory of change with what a reviewer accepted on each link: states of a closed list, never a score. */
 export type LinkState = "unexamined" | "contradicted" | "mixed" | "unsettled" | "supported";
 export interface PlacedEvidence {
@@ -303,7 +321,7 @@ export const setupApi = (code: string) => {
 
 /** Send a file as it is, in the body of the request. */
 async function send<T>(path: string, file: File): Promise<T> {
-  const response = await fetch(`${path}?name=${encodeURIComponent(file.name)}`, {
+  const response = await fetch(`${path}${path.includes("?") ? "&" : "?"}name=${encodeURIComponent(file.name)}`, {
     method: "POST", credentials: "same-origin", body: file,
     headers: { "X-Requested-With": "polisight", "Content-Type": "application/octet-stream" },
   });
@@ -365,6 +383,14 @@ export const api = {
   planningWords: () => call<{ roles: Record<string, string[]>; versions: number; pdf: boolean }>("GET", "/api/planning/vocabulary"),
   planning: (draft: number) => call<PlanningState>("GET", `/api/drafts/${draft}/planning`),
   sealProtocol: (draft: number, reason: string) => call<{ seal: { number: number } }>("POST", `/api/drafts/${draft}/protocol`, { reason }),
+  exchange: (run: number) => call<Exchange>("GET", `/api/runs/${run}/exchange`),
+  askReview: (run: number, quotes: boolean) => call<{ round: number; size: number }>("POST", `/api/runs/${run}/exchange/requests`, { quotes }),
+  requestFile: (run: number, round: number) => `/api/runs/${run}/exchange/requests/${round}`,
+  openReview: (file: File) => send<{ study: number; run: number; kept: number; again: boolean }>("/api/exchange/received", file),
+  writeAnswer: (run: number, name: string) => call<{ ok: boolean }>("POST", `/api/runs/${run}/exchange/answer`, { name }),
+  answerFile: (run: number) => `/api/runs/${run}/exchange/answer`,
+  readAnswer: (run: number, file: File) => send<AnswerShown>(`/api/runs/${run}/exchange/answers`, file),
+  recordAnswer: (run: number, file: File) => send<AnswerRecorded>(`/api/runs/${run}/exchange/answers?record=true`, file),
   theory: (run: number) => call<TheoryState>("GET", `/api/runs/${run}/theory`),
   placeEvidence: (run: number, body: { target: string; finding: string; says: string; why: Partial<Localised> }) => call<{ id: string }>("POST", `/api/runs/${run}/theory`, body),
   actOnEvidence: (run: number, id: string, action: "accept" | "reject" | "withdraw") => call<{ ok: boolean }>("POST", `/api/runs/${run}/theory/${id}/${action}`, {}),

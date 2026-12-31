@@ -433,3 +433,27 @@ Evidence along the theory of change. No new library, no change of the database.
 
 Not verified: no evaluator has used it, and the closed list awaits the author's reading (question P10,
 `docs/TEXTS_BY_QUESTION.md`).
+
+---
+
+## 15. Decisions taken during milestone 21
+
+A review from another computer. No new library: `cryptography` was there for the vaults.
+
+| # | Topic | What was done | Why |
+|---|---|---|---|
+| M21-1 | A table that stays | `data_quality_audit` is not in the file. The page of the analyst keeps it | It names the columns of the source files. Section 6.2 said "released tables" |
+| M21-2 | Names of variables | Those that the plan and the results use travel. Those of the source files do not. The page and the guide say so | A reviewer cannot judge an adjustment without knowing on what. With a study made in the browser, the two names can look alike |
+| M21-3 | Matrix of questions | Worked out where the data are, and put in the file without datasets nor variables | A received study has no data to judge |
+| M21-4 | Drafts on a whole study | Not in the file: the texts by question are | They rest on evidence packs that stay with the run |
+| M21-5 | A received study | A closed list of requests. Any other is refused, routes to come included. A test tries each route of the application | "Nothing to run", without a check to remember in each new route |
+| M21-6 | All or nothing | A decision on a result that changed refuses the whole answer. Evidence withdrawn, or a text written again, is left out and named | A reviewer's work on fifteen results is not lost for one piece of evidence |
+| M21-7 | Same person | By name, and by key for an answer. When two people have the same name on two computers, the mention stays: the page asks for the name that the report will show | PoliSight cannot tell them apart, and prefers to say too much |
+| M21-8 | A second account | On one computer, an account with another name counts as another person, as before. Its decisions are not signed | Unchanged since phase 3. The rule on keys applies to answers |
+| M21-9 | The code | Sixteen letters and digits, 80 bits of the hash of the key. Once an answer is recorded, the key is kept: the page says that the same computer answered before | Short enough for the telephone |
+| M21-10 | Quotes left out | The results that quote a document leave with their evidence and the texts of their questions. The review is then signed off only when somebody has decided on them too | Question P8 |
+| M21-11 | The request | Its parts are hashed but it is not signed | It decides nothing. What matters is that the answer names the file it answers |
+| M21-12 | A new round | A new study on the reviewer's side. Their decisions on results that did not change are carried over, and are not answered twice | Each file is complete by itself |
+
+Not verified: two real computers, two people, and the means of sending of an organisation. A mail server may refuse a
+`.zip` file.

@@ -174,6 +174,33 @@ class Protocol(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
+class Received(Base):
+    """A study opened from a review file: where it comes from. It holds released results, and no data."""
+
+    __tablename__ = "received_studies"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    study_id: Mapped[int] = mapped_column(ForeignKey("studies.id"))
+    run_pk: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    request: Mapped[str] = mapped_column(String(64))        # hash of the list of parts of the file
+    thread: Mapped[str] = mapped_column(String(64))         # the same for every round of one analysis
+    round: Mapped[int] = mapped_column()
+    sender: Mapped[str] = mapped_column(String(200))
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Colleague(Base):
+    """The key of a computer whose answer was recorded, after its code was compared with its owner."""
+
+    __tablename__ = "colleagues"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(64))
+    run_pk: Mapped[int] = mapped_column(ForeignKey("runs.id"))
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
 def _append_only(table: type[Base], what: str) -> None:
     """The rows of a table cannot be rewritten through the application's own connection."""
     name = table.__tablename__
@@ -193,16 +220,19 @@ _append_only(AuditEvent, "the audit log")
 _append_only(Recommendation, "the list of recommendations")
 _append_only(RecommendationEvent, "the history of recommendations")
 _append_only(Protocol, "the list of protocols")
+_append_only(Received, "the list of received studies")
+_append_only(Colleague, "the list of colleagues")
 
 
 # Version of the tables. A change of a table adds an entry to MIGRATIONS (the SQL statements
 # that bring version N-1 to version N) and raises SCHEMA_VERSION.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 SCHEMA_KEY = "schema_version"
-# Version 2 adds the two tables of recommendations, version 3 the drafts of studies, version 4 the protocols.
+# Version 2 adds the two tables of recommendations, version 3 the drafts of studies, version 4 the protocols,
+# version 5 the studies received for review and the keys of colleagues.
 # New tables are created when the database is opened, before these statements: a step that only adds tables
 # has none.
-MIGRATIONS: dict[int, list[str]] = {2: [], 3: [], 4: []}
+MIGRATIONS: dict[int, list[str]] = {2: [], 3: [], 4: [], 5: []}
 
 
 class SchemaError(RuntimeError):

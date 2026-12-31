@@ -74,6 +74,7 @@ markers = [
     "personal: one person on their own computer: first start, both roles, and the mention in reports",
     "readings: texts by evaluation question: templates, sections by rules, sections worded by a model",
     "planning: an evaluation planned before its data: advice, size against simulated studies, protocol, seal",
+    "exchange: a review from another computer: the file, its closed content, the answer, each refusal",
     "theory: evidence along the theory of change: states, refusals, closed wording, evidence that falls",
     "advisor: one test per row of the design advisor's decision table; verdicts on the shipped packs",
 ]

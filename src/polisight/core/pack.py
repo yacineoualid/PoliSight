@@ -10,6 +10,7 @@ closed vocabulary of operations in `polisight.prep.ops`.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -26,6 +27,7 @@ from polisight.readings.template import ReadingSpec
 
 SCHEMA_VERSION = 2  # version 1 files are upgraded in memory (core/migrate.py)
 MIN_CELL_FLOOR = 5
+DECLARED = "declared.json"       # a study received for review, in place of `pack.yaml`
 
 
 class PackError(ValueError):
@@ -376,6 +378,9 @@ class Pack(_Model):
     root: Path = Field(default=Path("."), exclude=True)
     content_hash: str = Field(default="", exclude=True)
     file_schema_version: int = Field(default=SCHEMA_VERSION, exclude=True)
+    # A study received for review: its declarations alone, without a source nor a dataset
+    # (`polisight.exchange`). Nothing can be run on it.
+    received: bool = Field(default=False, exclude=True)
 
     @model_validator(mode="before")
     @classmethod
@@ -397,6 +402,8 @@ class Pack(_Model):
     def _consistent(self) -> Pack:
         if self.schema_version != SCHEMA_VERSION:
             raise ValueError(f"unsupported schema_version {self.schema_version}")
+        if self.received:
+            return self                     # nothing to check against: there are no data
         valued = {o.outcome for o in self.economics.outcomes}
         unknown = sorted(valued - {i.id for i in self.evaluation.indicators})
         if unknown:
@@ -471,6 +478,17 @@ class Pack(_Model):
         return (self.root / relative).resolve()
 
 
+def _received(path: Path) -> Pack:
+    """The declarations of a study that somebody else analysed (`polisight.exchange.declared`)."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        pack = Pack.model_validate({**raw["declared"], "received": True})
+    except (ValueError, AttributeError, TypeError, KeyError) as exc:
+        raise PackError(f"invalid declarations {path}: {exc}") from exc
+    pack.root, pack.content_hash = path.parent.resolve(), str(raw.get("pack_hash", ""))
+    return pack
+
+
 def load_pack(path: str | Path) -> Pack:
     """Load and validate a pack from its directory (or from its `pack.yaml`)."""
     root = Path(path)
@@ -478,6 +496,8 @@ def load_pack(path: str | Path) -> Pack:
         root = root.parent
     manifest = root / "pack.yaml"
     if not manifest.is_file():
+        if (root / DECLARED).is_file():
+            return _received(root / DECLARED)
         raise PackError(f"no pack.yaml in {root}")
     try:
         with manifest.open(encoding="utf-8") as fh:
@@ -486,6 +506,8 @@ def load_pack(path: str | Path) -> Pack:
         mark = getattr(exc, "problem_mark", None)
         where = f" (line {mark.line + 1})" if mark is not None else ""
         raise PackError(f"{manifest} is not valid YAML{where}") from exc
+    if isinstance(raw, dict) and "received" in raw:
+        raise PackError(f"invalid pack {manifest}: `received` is not declared")
     try:
         pack = Pack.model_validate(raw)
     except (ValueError, AttributeError, TypeError) as exc:

@@ -44,6 +44,8 @@ def build_matrix(pack: Pack, methods: Any, run_dir: Path | None = None) -> list[
     """One row per question and indicator (one row for a question without indicator)."""
     from polisight.methods.registry import applicable
 
+    if pack.received and run_dir is not None:       # what the data allow was judged where the data are
+        return list(json.loads((run_dir / DIRECTORY / "matrix.json").read_text(encoding="utf-8"))["rows"])
     lock = run_lock(run_dir) if run_dir is not None else None
     findings: list[dict[str, Any]] = []
     ran: dict[str, str] = {}

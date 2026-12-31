@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, can, findingCount, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
+import { OpenReview } from "./Exchange";
 import { useI18n } from "./i18n";
 import { Demonstration } from "./Personal";
 import { newVersion } from "./Planning";
@@ -79,8 +80,8 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
   return (
     <section className="card" data-testid={`study-${study.id}`}>
       <header className="card-head">
-        <div><h2>{study.title}</h2><p className="muted">{study.pack} · {study.created_by}</p></div>
-        {can(me, "analyst") && (
+        <div><h2>{study.title}</h2><p className="muted">{study.pack} · {study.received ? t("receivedFrom", { who: study.received.by, n: study.received.round }) : study.created_by}</p></div>
+        {can(me, "analyst") && !study.received && (
           <div className="actions">
             <input aria-label={t("seed")} placeholder={t("seed")} inputMode="numeric" value={seed} size={12}
                    onChange={(e) => setSeed(e.target.value.replace(/\D/g, ""))} />
@@ -165,6 +166,7 @@ export function Studies({ me }: { me: Me }) {
       </div>
       {creating && <div className="horizons"><GuidedStudy /><NewStudy onDone={() => { setCreating(false); reload(); }} /></div>}
       {can(me, "analyst") && <Drafts />}
+      {me.personal && can(me, "reviewer") && <OpenReview />}
       <Async value={studies}>{(list) => list.length === 0
         ? <><p className="empty" data-testid="no-studies">{t(me.role === "decision_maker" ? "noStudiesDecider" : "noStudies")}</p>
             {me.role === "evaluator" && <Demonstration onDone={reload} />}</>

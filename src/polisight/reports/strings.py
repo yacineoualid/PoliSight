@@ -52,6 +52,13 @@ STRINGS: dict[str, tuple[str, str]] = {
         "else has checked these: {ids}.",
         "Analyse et relecture par la même personne ({name}) pour {n} des {total} résultats acceptés. "
         "Personne d'autre n'a vérifié ceux-ci : {ids}."),
+    "elsewhere": (
+        "Reviewed by {name}, from another computer (code {code}): {n} results. The signature shows that the "
+        "answer comes from that computer and was not changed. It does not show that this person is "
+        "independent of the analysis.",
+        "Relu par {name}, depuis un autre ordinateur (code {code}) : {n} résultats. La signature montre que "
+        "la réponse vient de cet ordinateur et n'a pas été modifiée. Elle ne montre pas que cette personne "
+        "est indépendante de l'analyse."),
     "h_texts": ("Texts accepted in review", "Textes acceptés lors de l'examen"),
     "texts_note": (
         "These texts were drafted by a language model running inside the organisation's network, "
