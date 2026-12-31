@@ -518,7 +518,7 @@ Chaque promesse est un test exécuté à chaque changement.
 | PoliSight sur votre ordinateur | [PERSONAL_GUIDE.fr.md](docs/PERSONAL_GUIDE.fr.md) | [PERSONAL_GUIDE.md](docs/PERSONAL_GUIDE.md) |
 | Guide de l'administrateur | [ADMIN_GUIDE.fr.md](docs/ADMIN_GUIDE.fr.md) | [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) |
 | La méthode | | [METHOD.md](docs/METHOD.md) |
-| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md) |
+| Spécification | | [SPEC.md](docs/SPEC.md), [SPEC_PHASE2.md](docs/SPEC_PHASE2.md), [SPEC_PHASE3.md](docs/SPEC_PHASE3.md), [SPEC_PHASE4.md](docs/SPEC_PHASE4.md) (à venir) |
 | Textes par question : modèles de texte, échelle, points | | [TEXTS_BY_QUESTION.md](docs/TEXTS_BY_QUESTION.md) |
 | Modèle de langue local | | [LLM.md](docs/LLM.md) |
 | Ajouter une méthode par une extension | | [PLUGINS.md](docs/PLUGINS.md) |

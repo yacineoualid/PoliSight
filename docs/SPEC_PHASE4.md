@@ -1,6 +1,6 @@
 # PoliSight phase 4: specification
 
-Status: proposed, for the author's review. No product code is written before it is approved.
+Status: approved by the author with the proposed defaults of section 12 (all ten questions). Decisions taken while building each milestone will be recorded from section 13 on; where one differs from the text above it, the later section says so.
 
 Request of the author (31 December 2026): what would make PoliSight more useful for evaluators. Four additions were proposed and retained: plan an evaluation before any data exist, weigh the evidence along the theory of change, have a colleague review from their own computer, and work with the tools that evaluators already use.
 
