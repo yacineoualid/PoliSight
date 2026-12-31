@@ -38,6 +38,7 @@ from polisight.api.personal import add_personal
 from polisight.api.planning import add_planning
 from polisight.api.plans import add_plans
 from polisight.api.readings import add_readings
+from polisight.api.stage import can_be_planned, stage
 from polisight.api.study_views import Tools, add_study_views
 from polisight.api.texts import add_texts
 from polisight.core.pack import Pack, PackError, load_pack
@@ -324,6 +325,42 @@ def create_app(settings: Settings) -> FastAPI:
                 "created_by": run.created_by, "created_at": run.created_at.isoformat(timespec="seconds"),
                 "summary": json.loads(run.summary), "signed_off": signed_off(run)}
 
+    def policy_of(study: Study) -> Pack | None:
+        """The pack of a study, or none when it can no longer be read: the study is still listed."""
+        try:
+            return load_pack(study.pack_path)
+        except (PackError, ValueError, OSError):
+            return None
+
+    def readable(run: Run, user: User) -> int | None:
+        """How many findings an account may read in a finished run, those of its plan included."""
+        if run.status != "done":
+            return None
+        try:
+            found = reviewed_findings(Path(run.directory))["findings"]
+        except ReviewError:
+            return None
+        return sum(1 for f in found if user.role != "decision_maker" or f["status"] == "validated")
+
+    def stage_of(run: Run, pack: Pack | None, user: User) -> dict[str, Any] | None:
+        """Where a finished run stands, for those who work on it. A decision-maker reads what is signed."""
+        directory = Path(run.directory)
+        if pack is None or run.status != "done" or user.role == "decision_maker":
+            return None
+        try:
+            doc = reviewed_findings(directory)
+        except ReviewError:
+            return None
+        if run_lock(directory) is not None:
+            last = last_analysis(run)
+            state = {"queued": "running", "running": "running", "failed": "stopped"}.get(
+                last.status if last else "", "locked")
+        else:
+            proposed = bool(pack_entries(pack) or planned_before(directory, pack))
+            state = "open" if can_be_planned(pack, proposed) else "none"
+        return stage(doc["findings"], plan=state, signed=doc["signoff"] is not None,
+                     received=received_of(directory) is not None)
+
     @app.get("/api/packs")
     def list_packs(user: User = Depends(require("analyst"))) -> list[dict[str, Any]]:
         out = []
@@ -345,12 +382,15 @@ def create_app(settings: Settings) -> FastAPI:
             runs = list(session.scalars(select(Run).order_by(Run.id)))
         out = []
         for study in studies:
+            pack = policy_of(study)
             visible = [r for r in runs if r.study_id == study.id
                        and (user.role != "decision_maker" or signed_off(r))]
             if user.role == "decision_maker" and not visible:
                 continue
             out.append({"id": study.id, "title": study.title, "pack": study.pack_id,
-                        "created_by": study.created_by, "runs": [run_public(r) for r in visible],
+                        "policy": pack.title if pack else {}, "created_by": study.created_by,
+                        "runs": [{**run_public(r), "stage": stage_of(r, pack, user),
+                                  "findings": readable(r, user)} for r in visible],
                         "received": {"by": received[study.id].sender, "round": received[study.id].round}
                         if study.id in received else None})
         return out
@@ -476,7 +516,7 @@ def create_app(settings: Settings) -> FastAPI:
                 "reviewed_reports": sorted(reviewed["files"]) if reviewed else [], "finding_counts": counts,
                 "limits": doc.get("limits", []), "signoff": doc["signoff"],
                 "same_person": doc.get("same_person"), "elsewhere": doc.get("elsewhere", []),
-                "received": received_of(Path(run.directory)) is not None,
+                "received": received_of(Path(run.directory)) is not None, "stage": stage_of(run, pack, user),
                 "registry": {k: registry[k] for k in ("run_id", "seed", "mode", "code_version",
                                                       "created_at", "libraries") if k in registry}}
 
@@ -518,10 +558,13 @@ def create_app(settings: Settings) -> FastAPI:
         waiting = {r["id"] for r in records if r["status"] == "waiting"}
         return [m for m in dict.fromkeys(e.method for e in lock.plan.entries) if m in waiting]
 
-    def stopped(run: Run) -> str:
+    def last_analysis(run: Run) -> Job | None:
         with db.session() as session:
-            last = session.scalars(select(Job).where(Job.run_pk == run.id, Job.kind == "impact")
+            return session.scalars(select(Job).where(Job.run_pk == run.id, Job.kind == "impact")
                                    .order_by(Job.id.desc()).limit(1)).first()
+
+    def stopped(run: Run) -> str:
+        last = last_analysis(run)
         return last.error if last is not None and last.status == "failed" else ""
 
     @app.get("/api/runs/{run_pk}/plan")

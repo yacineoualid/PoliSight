@@ -48,7 +48,7 @@ export function Welcome({ code, onDone }: { code: string; onDone: () => void }) 
 
 /** A study on invented data, to try PoliSight without a file. */
 export function Demonstration({ onDone }: { onDone: () => void }) {
-  const { t, pick } = useI18n();
+  const { t, pick, lang } = useI18n();
   const [about] = useLoad(api.computer, []);
   const [chosen, setPack] = useState("");
   const [job, setJob] = useState<Job | null>(null);
@@ -58,7 +58,7 @@ export function Demonstration({ onDone }: { onDone: () => void }) {
   const start = async () => {
     setError("");
     try {
-      const final = await waitForJob((await api.addDemonstration(pack)).job, setJob);
+      const final = await waitForJob((await api.addDemonstration(pack, lang)).job, setJob);
       if (final.status === "failed") setError(final.error);
     } catch (caught) { setError((caught as Error).message); }
     setJob(null);

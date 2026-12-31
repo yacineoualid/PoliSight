@@ -18,13 +18,20 @@ export interface RunInfo {
   summary: { units?: number; k?: number; findings?: number | Record<string, number>; tables?: number; withheld_cells?: number;
              structure_retained?: boolean };
   signed_off: boolean;
+  /** Not for a decision-maker, nor for a run that is not finished. */
+  stage: Stage | null;
+  /** How many findings the account may read: on the page of studies. */
+  findings?: number | null;
 }
-export interface Study { id: number; title: string; pack: string; created_by: string; runs: RunInfo[]; received: { by: string; round: number } | null }
+export interface Study { id: number; title: string; pack: string; policy: Localised; created_by: string; runs: RunInfo[]; received: { by: string; round: number } | null }
 export interface PackInfo { id: string; title: Localised; version: string; min_cell: number; sources: string[] }
 export interface Job { id: number; kind: string; run: number; status: string; step: string; error: string;
                        result: Record<string, number> }
 export interface Limit { id: string; family: string; limit: string; limit_fr?: string }
 export interface Signoff { reviewer: string; at: string }
+/** Where a run stands: the step that comes next, the page that it opens and the role that it waits for. */
+export type Step = "" | "lock_plan" | "wait" | "repair_plan" | "decide" | "sign_off" | "read" | "answer";
+export interface Stage { plan: "none" | "open" | "running" | "stopped" | "locked"; pending: number; signed: boolean; next: Step; page: string; role: Role | "" }
 export interface Overview extends RunInfo {
   study: { id: number; title: string; pack: Localised; unit: Localised };
   min_cell: number; tables: string[]; withheld_cells: number; reports: string[]; reviewed_reports: string[];
@@ -348,7 +355,7 @@ export const api = {
   firstStart: (code: string, username: string, password: string) =>
     call<unknown>("POST", "/api/personal/first-start", { code, username, password }),
   computer: () => call<{ home: string; address: string; pdf: boolean; demonstrations: { id: string; title: Localised }[] }>("GET", "/api/personal/computer"),
-  addDemonstration: (pack: string) => call<{ study: number; run: number; job: number }>("POST", "/api/personal/demonstration", { pack }),
+  addDemonstration: (pack: string, lang: Lang) => call<{ study: number; run: number; job: number }>("POST", "/api/personal/demonstration", { pack, lang }),
   privateModel: () => call<{ installed: InstalledModel | null; own_server: boolean; running: boolean; problem: string; assistant: string | null }>("GET", "/api/personal/model"),
   openAssistant: () => call<unknown>("POST", "/api/personal/model/assistant"),
   stopPoliSight: () => call<unknown>("POST", "/api/personal/stop"),
@@ -463,9 +470,6 @@ export async function waitForJob(id: number, onStep: (job: Job) => void): Promis
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
 }
-
-export const findingCount = (value: RunInfo["summary"]["findings"]): number | null =>
-  value === undefined ? null : typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);
 
 export type Text2 = Record<Lang, string>;
 export interface Advice {

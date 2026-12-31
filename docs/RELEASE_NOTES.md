@@ -9,7 +9,10 @@ data stay there. It also helps before there are any data.
 
 ## New in this version
 
-Nothing yet: the next changes come from what evaluators say of version 0.2.0.
+- **Find your way in a study.** Every page is in a menu on the left, in the order of the work. *Next step* says what to
+  do now, on every page: lock the plan, review, sign off, read the reports.
+- **See where a study stands.** The overview shows what is done, what the study asks, and how far each answer is.
+- **Read names, not codes.** Tables, columns, checks and reports have names in English and in French.
 
 ## What you can do with it
 

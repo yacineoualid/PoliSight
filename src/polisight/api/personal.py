@@ -6,7 +6,7 @@ from __future__ import annotations
 import secrets
 import subprocess
 import sys
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -28,8 +28,12 @@ class FirstStartBody(BaseModel):
     password: str = Field(max_length=200)
 
 
+INVENTED = {"en": "invented data", "fr": "données inventées"}
+
+
 class DemonstrationBody(BaseModel):
     pack: str
+    lang: Literal["en", "fr"] = "en"                 # of the name that the study is given
 
 
 def add_personal(app: FastAPI, tools: Tools, instance: Instance | None, sign_in: Any) -> None:
@@ -80,7 +84,9 @@ def add_personal(app: FastAPI, tools: Tools, instance: Instance | None, sign_in:
         if not data.is_dir():
             generate(body.pack, data, n_units=units, seed=42)
         with db.session() as session:
-            study = Study(title="Demonstration (invented data)", pack_path=str(packs_dir() / body.pack),
+            policy = load_pack(packs_dir() / body.pack).title
+            study = Study(title=f"{policy.get(body.lang) or policy['en']} · {INVENTED[body.lang]}"[:200],
+                          pack_path=str(packs_dir() / body.pack),
                           pack_id=body.pack, data_dir=str(data), created_by=user.username)
             session.add(study)
             session.flush()

@@ -6,7 +6,7 @@ import { ReadingText } from "./Readings";
 import { TheoryCard } from "./Theory";
 import { Async, Badge, Progress, useJob, useLoad } from "./ui";
 
-const TONE: Record<Answer["state"], string> = {
+export const TONE: Record<Answer["state"], string> = {
   answered: "validated", awaiting: "candidate", not_credible: "rejected", not_retained: "rejected",
   unanswerable: "rejected", no_method: "rejected", pending_method: "candidate", can_be_run: "candidate",
   planned: "candidate", not_planned: "candidate" };

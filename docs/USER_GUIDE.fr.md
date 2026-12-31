@@ -43,9 +43,13 @@ droite), en thème clair ou sombre. Une session dure huit heures.
    prend de quelques secondes à quelques minutes. Une exécution n'est jamais
    modifiée ensuite ; un nouveau jeu de fichiers ou une nouvelle version du
    pack donne une nouvelle exécution.
-3. **Lire l'exécution.**
-   - *Vue d'ensemble* : unités, nombre de segments retenu, stabilité,
-     constats.
+3. **Suivre la prochaine étape.** Le menu de gauche contient toutes les pages de l'étude, dans l'ordre du travail :
+   *Préparer*, *Résultats*, *Conclure*. Au-dessus, *Prochaine étape* dit quoi faire maintenant, sur chaque page :
+   verrouiller le plan, relire les constats, signer la revue, lire les rapports. Si c'est à quelqu'un d'autre de le
+   faire, son rôle est nommé. La page des études dit la même chose pour chaque exécution.
+4. **Lire l'exécution.**
+   - *Vue d'ensemble* : où en est l'étude, ce qu'elle demande et où en est chaque réponse, unités, nombre de
+     segments retenu, limites.
    - *Structure* : effectifs, profil de chaque segment sur les variables
      d'origine, tableau ayant servi à choisir le nombre de segments.
    - *Cas atypiques* : effectifs par segment et variables qui les
@@ -57,10 +61,10 @@ droite), en thème clair ou sombre. Une session dure huit heures.
      été perdu à chaque étape.
    - *Constats et revue* : chaque constat avec ses filtres statistique, de
      robustesse et d'interprétabilité, et ses limites.
-4. **Comparer deux exécutions** d'une étude (Comparer des exécutions) :
+5. **Comparer deux exécutions** d'une étude (Comparer des exécutions) :
    structure retenue, cohortes, et degré d'accord des deux segmentations sur
    les unités qu'elles ont en commun.
-5. **Demander des textes**, si votre organisation exploite un modèle local.
+6. **Demander des textes**, si votre organisation exploite un modèle local.
    Attendez d'abord la signature de l'expert : le modèle ne reçoit alors que
    des constats validés. Sur un ordinateur sans carte graphique, cela prend des minutes : la
    page montre combien de requêtes sont faites et le temps restant. *Arrêter* met fin au
@@ -140,7 +144,7 @@ ordinateur : pour prouver une date à autrui, déposez le document dans un regis
 **Quand les données arrivent**, choisissez *Ajouter les fichiers* à la dernière étape, et donnez à
 chaque fichier le nom dans l'étude qu'il porte dans le plan. L'étude suit alors les étapes
 habituelles. Son plan d'analyse part des analyses du protocole et doit toujours être verrouillé :
-aucun effet n'est estimé sur un protocole seul. L'onglet *Plan d'analyse* et le rapport disent ce qui
+aucun effet n'est estimé sur un protocole seul. La page *Plan d'analyse* et le rapport disent ce qui
 a changé depuis le protocole.
 
 Tous les chiffres d'un plan sont des projections. Aucun ne figure parmi les résultats.
@@ -178,7 +182,7 @@ Vous emportez ce que vous voyez à l'écran, et rien de plus. Chaque télécharg
 
 ## Dire comment la politique agit (analyste, expert relecteur)
 
-L'onglet *Politique et théorie du changement* dessine les étapes par lesquelles la politique est censée agir. Un effet
+La page *Politique et théorie du changement* dessine les étapes par lesquelles la politique est censée agir. Un effet
 mesuré au bout ne dit pas par quelle étape il est passé. C'est pour cela que l'on place des éléments sur chaque lien.
 
 - **L'analyste** ouvre *Placer un résultat ici* sur un lien, choisit un résultat qu'un relecteur a accepté (un effet, ce
@@ -213,7 +217,7 @@ car aucune méthode n'a estimé un lien.
 Le quatrième filtre de la méthode est le vôtre : aucun constat n'est validé
 sans vous.
 
-1. Ouvrez l'exécution, onglet *Constats et revue*. Pour chaque constat, lisez
+1. Ouvrez l'exécution, page *Constats et revue*. Pour chaque constat, lisez
    l'énoncé, les trois filtres, les limites et les questions qui vous sont
    posées.
 2. Décidez : **accepter**, **accepter avec amendement** (donner un nom au
@@ -228,7 +232,7 @@ sans vous.
    contrôles automatiques ont déjà comparé chaque chiffre aux constats et
    refusé les formulations causales, mais un brouillon reste un brouillon
    tant que vous ne l'avez pas accepté. Les textes des questions évaluatives se décident dans
-   l'onglet *Questions* : voir « Le texte d'une question » plus bas.
+   la page *Questions* : voir « Le texte d'une question » plus bas.
 
 Un effet (un constat qui nomme un plan d'évaluation) s'examine avec plus de soin. Lisez son
 intervalle, ses diagnostics et ses hypothèses, puis répondez aux sept questions de la
@@ -238,7 +242,7 @@ amendement restreint la lecture et ne change jamais un chiffre. Un résultat mar
 l'accepter.
 
 Après la signature, les rapports sont réécrits à partir de vos décisions
-(onglet *Rapports*, « Après l'examen expert ») : ils reprennent les noms
+(page *Rapports*, « Après l'examen expert ») : ils reprennent les noms
 que vous avez donnés, laissent de côté ce que vous avez rejeté et portent les
 textes que vous avez acceptés, signalés comme tels.
 
@@ -260,7 +264,7 @@ pour être décrit.
 
 ## Préparer une évaluation d'impact (analyste, expert relecteur)
 
-L'onglet *Conseil sur les plans d'évaluation* énumère tous les plans
+La page *Conseil sur les plans d'évaluation* énumère tous les plans
 d'évaluation que PoliSight connaît et indique, pour cette étude, si chacun
 est possible, possible sous conditions ou impossible, avec la raison et les
 données qui changeraient la réponse. Les verdicts viennent d'une table de
@@ -273,7 +277,7 @@ change lentement d'une période à l'autre, comme le revenu ou l'emploi, d'aprè
 les périodes qui précèdent le début. Avec une seule période avant, c'est une
 borne haute.
 
-L'onglet *Plan d'analyse* part des analyses que propose l'étude, s'il y en a. Ajoutez-en,
+La page *Plan d'analyse* part des analyses que propose l'étude, s'il y en a. Ajoutez-en,
 changez-les ou retirez-en : la question, la méthode (avec le verdict du conseil à côté), les
 résultats, les groupes à examiner séparément, les paramètres. *Vérifier le plan* dit ce qui
 manque. **Verrouiller le plan et l'exécuter** enregistre le plan avec son empreinte et son heure
@@ -304,7 +308,7 @@ Une ligne « Pour comparaison seulement » donne d'autres estimations de la mêm
 ne sont pas des constats. Quand deux plans répondent à une même question, lisez-les
 ensemble : s'ils diffèrent, une hypothèse au moins est en défaut.
 
-Pour une étude qui dispose d'un registre de bénéficiaires, le même onglet se termine par
+Pour une étude qui dispose d'un registre de bénéficiaires, la même page se termine par
 ce qui est prêt pour une évaluation : six conditions (des segments pour stratifier, un
 calendrier de cohortes, un vivier de comparaison, un résultat après l'entrée, le même
 résultat avant l'entrée, des participants ayant des unités comparables dans le vivier),
@@ -315,7 +319,7 @@ qui concevraient l'évaluation.
 ## Changements de règle et rapport coût-résultat (analyste, expert relecteur)
 
 Pour écrire une autre règle, ajoutez une analyse avec la méthode « Simulation d'un changement de
-règle » dans l'onglet *Plan d'analyse* : chaque condition est une variable, une comparaison et une
+règle » dans la page *Plan d'analyse* : chaque condition est une variable, une comparaison et une
 valeur.
 
 Lorsque le pack d'étude déclare d'autres règles, un constat dit combien d'unités
@@ -323,9 +327,9 @@ entreraient et sortiraient, qui elles sont par groupe, et ce que cela coûterait
 simulation est statique : personne ne change ce qu'il fait. Quand peu d'unités
 changeraient de côté, leur nombre et les coûts qui le révéleraient ne sont pas divulgués.
 
-Une analyse de coût utilise un effet qu'un relecteur a accepté. D'ici là, l'onglet
+Une analyse de coût utilise un effet qu'un relecteur a accepté. D'ici là, la page
 *Plan d'analyse* indique qu'elle attend. Une fois l'effet accepté,
-l'analyste ouvre cet onglet et choisit **Exécuter ce qui attendait**. Si le relecteur
+l'analyste ouvre cette page et choisit **Exécuter ce qui attendait**. Si le relecteur
 revient ensuite sur son acceptation, le résultat de coût est montré comme non crédible.
 
 Lisez un résultat de coût dans cet ordre :
@@ -383,11 +387,11 @@ enregistrée. Les relecteurs et les décideurs ne les voient pas, et aucune ne p
 
 ## L'étude par question, et le suivi des recommandations (tous les rôles d'étude)
 
-L'onglet *Questions* donne, pour chaque question évaluative, son état et les résultats qui y
+La page *Questions* donne, pour chaque question évaluative, son état et les résultats qui y
 répondent. Un décideur ne voit que les résultats acceptés, et voit aussi quand d'autres
 attendent un relecteur. *Comment la question a été traitée* donne le plan d'évaluation, le
 verdict du conseil et, quand aucune réponse n'est possible, les données qui en permettraient
-une. L'onglet *Politique* montre ce que les évaluateurs ont déclaré, avec la théorie du
+une. La page *Politique* montre ce que les évaluateurs ont déclaré, avec la théorie du
 changement : des hypothèses, non des résultats.
 
 ### Le texte d'une question

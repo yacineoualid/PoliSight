@@ -216,12 +216,12 @@ For a policy with a register of beneficiaries, with the method of the thesis:
 - **Cohorts**: how the composition of entrants changes over time.
 - **Text**: topics in free-text descriptions (in the thesis case, French and Arabic).
 
-![Overview of a run: units, segments, findings and the limits of the analysis](docs/images/overview.png)
+![Overview of a run: where it stands, the next step, and every page of the study in the menu](docs/images/overview.png)
 
 <details>
 <summary>Two more screens: the groups, and how entrants change</summary>
 
-![Structure tab: segment shares, silhouette and stability](docs/images/structure.png)
+![Structure: segment shares, silhouette and stability](docs/images/structure.png)
 
 ![Dynamics tab: composition of entry cohorts over time](docs/images/dynamics.png)
 
@@ -397,7 +397,7 @@ The command writes synthetic data, creates four accounts (`admin`, `analyst`, `r
 `decider`), prints their password once, runs a first study and serves the application on
 `http://127.0.0.1:8000`.
 
-1. As `analyst`, open the run, then the tab *Analysis plan*, and lock the plan.
+1. As `analyst`, open the run, then the page *Analysis plan*, and lock the plan.
 2. As `reviewer`, open *Findings and review*, decide on the results and sign off.
 3. As `decider`, read the study by question.
 

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, can, findingCount, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
+import { api, can, waitForJob, type Job, type Me, type RunInfo, type Study } from "./api";
 import { OpenReview } from "./Exchange";
 import { useI18n } from "./i18n";
 import { Demonstration } from "./Personal";
@@ -46,24 +46,35 @@ function NewStudy({ onDone }: { onDone: () => void }) {
   );
 }
 
-function RunRow({ run }: { run: RunInfo }) {
-  const { t, tk, date } = useI18n();
+/** Where a run stands: the page to open next, or who it waits for. */
+function Standing({ run, me }: { run: RunInfo; me: Me }) {
+  const { t, tk } = useI18n();
+  if (run.status !== "done") return <Badge tone={run.status}>{tk("", run.status)}</Badge>;
+  const signed = <Badge tone={run.signed_off ? "validated" : "candidate"}>{t(run.signed_off ? "signedOff" : "notSignedOff")}</Badge>;
+  const stage = run.stage;
+  if (!stage || stage.next === "" || stage.signed) return signed;
+  const words = t(`next_${stage.next}`, { n: stage.pending });
+  return <span className="standing">{stage.role === "" || can(me, stage.role) ? <a href={`#/runs/${run.id}/${stage.page}`} data-testid="run-next">{words}</a>
+    : <>{words} <span className="muted small">{t("nextBy", { who: tk("role_", stage.role).toLowerCase() })}</span></>}</span>;
+}
+
+function RunRow({ run, me }: { run: RunInfo; me: Me }) {
+  const { t, date, num } = useI18n();
   const done = run.status === "done";
   return (
     <tr data-testid={`run-${run.id}`}>
       <td>{done ? <a href={`#/runs/${run.id}`}>{t("run")} {run.id}</a> : <>{t("run")} {run.id}</>}</td>
-      <td><Badge tone={run.status}>{tk("", run.status)}</Badge></td>
-      <td className="num">{run.summary.units ?? "–"}</td>
-      <td className="num">{run.summary.structure_retained === false ? t("noStableStructure") : run.summary.k ?? "–"}</td>
-      <td className="num">{findingCount(run.summary.findings) ?? "–"}</td>
-      <td>{done && <Badge tone={run.signed_off ? "validated" : "candidate"}>{t(run.signed_off ? "signedOff" : "notSignedOff")}</Badge>}</td>
+      <td><Standing run={run} me={me} /></td>
+      <td className="num">{run.summary.units ? num(run.summary.units) : "–"}</td>
+      <td className="num">{!run.summary.units ? "–" : run.summary.structure_retained === false ? t("noStableStructure") : run.summary.k ?? "–"}</td>
+      <td className="num">{run.findings || "–"}</td>
       <td>{run.created_by} · {date(run.created_at)}</td>
     </tr>
   );
 }
 
 function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => void }) {
-  const { t, tk } = useI18n();
+  const { t, tk, pick } = useI18n();
   const [seed, setSeed] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState("");
@@ -80,12 +91,13 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
   return (
     <section className="card" data-testid={`study-${study.id}`}>
       <header className="card-head">
-        <div><h2>{study.title}</h2><p className="muted">{study.pack} · {study.received ? t("receivedFrom", { who: study.received.by, n: study.received.round }) : study.created_by}</p></div>
+        <div><h2>{study.title}</h2><p className="muted">{!study.title.startsWith(pick(study.policy)) && <>{pick(study.policy) || study.pack} · </>}{study.received ? t("receivedFrom", { who: study.received.by, n: study.received.round }) : study.created_by}</p></div>
         {can(me, "analyst") && !study.received && (
           <div className="actions">
-            <input aria-label={t("seed")} placeholder={t("seed")} inputMode="numeric" value={seed} size={12}
-                   onChange={(e) => setSeed(e.target.value.replace(/\D/g, ""))} />
-            <button type="button" className="primary" disabled={job !== null} onClick={start}
+            <details className="option"><summary>{t("options")}</summary>
+              <input aria-label={t("seed")} placeholder={t("seed")} inputMode="numeric" value={seed} size={16}
+                     onChange={(e) => setSeed(e.target.value.replace(/\D/g, ""))} /></details>
+            <button type="button" className={study.runs.length === 0 ? "primary" : ""} disabled={job !== null} onClick={start}
                     data-testid="start-run">{t("startRun")}</button>
           </div>
         )}
@@ -96,9 +108,9 @@ function StudyCard({ study, me, reload }: { study: Study; me: Me; reload: () => 
       {study.runs.length > 0 && (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>{t("run")}</th><th>{t("status")}</th><th>{t("units")}</th><th>{t("segments")}</th>
-              <th>{t("findings")}</th><th /><th>{t("createdBy")}</th></tr></thead>
-            <tbody>{study.runs.map((run) => <RunRow key={run.id} run={run} />)}</tbody>
+            <thead><tr><th>{t("run")}</th><th>{t("standing")}</th><th className="num">{t("units")}</th><th className="num">{t("segments")}</th>
+              <th className="num">{t("findings")}</th><th>{t("createdBy")}</th></tr></thead>
+            <tbody>{study.runs.map((run) => <RunRow key={run.id} run={run} me={me} />)}</tbody>
           </table>
         </div>
       )}

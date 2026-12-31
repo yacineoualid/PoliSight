@@ -5,6 +5,20 @@ Changelog; versions follow semantic versioning.
 
 ## Unreleased
 
+### Finding one's way in a study
+
+- Changed: the pages of a study are in a menu on the left, in the order of the work: *Prepare*, *Results*, *Conclude*.
+  They were tabs in one line, and on a laptop half of them were cut off, reports and review included.
+- Added: *Next step*, on every page of a study and in the list of studies: lock the plan, review, sign off, read the
+  reports. If it is for somebody else, their role is named.
+- Added: the overview says where the study stands, what it asks and how far each answer is. Boxes with nothing to say
+  are no longer shown, and the technical record is folded.
+- Changed: a demonstration is named after its policy, in the language of the page.
+- Changed: tables, columns, checks, kinds of findings and reports have names in both languages. They showed words of the
+  engine, in English.
+- Changed: the button that locks a plan stays in sight, and the menu folds on a narrow screen.
+- Fixed: the list of studies did not count the results of the plan.
+
 ## 0.2.0 (2026-12-31)
 
 `docs/RELEASE_NOTES.md` says in one page what is new and what is not verified yet.

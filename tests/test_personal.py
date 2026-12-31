@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
 from polisight import personal
 from polisight.api.app import Settings, create_app
@@ -23,7 +24,7 @@ from polisight.disclosure.export import build_exports
 from polisight.jobs.queue import run_next
 from polisight.reports import write_reviewed_reports
 from polisight.shipped import packs_dir
-from polisight.store.db import EVALUATOR, Database, Run, create_user, holds, roles_of
+from polisight.store.db import EVALUATOR, AuditEvent, Database, Run, create_user, holds, roles_of
 from polisight.synth import demonstration_size, generators
 from polisight.validation.checklist import CHECKLIST
 from polisight.validation.review import add_analyst, analysts, record_review, reviewed_findings, sign_off
@@ -48,6 +49,11 @@ def desk(tmp_path: Path) -> Iterator[dict[str, Any]]:
     yield {"app": app, "db": app.state.db, "instance": instance, "stopped": stopped,
            "client": TestClient(app, base_url=instance.address, headers=HEADERS)}
     app.state.db.engine.dispose()
+
+
+def events(desk: dict[str, Any]) -> int:
+    with desk["db"].session() as session:
+        return int(session.scalar(select(func.count()).select_from(AuditEvent)))
 
 
 def begin(desk: dict[str, Any], **changes: str) -> Any:
@@ -115,17 +121,36 @@ def test_one_person_goes_from_a_demonstration_to_a_report_that_says_so(desk: dic
     about = client.get("/api/personal/computer").json()
     assert about["home"] == str(desk["instance"].home) and TRIAL in {d["id"] for d in about["demonstrations"]}
     assert client.post("/api/personal/demonstration", json={"pack": "none"}).status_code == 400
-    run = client.post("/api/personal/demonstration", json={"pack": TRIAL}).json()["run"]
-    assert run_next(desk["db"])
-    assert client.post(f"/api/runs/{run}/plan").is_success and run_next(desk["db"])
+    run = client.post("/api/personal/demonstration", json={"pack": TRIAL, "lang": "fr"}).json()["run"]
     path = f"/api/runs/{run}"
+
+    def listed() -> dict[str, Any]:
+        study = client.get("/api/studies").json()[-1]
+        assert study["title"] == "Essai randomisé d'une lettre de rappel fiscal (fictif) · données inventées"
+        row: dict[str, Any] = study["runs"][-1]
+        return row
+
+    assert listed()["stage"] is None                                    # not finished
+    assert run_next(desk["db"])
+    assert listed()["stage"]["next"] == "lock_plan" and client.get(path).json()["stage"]["plan"] == "open"
+    assert client.post(f"/api/runs/{run}/plan").is_success
+    before = events(desk)
+    assert listed()["stage"]["next"] == "wait"
+    assert events(desk) == before                                       # a page that waits fills no audit log
+    assert run_next(desk["db"])
+    # The list counts the results of the plan too.
+    row, found = listed(), client.get(f"{path}/findings").json()["findings"]
+    assert row["findings"] == len(found) and row["stage"]["next"] == "decide"
+    assert row["stage"]["pending"] == sum(f["status"] == "candidate" for f in found) > 3
     assert client.get(path).json()["same_person"] is None               # nothing is accepted yet
     for finding in client.get(f"{path}/findings").json()["findings"]:
         if finding["status"] == "candidate":
             assert client.post(f"{path}/findings/{finding['id']}/review", json={
                 "decision": "accepted", "checklist": YES if finding.get("impact") else None}).is_success
+    assert listed()["stage"]["next"] == "sign_off"
     assert client.post(f"{path}/signoff").is_success
     overview = client.get(path).json()
+    assert overview["stage"]["next"] == "read"
     assert overview["same_person"]["people"] == ["claire"]
     assert len(overview["same_person"]["findings"]) == overview["same_person"]["accepted"] > 3
     with desk["db"].session() as session:

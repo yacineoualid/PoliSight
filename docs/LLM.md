@@ -124,7 +124,7 @@ polisight llm readings --pack <pack> --run <run> --base-url http://localhost:114
 ```
 
 asks for one short request by question that has an accepted answer, and writes the drafts under
-`<run>/readings/`. It prints counts only; the decisions are taken in the application, tab *Questions*.
+`<run>/readings/`. It prints counts only; the decisions are taken in the application, page *Questions*.
 
 A request holds the accepted results of one question (3,000 tokens at most, the main results first), with the
 figures rounded as they are printed and without the technical ones, and the points among which the model may

@@ -40,7 +40,8 @@ Démarrez PoliSight depuis le menu. Une fenêtre de texte s'ouvre, puis votre na
 ouverte pendant votre travail : la fermer arrête PoliSight.
 
 1. Choisissez votre nom et un mot de passe de 12 caractères ou plus.
-2. Ajoutez une démonstration pour essayer. La politique et tous les chiffres sont inventés.
+2. Ajoutez une démonstration pour essayer, ouvrez-la et suivez *Prochaine étape*. La politique et tous les chiffres
+   sont inventés.
 3. *Nouvelle étude* crée votre propre étude, à partir de vos fichiers.
 
 `docs/USER_GUIDE.md` suit une étude pas à pas. Vous avez les rôles d'analyste et d'expert relecteur.
